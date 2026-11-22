@@ -70,7 +70,7 @@ test('opt-in: admin invite → /start <code> links her Telegram (one-time)', asy
   const linkedNotice = to(cs, vars.TG_CHAT_ID)[0];
   assert.match(linkedNotice?.body.text || '', /<b>Sam yhdisti Telegramin<\/b>\nSinulla on \d+ valmi(s|sta) suunnitelma/);
   const welcome = to(cs, 7001)[0];
-  assert.match(welcome.body.text, /Hei Sam/);
+  assert.equal(welcome.body.text, 'Hei Sam! 🍺 Eppu lähettää ehdotuksensa tänne. Vastaat niihin suoraan napeilla.', 'short welcome; /stop info is in /help');
   assert.ok(welcome.body.reply_markup.inline_keyboard[0][0].web_app.url.includes('?tg=1'));
   const menu = cs.find((c) => c.method === 'setChatMenuButton' && c.body.chat_id === 7001);
   assert.equal(menu?.body.menu_button.text, 'Avaa', 'menu button labelled in her language');
@@ -80,17 +80,45 @@ test('opt-in: admin invite → /start <code> links her Telegram (one-time)', asy
   await reset();
   await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start ' + inviteCode);
   await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start nope');
-  // replies are in DEFAULT_LANG (Finnish) even though this user's Telegram is in English
-  assert.ok(to(await calls(), 9999).every((c) => /ei kelpaa/.test(c.body.text)));
+  // a used or malformed code from a non-member: the same neutral reply (in DEFAULT_LANG, Finnish)
+  assert.ok(to(await calls(), 9999).every((c) => c.body.text === 'Tämä on yksityinen botti, joka toimii vain kutsulla.'));
   assert.equal(d1(`SELECT COUNT(*) AS n FROM members WHERE tg_user_id = 9999`)[0].n, 0);
 });
 
-test('strangers get nothing useful', async () => {
+test('strangers: one short neutral reply for anything, nothing revealed, nobody notified, rate limited', async () => {
+  const PRIVATE = 'Tämä on yksityinen botti, joka toimii vain kutsulla.';
+  const cases = [
+    [{ id: 9981, first_name: 'S1' }, '/start'],
+    [{ id: 9982, first_name: 'S2' }, '/start nope'],
+    [{ id: 9983, first_name: 'S3' }, '/start ' + 'A'.repeat(32)],
+    [{ id: 9984, first_name: 'S4' }, '/help'],
+    [{ id: 9985, first_name: 'S5' }, '/stop'],
+    [{ id: 9986, first_name: 'S6', language_code: 'en' }, 'hello'],
+  ];
+  for (const [who, text] of cases) {
+    await reset();
+    await msg(who, text);
+    const cs = await calls();
+    assert.equal(cs.length, 1, `${text}: exactly one Telegram call`);
+    assert.equal(cs[0].method, 'sendMessage');
+    assert.equal(String(cs[0].body.chat_id), String(who.id), `${text}: only to the stranger's own chat`);
+    assert.equal(cs[0].body.text, PRIVATE, `${text}: the neutral reply`);
+    assert.equal(cs[0].body.reply_markup, undefined, `${text}: no buttons`);
+  }
+  // a stale answer button: neutral popup, nothing else
   await reset();
-  await msg({ id: 9998, first_name: 'S' }, 'hello');
-  assert.equal((await calls()).length, 0, 'plain text from a stranger is ignored');
-  const r = await call('GET', '/api/me', { init: await initData({ id: 9998, first_name: 'S' }) });
-  assert.equal(r.status, 401);
+  await tap({ id: 9987, first_name: 'S7' }, 'v:AAAAAAAAAAAA:y');
+  const cb = await calls();
+  assert.deepEqual(cb.map((c) => c.method), ['answerCallbackQuery']);
+  assert.equal(cb[0].body.text, PRIVATE);
+  // repeated messages: at most 3 replies a minute per user
+  await reset();
+  for (let i = 0; i < 10; i++) await msg({ id: 9988, first_name: 'S8' }, '/start');
+  assert.equal(to(await calls(), 9988).length, 3, 'rate limited');
+  // Mini App (menu button): valid Telegram identity, but no member → 401, no data
+  const init = await initData({ id: 9989, first_name: 'S9' });
+  for (const path of ['/api/me', '/api/plans']) assert.equal((await call('GET', path, { init })).status, 401);
+  assert.equal(d1(`SELECT COUNT(*) AS n FROM members WHERE tg_user_id BETWEEN 9981 AND 9989`)[0].n, 0, 'no one got linked');
 });
 
 test('Mini App identity via initData (valid, tampered, wrong bot, expired)', async () => {
@@ -278,7 +306,9 @@ test('/stop stops DMs (web link still works); /start resumes', async () => {
 
 test('my side: once linked, my notices arrive as DMs with an Open (Mini App) button', async () => {
   const inv = await call('POST', '/api/invites', { token: EPPU, body: { memberId: eppu.id } });
+  await reset();
   await msg(EPPU_TG, '/start ' + inv.data.url.split('start=')[1]);
+  assert.equal(to(await calls(), 7002)[0].body.text, 'Hei Eppu! 🍺 Vastaukset ja ilmoitukset tulevat tänne.', "the proposer's own welcome");
   await reset();
   const id = await publish(quickPlan);
   await tap(SAM_TG, `v:${id}:y`);

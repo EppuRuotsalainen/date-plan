@@ -49,6 +49,7 @@ scripts/screenshots/     sample-data screenshots + WCAG AA contrast check (`npm 
   - **Public card links** (the **Jaa** button on a locked plan, `#c=…`) carry no member identity: a separately signed token (`c1.…`, its own HMAC domain) that opens only that plan's "Sovittu!" card (title, time, place, link, the locked activity, calendar file) via `GET /api/card`, never answers, notes or names. The endpoint is per-IP rate limited and checks the signature before any database read. **⋯ → Uusi jakolinkki** revokes it (the plan's `shareVer` goes up). A cancelled plan's card shows only "Peruttu". Her personal plan link is under **⋯ → Jaa linkki**.
 - **Roles are not built into the data model.** Who is the creator and who answers is decided per plan. `members.can_propose` controls who may create plans: in v1 you can and she can't, and v2 can simply turn it on for her.
 - **Inside the Telegram Mini App** there is no token at all. Identity comes from Telegram's signed `initData`, which the Worker verifies with HMAC using the bot token and rejects when older than 24 h.
+- **Telegram users who aren't members** get one neutral reply to anything they send ("Tämä on yksityinen botti, joka toimii vain kutsulla."), including used or invalid invite codes: no buttons, nothing about members or plans, and nobody is notified. Replies are limited to 3 a minute per user (`RL_TG_STRANGER`). In the Mini App they see the same sentence; every API call is `401`.
 
 ## First-time setup
 

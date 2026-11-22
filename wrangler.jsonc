@@ -25,7 +25,9 @@
   // Workers Rate Limiting binding. period must be 10 or 60 seconds.
   "ratelimits": [
     { "name": "RL_MEMBER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } },
-    { "name": "RL_IP", "namespace_id": "4202", "simple": { "limit": 20, "period": 60 } }
+    { "name": "RL_IP", "namespace_id": "4202", "simple": { "limit": 20, "period": 60 } },
+    // replies to Telegram users who aren't members ("private bot"): at most 3 a minute each
+    { "name": "RL_TG_STRANGER", "namespace_id": "4203", "simple": { "limit": 3, "period": 60 } }
   ],
 
   // Cron runs in UTC. 05:00 UTC = 07:00 Helsinki in winter (EET), 08:00 in summer (EEST).
@@ -72,7 +74,8 @@
       ],
       "ratelimits": [
         { "name": "RL_MEMBER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } },
-        { "name": "RL_IP", "namespace_id": "4212", "simple": { "limit": 20, "period": 60 } }
+        { "name": "RL_IP", "namespace_id": "4212", "simple": { "limit": 20, "period": 60 } },
+        { "name": "RL_TG_STRANGER", "namespace_id": "4213", "simple": { "limit": 3, "period": 60 } }
       ],
       // 2 crons here + 2 in production = 4 of the account's 5.
       "triggers": {

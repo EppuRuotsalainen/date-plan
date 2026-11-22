@@ -201,12 +201,12 @@
   "tg.cancelled": "Peruttu:",
   "tg.addToCal": "Lisää kalenteriin",
   "tg.icsCaption": "Avaa tiedosto, niin se lisätään kalenteriisi.",
-  "tg.welcome": "Hei {name}! Yhdistetty. Uudet ehdotukset tulevat jatkossa tänne.\n\nViestit saa pois milloin vain komennolla /stop. Verkkolinkkisi toimii silti.",
+  "tg.welcome": "Hei {name}! 🍺 {creator} lähettää ehdotuksensa tänne. Vastaat niihin suoraan napeilla.",
   "tg.resumed": "Viestit ovat taas päällä.",
   "tg.stopped": "Selvä, ei enempää viestejä. Verkkolinkkisi toimii edelleen. Viestit takaisin: /start.",
-  "tg.private": "Hei! Tämä on yksityinen botti.",
+  "tg.private": "Tämä on yksityinen botti, joka toimii vain kutsulla.",
   "tg.inviteInvalid": "Kutsulinkki ei kelpaa, se on jo käytetty tai vanhentunut. Pyydä uusi.",
-  "tg.help": "Ehdotukset tulevat tänne.\n/stop: lopeta viestit\n/start: viestit takaisin",
+  "tg.help": "Ehdotukset tulevat tänne, ja vastaat niihin napeilla.\n\n/stop: lopeta viestit. Verkkolinkkisi toimii silti.\n/start: viestit takaisin",
   "err.title": "Hups",
   "tg.menu": "Avaa",
   "status.ready": "Valmis",
@@ -408,5 +408,6 @@
   "set.inviteValidNew": "Uusi kutsu voimassa {when} asti",
   "cal.hint": "Jos kalenteri ei auennut, napauta painiketta.",
   "cal.invalid": "Linkki ei ole voimassa.",
-  "cal.back": "Avaa NEIPAlle?"
+  "cal.back": "Avaa NEIPAlle?",
+  "tg.welcomeCreator": "Hei {name}! 🍺 Vastaukset ja ilmoitukset tulevat tänne."
 }

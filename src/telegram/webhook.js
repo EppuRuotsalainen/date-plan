@@ -56,17 +56,17 @@ async function onMessage(env, msg, origin, exec) {
   const text = msg.text.trim();
   const [cmdRaw, arg] = text.split(/\s+/, 2);
   const cmd = cmdRaw.split('@')[0].toLowerCase();
-  if (cmd !== '/start' && cmd !== '/stop' && cmd !== '/help') return; // stay quiet for anything else
+  const isCmd = cmd === '/start' || cmd === '/stop' || cmd === '/help';
   const chatId = msg.chat.id;
   const { me } = await whoIs(env, msg.from.id);
+  if (!isCmd && me) return; // members: stay quiet for anything that isn't a command
   const t = tFor(pickLang(me, msg.from, env));
   const reply = (s, markup) => sendHtml(env, chatId, s, markup);
   const appKb = (tt) => ({ inline_keyboard: [[openButton(tt, env, origin, null)]] });
 
   if (cmd === '/start' && arg) {
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(arg)) return reply(t('tg.inviteInvalid'));
-    const memberId = await db.useInvite(env.DB, await sha256Hex(arg), Date.now());
-    if (!memberId) return reply(t('tg.inviteInvalid'));
+    const memberId = /^[A-Za-z0-9_-]{16,64}$/.test(arg) ? await db.useInvite(env.DB, await sha256Hex(arg), Date.now()) : null;
+    if (!memberId) return me ? reply(t('tg.inviteInvalid')) : strangerReply(env, chatId, msg.from.id);
     await db.linkTelegram(env.DB, memberId, msg.from.id, chatId, Date.now());
     const pair = await db.pairMembersById(env.DB, memberId);
     const linked = pair.find((m) => m.id === memberId);
@@ -79,12 +79,30 @@ async function onMessage(env, msg, origin, exec) {
         await notify(env, other, telegramLinkedNotice(env, origin, { recipient: other, linkedName: linked.name, readyCount }));
       })());
     }
-    return reply(t2('tg.welcome', { name: linked.name.replace(/[<>&]/g, '') }), appKb(t2));
+    return reply(welcomeText(t2, linked, pair), appKb(t2));
   }
-  if (!me) return cmd === '/start' ? reply(t('tg.private')) : undefined;
+  if (!me) return strangerReply(env, chatId, msg.from.id);
   if (cmd === '/start') { await db.setDm(env.DB, me.id, true); await setMenuButton(env, origin, chatId, t); return reply(t('tg.resumed'), appKb(t)); }
   if (cmd === '/stop') { await db.setDm(env.DB, me.id, false); return reply(t('tg.stopped')); }
   return reply(t('tg.help'), appKb(t));
+}
+
+/** Short welcome after linking: who sends plans here (the proposer's name, nominative). */
+function welcomeText(t, linked, pair) {
+  const clean = (n) => String(n || '').replace(/[<>&]/g, '');
+  const creator = pair.find((m) => m.can_propose && m.id !== linked.id);
+  return creator
+    ? t('tg.welcome', { name: clean(linked.name), creator: clean(creator.name) })
+    : t('tg.welcomeCreator', { name: clean(linked.name) }); // the proposer linking their own Telegram
+}
+
+/**
+ * Anyone who isn't a member gets one short, neutral reply (no buttons, nothing about members or
+ * plans, nobody notified), at most a few times a minute per Telegram user.
+ */
+async function strangerReply(env, chatId, fromId) {
+  try { await rateLimit(env, 'RL_TG_STRANGER', 'tgs:' + fromId, { allowD1: false }); } catch { return; }
+  return sendHtml(env, chatId, tFor(env.DEFAULT_LANG || 'fi')('tg.private'));
 }
 
 async function onCallback(env, cq, origin, exec) {
@@ -93,7 +111,7 @@ async function onCallback(env, cq, origin, exec) {
   const m = /^(v|r|ics):([A-Za-z0-9]{12})(?::([A-Za-z0-9]{1,12}))?$/.exec(cq.data || '');
   if (!m) return ack();
   const { me, members } = await whoIs(env, cq.from.id);
-  if (!me) return ack(tFor(pickLang(null, cq.from, env))('tg.private'));
+  if (!me) return ack(tFor(env.DEFAULT_LANG || 'fi')('tg.private')); // the neutral reply, as a popup
   const plan = await db.getPlan(env.DB, m[2]);
   if (!plan || plan.pair_id !== me.pair_id || plan.state === 'draft') return ack(tFor(pickLang(me, cq.from, env))('err.not_found'));
   const t = tFor(plan.lang);

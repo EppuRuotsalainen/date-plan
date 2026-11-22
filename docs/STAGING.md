@@ -76,7 +76,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 1. Go to **⚙ Asetukset**, then **Telegram-kutsu** next to "Linkki: Sam". Copy the `t.me/…?start=…` link. It's valid for 7 days and works once; making a new one cancels the earlier unused one. Settings then shows "Kutsu voimassa … asti".
 2. Open the link on your phone and tap **Start**.
 
-   ✔ The bot replies "Hei Sam! Yhdistetty…". The chat's menu button says **Avaa**.
+   ✔ The bot replies "Hei Sam! 🍺 Eppu lähettää ehdotuksensa tänne. Vastaat niihin suoraan napeilla." The chat's menu button says **Avaa**. `/help` explains /stop, /start and that the web link keeps working.
 3. In the same chat, Eppu's notice arrives.
 
    ✔ **"Sam yhdisti Telegramin"**, then "Sinulla on 3 valmista suunnitelmaa lähetettävänä."
@@ -327,7 +327,24 @@ The button opens the calendar file served by the app (`/ics/…`), so phones sho
    ✔ The row shows "Kutsu voimassa {date, time} asti" for the latest one. The first link now replies "ei kelpaa" in Telegram; only the latest works.
 3. Use the latest invite from the same Telegram account.
 
-   ✔ "Hei Sam! Yhdistetty…"; reopening Settings no longer shows an invite expiry.
+   ✔ "Hei Sam! 🍺 Eppu lähettää ehdotuksensa tänne…"; reopening Settings no longer shows an invite expiry.
+
+## N. Strangers (someone who isn't a member)
+
+Use a second Telegram account (or ask someone) and open the test bot.
+
+1. Send `/start`, `/start abc`, `/help`, `/stop` and "hei".
+
+   ✔ Each gets the same single reply: "Tämä on yksityinen botti, joka toimii vain kutsulla." No buttons, no names, no plans. You (Eppu) get nothing.
+2. Send `/start` ten times quickly.
+
+   ✔ At most 3 replies a minute; the rest are ignored.
+3. Open an already used invite link.
+
+   ✔ The same neutral reply (a connected member who does this still gets "Kutsulinkki ei kelpaa…").
+4. Tap the menu button (**Avaa**), if the account shows one.
+
+   ✔ The app opens with only "NEIPAlle?" and "Tämä on yksityinen botti, joka toimii vain kutsulla."
 
 ## Wipe staging and start over
 

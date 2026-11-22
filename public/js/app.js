@@ -82,6 +82,7 @@ async function route() {
   } catch (e) {
     if (my !== routing) return;
     if (e.status === 401) {
+      if (app.initData && !app.token) return screen('app.title', 'tg.private'); // Telegram user who isn't a member
       if (lsGet('main') === app.token) lsSet('main', null);
       return screen('err.title', 'err.unauthorized');
     }
