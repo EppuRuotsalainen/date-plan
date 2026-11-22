@@ -8,7 +8,7 @@ import { answerableQuestions } from '../../public/js/shared/plan.js';
 export const canDm = (env, m) => !!(m?.tg_chat_id && m.tg_dm && env.TG_BOT_TOKEN);
 
 export const VOTE = { y: 'yes', m: 'maybe', n: 'no' };
-const EMO = { yes: '✅', maybe: '🤔', no: '❌' };
+const EMO = { yes: '✅', maybe: '❔', no: '❌' };
 
 /**
  * Plans that can be answered with inline buttons in the chat:
@@ -52,7 +52,7 @@ export function planKeyboard(t, env, origin, plan, body, current, { answerable =
 
 export function dateDmText(t, plan, kind) {
   const c = plan.confirmed ? (typeof plan.confirmed === 'string' ? JSON.parse(plan.confirmed) : plan.confirmed) : null;
-  const head = t('tg.' + kind, { title: escHtml(plan.title) });
+  const head = `<b>${t('tg.' + kind, { title: escHtml(plan.title) })}</b>`;
   if (kind === 'cancelled' || !c) return head;
   const lines = [head, '', `<b>${escHtml(c.activity || plan.title)}</b>`, `🗓 ${escHtml(fmtSlot(t, t.lang, c, { long: true }))}`];
   if (c.place) lines.push(`📍 ${escHtml(c.place)}`);
@@ -74,6 +74,10 @@ export function sendIcs(env, chatId, t, plan, partnerName, tz) {
   const ics = buildIcs({ t, planId: plan.id, confirmed, seq: plan.confirm_seq ?? plan.confirmSeq, tz, partnerName });
   return tgUpload(env, 'sendDocument', { chat_id: String(chatId), caption: t('tg.icsCaption') }, 'document', `${t('ics.file')}.ics`, ics, 'text/calendar');
 }
+
+/** Per-chat menu button that opens the Mini App, labelled in the member's language ("Avaa" / "Open"). */
+export const setMenuButton = (env, origin, chatId, t) =>
+  tg(env, 'setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: t('tg.menu'), web_app: { url: `${baseUrl(env, origin)}/?tg=1` } } });
 
 export const sendHtml = (env, chatId, text, replyMarkup) =>
   tg(env, 'sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: replyMarkup });

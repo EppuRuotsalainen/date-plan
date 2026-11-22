@@ -1,5 +1,5 @@
 // Plans overview + settings sheet.
-import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink, copyText } from '../ui.js';
+import { h, fill, icon, brandIcon, iconBtn, toast, confirmDialog, dialog, shareLink, copyText } from '../ui.js';
 import { api, errorText } from '../api.js';
 import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
 import { fmtSlot, todayIn } from '../shared/fmt.js';
@@ -93,7 +93,7 @@ export async function renderOverview(root) {
     fill(main,
       h('header', { class: 'ov-head' },
         h('div', {},
-          h('p', { class: 'eyebrow' }, icon('heart', 'ic-heart'), t('app.title')),
+          h('p', { class: 'eyebrow brand' }, brandIcon(), t('app.title')),
           h('h1', {}, t('ov.title'))),
         iconBtn('gear', t('ov.settings'), () => settings(t))),
       app.me.canPropose && app.scope === '*' && h('a', { class: 'btn primary big new-btn', href: href({ p: 'new' }) }, icon('plus'), t('ov.new')),

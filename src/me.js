@@ -3,6 +3,8 @@ import { lang as validLang } from './validate.js';
 import { signToken } from './token.js';
 import { baseUrl } from './messages.js';
 import * as db from './db.js';
+import { tFor, memberLang } from './i18n.js';
+import { setMenuButton } from './telegram/bot.js';
 
 const pub = (m) => ({ id: m.id, name: m.name });
 
@@ -26,6 +28,9 @@ export async function patchMe(ctx, req) {
   if ('lang' in body) {
     const l = body.lang === null ? null : validLang(body.lang);
     await db.setMemberLang(ctx.env.DB, ctx.me.id, l);
+    if (ctx.me.tg_chat_id) {
+      ctx.exec.waitUntil(setMenuButton(ctx.env, ctx.origin, ctx.me.tg_chat_id, tFor(l || memberLang(ctx.env, { lang: null }))).catch(() => {}));
+    }
   }
   return json({ ok: true });
 }

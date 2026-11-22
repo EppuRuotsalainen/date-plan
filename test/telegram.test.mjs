@@ -67,6 +67,8 @@ test('opt-in: admin invite → /start <code> links her Telegram (one-time)', asy
   const welcome = to(cs, 7001)[0];
   assert.match(welcome.body.text, /Hei Sam/);
   assert.ok(welcome.body.reply_markup.inline_keyboard[0][0].web_app.url.includes('?tg=1'));
+  const menu = cs.find((c) => c.method === 'setChatMenuButton' && c.body.chat_id === 7001);
+  assert.equal(menu?.body.menu_button.text, 'Avaa', 'menu button labelled in her language');
   const row = d1(`SELECT tg_user_id, tg_chat_id, tg_dm FROM members WHERE id = '${sam.id}'`)[0];
   assert.deepEqual(row, { tg_user_id: 7001, tg_chat_id: 7001, tg_dm: 1 });
   // reuse + garbage
@@ -104,7 +106,9 @@ test('single-question plan → DM with yes/maybe/no buttons; taps answer + notif
   let cs = await calls();
   const dm = to(cs, 7001)[0];
   assert.ok(dm, 'plan DM sent to her');
-  assert.match(dm.body.text, /Eppu ehdottaa/);
+  assert.match(dm.body.text, /^🍺 Eppu ehdottaa/);
+  assert.ok(dm.body.reply_markup.inline_keyboard[0].some((b) => b.text.includes('❔')), 'maybe uses ❔');
+  assert.ok(!/[💛💌💔🔁⏰🤔]/u.test(dm.body.text));
   const kb = dm.body.reply_markup.inline_keyboard;
   assert.deepEqual(kb[0].map((b) => b.callback_data), [`v:${quickId}:y`, `v:${quickId}:m`, `v:${quickId}:n`]);
   assert.ok(kb[1][0].web_app.url.endsWith(`/?tg=1&p=${quickId}`), 'Open button launches the Mini App, no token');
@@ -157,7 +161,7 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   assert.equal(c.status, 200);
   let cs = await calls();
   const dm = to(cs, 7001)[0];
-  assert.match(dm.body.text, /Treffit sovittu/);
+  assert.match(dm.body.text, /^<b>🍻 Treffit sovittu!<\/b>/);
   assert.match(dm.body.text, /perjantai 4\. joulukuuta klo 18\.00/);
   assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${quickId}`);
   const frozen = cs.find((x) => x.method === 'editMessageReplyMarkup');

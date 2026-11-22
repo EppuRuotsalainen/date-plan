@@ -239,7 +239,7 @@ export async function renderBuilder(root, existing, template = null) {
       const d = { lang: draft.lang, title: draft.title.trim() || tp('b.headlinePh'), body };
       await saveNow(d);
       const r = await api('POST', `/api/plans/${planId}/publish`, {});
-      await shareLink(t, { title: d.title, text: tp('b.shareText', { title: d.title }), url: r.shareUrl });
+      await shareLink(t, { title: t('app.title'), text: tp('b.shareText', { title: d.title }), url: r.shareUrl });
       go({ p: planId }, { replace: true });
     } catch (e) {
       toast(errorText(t, e));

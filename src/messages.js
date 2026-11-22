@@ -9,7 +9,7 @@ export const escHtml = (s) =>
 const plain = (html) =>
   html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
-const ICON = { yes: '✅', maybe: '🤔', no: '❌' };
+const ICON = { yes: '✅', maybe: '❔', no: '❌' };
 
 export function baseUrl(env, origin) {
   return (env.APP_URL || origin || '').replace(/\/+$/, '');
@@ -43,7 +43,7 @@ export function answerSummary(t, lang, body, answers) {
       const sel = (a?.sel || []).map((id) => q.options.find((o) => o.id === id)?.label).filter(Boolean);
       lines.push(`<b>${label}</b>: ${sel.length ? escHtml(sel.join(', ')) : '–'}`);
     }
-    if (a?.other) lines.push(`💬 ${t('n.own')}: ${escHtml(a.other)}`);
+    if (a?.other) lines.push(`<i>${t('n.own')}:</i> ${escHtml(a.other)}`);
   }
   return lines.join('\n');
 }
@@ -57,12 +57,12 @@ export async function responseNotice(env, origin, { kind, plan, body, recipient,
   const lang = memberLang(env, recipient);
   const t = tFor(lang);
   const head = t(kind === 'sent' ? 'n.sent' : 'n.updated', { name: escHtml(responder.name), title: escHtml(plan.title) });
-  const html = `${head}\n\n${answerSummary(t, lang, body, answers)}`;
+  const html = `<b>${head}</b>\n\n${answerSummary(t, lang, body, answers)}`;
   return finish(t, html, plain(head), await openTarget(env, origin, recipient, plan.id));
 }
 
 export async function reminderNotice(env, origin, { plan, recipient, responderName }) {
   const t = tFor(memberLang(env, recipient));
-  const html = t('n.reminder', { title: escHtml(plan.title), name: escHtml(responderName) });
-  return finish(t, html, plain(html), await openTarget(env, origin, recipient, plan.id));
+  const head = t('n.reminder', { title: escHtml(plan.title), name: escHtml(responderName) });
+  return finish(t, `<b>${head}</b>`, plain(head), await openTarget(env, origin, recipient, plan.id));
 }

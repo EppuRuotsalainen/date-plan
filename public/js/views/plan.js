@@ -49,15 +49,44 @@ export function dateCard({ t, plan, partnerName, actions }) {
   const cancelled = plan.state === 'cancelled';
   const lang = t.lang;
   return h('section', { class: 'datecard' + (cancelled ? ' is-cancelled' : '') },
-    h('div', { class: 'dc-heart', 'aria-hidden': 'true' }, icon('heart')),
-    h('p', { class: 'dc-eyebrow' }, cancelled ? t('d.cancelledTitle') : t('d.title')),
-    h('h1', { class: 'dc-what' }, c.activity || plan.title),
-    h('p', { class: 'dc-when' }, icon('calendar'), fmtSlot(t, lang, c, { long: true })),
-    c.place && h('p', { class: 'dc-line' }, icon('pin'), c.place),
-    c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
-    [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('p', { class: 'dc-note' }, n)),
-    partnerName && h('p', { class: 'dc-with' }, t('d.with', { name: partnerName })),
-    actions && h('div', { class: 'dc-actions' }, actions));
+    foamSvg(),
+    bubblesSvg(),
+    h('div', { class: 'dc-body' },
+      h('p', { class: 'dc-eyebrow' }, cancelled ? t('d.cancelledTitle') : t('d.title')),
+      h('h1', { class: 'dc-what' }, c.activity || plan.title),
+      h('p', { class: 'dc-when' }, icon('calendar'), fmtSlot(t, lang, c, { long: true })),
+      c.place && h('p', { class: 'dc-line' }, icon('pin'), c.place),
+      c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
+      [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('p', { class: 'dc-note' }, n)),
+      partnerName && h('p', { class: 'dc-with' }, t('d.with', { name: partnerName })),
+      actions && h('div', { class: 'dc-actions' }, actions)));
+}
+
+// Decorative SVGs for the date card: a wavy cream foam top and a few rising bubbles.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+function foamSvg() {
+  // Scalloped lower edge: alternating deep/shallow bumps, like a foam head on a glass.
+  // A slightly darker cream band follows the edge 7px lower (as in icon.svg), so the foam
+  // stays visible against the cream page in light mode.
+  const scallops = (dy) => {
+    let d = `M0 0H360V${24 + dy}`;
+    for (let x = 360, i = 0; x > 0; x -= 30, i++) d += `Q${x - 15} ${(i % 2 ? 40 : 46) + dy} ${x - 30} ${26 + dy}`;
+    return d + 'Z';
+  };
+  return svgEl('svg', { class: 'dc-foam', viewBox: '0 0 360 53', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' },
+    svgEl('path', { class: 'dc-foam-band', d: scallops(7) }),
+    svgEl('path', { class: 'dc-foam-top', d: scallops(0) }));
+}
+function bubblesSvg() {
+  const dots = [[120, 200, 6], [96, 160, 3.5], [132, 128, 4.5], [104, 92, 2.5], [138, 60, 3], [80, 208, 2.5], [60, 176, 4]];
+  return svgEl('svg', { class: 'dc-bubbles', viewBox: '0 0 150 220', 'aria-hidden': 'true', focusable: 'false' },
+    ...dots.map(([cx, cy, r]) => svgEl('circle', { cx, cy, r, fill: 'currentColor' })));
 }
 
 function cardActions(t, plan, partnerName, isCreator, extra = []) {
@@ -82,7 +111,7 @@ async function addToCalendar(t, plan, partnerName) {
 async function shareConfirmed(t, plan) {
   try {
     const { shareUrl } = await api('GET', `/api/plans/${plan.id}/share`);
-    await shareLink(t, { title: plan.title, text: t('d.shareText', { when: fmtSlot(t, t.lang, plan.confirmed) }), url: shareUrl });
+    await shareLink(t, { title: t('app.title'), text: t('d.shareText', { when: fmtSlot(t, t.lang, plan.confirmed) }), url: shareUrl });
   } catch (e) { toast(errorText(t, e)); }
 }
 
@@ -171,7 +200,7 @@ function creatorView(root, initial, t) {
               return h('li', { class: 'ans-item', 'data-state': v || '' },
                 answerChip(t, v), h('span', {}, fmtSlot(t, lang, s)));
             })),
-            a.other && h('p', { class: 'ans-other' }, '💬 ', a.other));
+            a.other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, a.other)));
         }
         return h('div', { class: 'ans-block' }, label,
           h('ul', { class: 'ans-list' }, q.options.map((o) => {
@@ -180,7 +209,7 @@ function creatorView(root, initial, t) {
               h('span', { class: 'ans-chip', 'aria-hidden': 'true' }, on ? icon('check') : ''), h('span', { class: on ? 'strong' : 'muted' }, o.label),
               h('span', { class: 'sr-only' }, on ? ` (${t('a.yes')})` : ''));
           })),
-          a.other && h('p', { class: 'ans-other' }, '💬 ', a.other));
+          a.other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, a.other)));
       }));
   }
 
@@ -228,7 +257,7 @@ function creatorView(root, initial, t) {
       h('textarea', { id: 'lock-note', class: 'input', rows: 1, maxlength: 300, placeholder: t('c.notePh'), value: lock.note, oninput: (e) => { lock.note = e.target.value; autoGrow(e.target); } })));
 
     const btn = h('button', { type: 'button', class: 'btn primary big', onclick: () => doConfirm(plan, btn) },
-      icon('heart'), rescheduling ? t('c.saveNew') : t('c.confirm'));
+      rescheduling ? [icon('check'), t('c.saveNew')] : [icon('lock'), t('c.confirm')]);
     sec.append(h('div', { class: 'lockin-actions' },
       rescheduling && h('button', { type: 'button', class: 'btn ghost', onclick: () => { rescheduling = false; render(); } }, t('common.cancel')),
       btn));
@@ -267,7 +296,7 @@ function creatorView(root, initial, t) {
   async function sharePlan(plan) {
     try {
       const { shareUrl } = await api('GET', `/api/plans/${plan.id}/share`);
-      await shareLink(t, { title: plan.title, text: t('b.shareText', { title: plan.title }), url: shareUrl });
+      await shareLink(t, { title: t('app.title'), text: t('b.shareText', { title: plan.title }), url: shareUrl });
     } catch (e) { toast(errorText(t, e)); }
   }
 

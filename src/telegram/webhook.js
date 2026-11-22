@@ -7,7 +7,7 @@ import { tFor } from '../i18n.js';
 import * as db from '../db.js';
 import { tg } from './api.js';
 import { applyAnswers } from '../plans.js';
-import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml } from './bot.js';
+import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton } from './bot.js';
 
 const te = new TextEncoder();
 
@@ -70,10 +70,11 @@ async function onMessage(env, msg, origin) {
     await db.linkTelegram(env.DB, memberId, msg.from.id, chatId, Date.now());
     const linked = (await db.pairMembersById(env.DB, memberId)).find((m) => m.id === memberId);
     const t2 = tFor(pickLang(linked, msg.from, env));
+    await setMenuButton(env, origin, chatId, t2);
     return reply(t2('tg.welcome', { name: linked.name.replace(/[<>&]/g, '') }), appKb(t2));
   }
   if (!me) return cmd === '/start' ? reply(t('tg.private')) : undefined;
-  if (cmd === '/start') { await db.setDm(env.DB, me.id, true); return reply(t('tg.resumed'), appKb(t)); }
+  if (cmd === '/start') { await db.setDm(env.DB, me.id, true); await setMenuButton(env, origin, chatId, t); return reply(t('tg.resumed'), appKb(t)); }
   if (cmd === '/stop') { await db.setDm(env.DB, me.id, false); return reply(t('tg.stopped')); }
   return reply(t('tg.help'), appKb(t));
 }

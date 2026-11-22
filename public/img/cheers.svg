@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 130 500 405" width="500" height="395" role="img" aria-label="">
+  <defs>
+    <linearGradient id="beer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC94F"/>
+      <stop offset="1" stop-color="#EE8F17"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="45%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#FFF3C9" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#FFF3C9" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="glassClip">
+      <path d="M -85 0 L 85 0 L 65 280 Q 64 290 54 290 L -54 290 Q -64 290 -65 280 Z"/>
+    </clipPath>
+    <g id="glass">
+      <g clip-path="url(#glassClip)">
+        <rect x="-90" y="0" width="180" height="295" fill="url(#beer)"/>
+        <rect x="-90" y="0" width="180" height="295" fill="url(#haze)"/>
+        <circle cx="-30" cy="200" r="5" fill="#FFF6DD" opacity=".7"/>
+        <circle cx="22" cy="232" r="4" fill="#FFF6DD" opacity=".6"/>
+        <circle cx="35" cy="150" r="6" fill="#FFF6DD" opacity=".55"/>
+        <circle cx="-8" cy="120" r="3.5" fill="#FFF6DD" opacity=".7"/>
+        <circle cx="10" cy="262" r="3" fill="#FFF6DD" opacity=".6"/>
+        <rect x="-62" y="80" width="15" height="170" rx="7.5" fill="#FFFFFF" opacity=".35"/>
+      </g>
+      <path d="M -85 0 L 85 0 L 65 280 Q 64 290 54 290 L -54 290 Q -64 290 -65 280 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="7" stroke-linejoin="round"/>
+      <!-- foam -->
+      <ellipse cx="0" cy="58" rx="84" ry="10" fill="#F1DDB8"/>
+      <rect x="-88" y="8" width="176" height="48" fill="#FFF8EC"/>
+      <circle cx="-68" cy="10" r="30" fill="#FFF8EC"/>
+      <circle cx="-30" cy="-6" r="34" fill="#FFF8EC"/>
+      <circle cx="14" cy="-2" r="32" fill="#FFF8EC"/>
+      <circle cx="56" cy="8" r="31" fill="#FFF8EC"/>
+      <circle cx="-88" cy="40" r="17" fill="#FFF8EC"/>
+      <circle cx="88" cy="38" r="17" fill="#FFF8EC"/>
+      <circle cx="-34" cy="-12" r="9" fill="#FFFFFF"/>
+      <circle cx="8" cy="-8" r="6" fill="#FFFFFF"/>
+    </g>
+    <filter id="outline" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="grown"/>
+      <feFlood flood-color="#C2186B"/>
+      <feComposite in2="grown" operator="in" result="ring"/>
+      <feMerge><feMergeNode in="ring"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#outline)"><g transform="translate(185 515) rotate(12) translate(0 -290)"><use href="#glass"/></g></g>
+  <g filter="url(#outline)"><g transform="translate(455 515) rotate(-12) translate(0 -290)"><use href="#glass"/></g></g>
+  <g stroke="#F2A71B" stroke-width="7" stroke-linecap="round">
+    <line x1="294" y1="190" x2="276" y2="168"/>
+    <line x1="346" y1="190" x2="364" y2="168"/>
+    <line x1="320" y1="182" x2="320" y2="152"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 // The answer form (her view). Also used for the builder's preview (preview: true → nothing is saved).
-import { h, icon, savedIndicator, makeSaver, toast } from '../ui.js';
+import { h, icon, brandIcon, savedIndicator, makeSaver, toast } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth } from '../shared/fmt.js';
 import { questionLabel, answerableQuestions, unansweredCount } from '../shared/plan.js';
@@ -40,7 +40,7 @@ export function renderAnswer(opts) {
 
   // ---- header ----
   const header = h('header', { class: 'hero' },
-    h('p', { class: 'eyebrow' }, icon('heart', 'ic-heart'), t('a.from', { name })),
+    h('p', { class: 'eyebrow' }, brandIcon(), t('a.from', { name })),
     h('h1', { class: 'hero-title' }, plan.title),
     body.note && h('p', { class: 'hero-note' }, body.note),
     body.answerBy && h('p', { class: 'chip chip-soft' }, icon('calendar'),
@@ -220,7 +220,7 @@ export function renderAnswer(opts) {
 
   const sentTitle = h('h2', { tabindex: '-1' }, t('a.sentTitle'));
   const sentView = h('section', { class: 'sent-screen', hidden: true },
-    h('div', { class: 'sent-heart', 'aria-hidden': 'true' }, icon('heart')),
+    h('img', { class: 'sent-art', src: '/img/cheers.svg', alt: '', width: 240, height: 194 }),
     sentTitle,
     h('p', {}, t('a.sentBody', { name })),
     h('button', { type: 'button', class: 'btn', onclick: () => { sentView.hidden = true; form.hidden = false; scrollTo(0, 0); } }, icon('edit'), t('a.edit')));

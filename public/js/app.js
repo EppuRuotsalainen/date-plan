@@ -6,7 +6,7 @@
 // Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
 import { api, setAuth, errorText } from './api.js';
 import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go } from './state.js';
-import { h, icon } from './ui.js';
+import { h, brandIcon } from './ui.js';
 import { renderOverview } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
 import { renderPlan } from './views/plan.js';
@@ -28,7 +28,7 @@ async function loadMe() {
 async function screen(titleKey, bodyKey, opts = {}) {
   const t = await tFor(app.lang || detectLang());
   root.replaceChildren(h('main', { class: 'page center' },
-    h('div', { class: 'big-heart', 'aria-hidden': 'true' }, icon('heart')),
+    brandIcon('screen-icon', 88),
     h('h1', {}, t(titleKey)),
     bodyKey && h('p', { class: 'muted' }, opts.raw ? bodyKey : t(bodyKey)),
     opts.retry && h('button', { type: 'button', class: 'btn primary', onclick: () => route() }, t('common.retry'))));
@@ -76,14 +76,14 @@ async function route() {
     if (my !== routing) return;
     if (e.status === 401) {
       if (lsGet('main') === app.token) lsSet('main', null);
-      return screen('welcome.title', 'err.unauthorized');
+      return screen('err.title', 'err.unauthorized');
     }
     if (e.status === 404) {
       const t = await tFor(app.lang);
-      return screen('welcome.title', errorText(t, e), { raw: true, retry: false });
+      return screen('err.title', errorText(t, e), { raw: true, retry: false });
     }
     const t = await tFor(app.lang || detectLang());
-    return screen('err.generic', errorText(t, e), { raw: true, retry: true });
+    return screen('err.title', errorText(t, e), { raw: true, retry: true });
   }
 }
 app.route = route;

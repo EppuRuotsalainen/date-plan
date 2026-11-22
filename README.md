@@ -1,4 +1,4 @@
-# Dates 💛
+# NEIPAlle?
 
 A tiny, free, self-hosted date planner for two. One person proposes times, activities and custom questions. The other answers with a few taps; every tap saves instantly. Send makes the answer final and notifies the proposer, who then locks in the date. Both see an "it's a date" card with an **Add to calendar** button. Telegram handles notifications and, optionally, the whole answering flow (bot DMs, inline buttons, Mini App).
 
@@ -26,6 +26,9 @@ src/                    Worker
 public/                 static assets, served by Cloudflare without invoking the Worker
   index.html app.css _headers robots.txt
   icon.svg favicon.ico  app icon (same as the bot avatar); icons/ has PNGs: apple-touch-icon (180), 192, 512
+  manifest.webmanifest  app name, colours and icons (for a future PWA)
+  img/cheers.svg        the clinking glasses from icon.svg (sent screen)
+  fonts/                Bricolage Grotesque (headings only), variable 700–800, Latin-1 subset, OFL licence
   i18n/fi.json en.json  all strings (the Worker imports these too)
   js/                   app, views, shared/ (fmt, ics, i18n, plan helpers shared with the Worker)
 test/                   API, security and Telegram tests (node:test, no dependencies) + mock Telegram server
@@ -104,12 +107,12 @@ You can re-run the script at any time, for example to rotate the webhook secret 
    2. Send her the `t.me/<bot>?start=<code>` link. The code works once and expires after 7 days.
    3. When she taps **Start** in Telegram, her Telegram account is linked to her member. That tap counts as her approval.
 2. **New plans** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
-3. **Single-question plans** (exactly one time slot, e.g. "Free Friday 18:00?") also get inline ✅ Yes / 🤔 Maybe / ❌ No buttons.
+3. **Single-question plans** (exactly one time slot, e.g. "Free Friday 18:00?") also get inline ✅ Yes / ❔ Maybe / ❌ No buttons.
    - Her first tap counts as Send.
    - Later taps count as edits, which give you one delayed "updated" notice.
    - The message updates to show her choice.
    - Plans with more than one question always use the Mini App.
-4. **Lock-in:** she gets a DM with the date card and a 📅 **Add to calendar** button. The bot then sends the `.ics` file into the chat.
+4. **Lock-in:** she gets a DM with the date card and an **Add to calendar** button. The bot then sends the `.ics` file into the chat.
 5. **Stopping DMs:** `/stop` turns DMs off and `/start` turns them back on. Her web link always keeps working.
 6. **Same for you:** create an invite for yourself. From then on your notices arrive as DMs with an **Open** button (Mini App) instead of a link containing a token.
 

@@ -25,7 +25,15 @@ export async function initTelegram(qs) {
 
   const root = document.documentElement;
   root.dataset.tg = '';
-  const theme = () => { root.dataset.theme = W.colorScheme === 'dark' ? 'dark' : 'light'; };
+  // Own palette, light/dark following Telegram; blend Telegram's header/background with our --bg.
+  const theme = () => {
+    root.dataset.theme = W.colorScheme === 'dark' ? 'dark' : 'light';
+    const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+    try {
+      if (W.isVersionAtLeast?.('6.9')) { W.setHeaderColor(bg); W.setBackgroundColor(bg); }
+      if (W.isVersionAtLeast?.('7.10')) W.setBottomBarColor?.(bg);
+    } catch { /* older clients */ }
+  };
   theme();
   W.onEvent('themeChanged', theme);
   W.ready();

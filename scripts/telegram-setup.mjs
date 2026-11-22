@@ -82,7 +82,8 @@ await tg('setWebhook', {
 await tg('setMyCommands', { commands: [{ command: 'start', description: 'Viestit päälle / Turn messages on' }, { command: 'stop', description: 'Lopeta viestit / Stop messages' }] });
 await tg('setMyCommands', { language_code: 'fi', commands: [{ command: 'start', description: 'Viestit päälle' }, { command: 'stop', description: 'Lopeta viestit' }] });
 await tg('setMyCommands', { language_code: 'en', commands: [{ command: 'start', description: 'Turn messages on' }, { command: 'stop', description: 'Stop messages' }] });
-await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: '💛', web_app: { url: `${url}/?tg=1` } } });
+// Default label (Finnish); each linked chat gets its own label in the member's language ("Avaa" / "Open").
+await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');
 console.log(`  ✓ webhook: ${info.url}`);
 console.log(`\nDone. Now set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc and run: npx wrangler deploy`);
