@@ -1,0 +1,224 @@
+// v1.5 Telegram flows against wrangler dev + test/mock-telegram.mjs.
+//   npx wrangler dev --test-scheduled --var TG_BOT_TOKEN:123456:fake-test-token --var BOT_USERNAME:dates_test_bot
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { signToken, hmac } from '../src/token.js';
+
+const BASE = process.env.BASE || 'http://localhost:8787';
+const MOCK = process.env.MOCK || 'http://127.0.0.1:8789';
+const BOT_TOKEN = process.env.TEST_BOT_TOKEN || '123456:fake-test-token';
+const ROOT = new URL('..', import.meta.url).pathname;
+const vars = Object.fromEntries(readFileSync(ROOT + '.dev.vars', 'utf8').split('\n')
+  .filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+const d1 = (sql) => {
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'dates', '--local', '--json', '--command', sql], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return JSON.parse(out.slice(out.indexOf('[')))[0].results;
+};
+const [eppu, sam] = d1('SELECT id, name, token_ver FROM members ORDER BY is_admin DESC, created_at');
+d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0`); // clean slate
+const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: eppu.id, ver: eppu.token_ver });
+const SAM_TG = { id: 7001, first_name: 'Sam', language_code: 'fi' };
+const EPPU_TG = { id: 7002, first_name: 'Eppu', language_code: 'fi' };
+
+const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function initData(user, { authDate = Math.floor(Date.now() / 1000), token = BOT_TOKEN } = {}) {
+  const p = new URLSearchParams({ auth_date: String(authDate), query_id: 'AAHtest', user: JSON.stringify(user) });
+  const check = [...p].map(([k, v]) => `${k}=${v}`).sort().join('\n');
+  p.set('hash', hex(await hmac(await hmac('WebAppData', token), check)));
+  return p.toString();
+}
+async function call(method, path, { token, init, body, headers = {} } = {}) {
+  const h = { ...headers };
+  if (token) h.authorization = 'Bearer ' + token;
+  if (init) h['x-tg-init-data'] = init;
+  if (body !== undefined) h['content-type'] = 'application/json';
+  const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+let updateId = 1000;
+const hook = (update) => call('POST', '/tg/webhook', { body: { update_id: ++updateId, ...update }, headers: { 'x-telegram-bot-api-secret-token': vars.TG_WEBHOOK_SECRET } });
+const msg = (from, text) => hook({ message: { message_id: ++updateId, date: 0, chat: { id: from.id, type: 'private' }, from, text } });
+const tap = (from, data, messageId = 555) => hook({ callback_query: { id: 'cq' + (++updateId), from, data, message: { message_id: messageId, chat: { id: from.id, type: 'private' } } } });
+const reset = () => fetch(MOCK + '/__reset', { method: 'POST' });
+const calls = async () => { await new Promise((r) => setTimeout(r, 400)); return (await fetch(MOCK + '/__calls')).json(); };
+const to = (cs, chat, method = 'sendMessage') => cs.filter((c) => c.method === method && String(c.body.chat_id ?? '') === String(chat));
+const quickPlan = { lang: 'fi', title: 'Vapaa pe 18.00?', body: { note: '', answerBy: '', questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: '2026-12-04', start: '18:00' }] }] } };
+const bigPlan = { lang: 'fi', title: 'Viikonloppu', body: { note: '', answerBy: '', questions: [
+  { id: 't1', kind: 'time', options: [{ id: 's1', date: '2026-12-05', start: '12:00' }, { id: 's2', date: '2026-12-06', start: '14:00' }] },
+  { id: 'a1', kind: 'choice', role: 'activity', options: [{ id: 'o1', label: 'Sauna' }] }] } };
+async function publish(p) {
+  const c = await call('POST', '/api/plans', { token: EPPU, body: p });
+  await call('POST', `/api/plans/${c.data.plan.id}/publish`, { token: EPPU, body: {} });
+  return c.data.plan.id;
+}
+
+let inviteCode;
+test('opt-in: admin invite → /start <code> links her Telegram (one-time)', async () => {
+  const inv = await call('POST', '/api/invites', { token: EPPU, body: { memberId: sam.id } });
+  assert.equal(inv.status, 200);
+  assert.match(inv.data.url, /^https:\/\/t\.me\/dates_test_bot\?start=[A-Za-z0-9]{32}$/);
+  inviteCode = inv.data.url.split('start=')[1];
+  assert.equal(d1(`SELECT COUNT(*) AS n FROM tg_invites WHERE code_hash = '${inviteCode}'`)[0].n, 0, 'only the hash is stored');
+  await reset();
+  await msg(SAM_TG, '/start ' + inviteCode);
+  const cs = await calls();
+  const welcome = to(cs, 7001)[0];
+  assert.match(welcome.body.text, /Hei Sam/);
+  assert.ok(welcome.body.reply_markup.inline_keyboard[0][0].web_app.url.includes('?tg=1'));
+  const row = d1(`SELECT tg_user_id, tg_chat_id, tg_dm FROM members WHERE id = '${sam.id}'`)[0];
+  assert.deepEqual(row, { tg_user_id: 7001, tg_chat_id: 7001, tg_dm: 1 });
+  // reuse + garbage
+  await reset();
+  await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start ' + inviteCode);
+  await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start nope');
+  assert.ok(to(await calls(), 9999).every((c) => /invalid/.test(c.body.text)));
+  assert.equal(d1(`SELECT COUNT(*) AS n FROM members WHERE tg_user_id = 9999`)[0].n, 0);
+});
+
+test('strangers get nothing useful', async () => {
+  await reset();
+  await msg({ id: 9998, first_name: 'S' }, 'hello');
+  assert.equal((await calls()).length, 0, 'plain text from a stranger is ignored');
+  const r = await call('GET', '/api/me', { init: await initData({ id: 9998, first_name: 'S' }) });
+  assert.equal(r.status, 401);
+});
+
+test('Mini App identity via initData (valid, tampered, wrong bot, expired)', async () => {
+  const ok = await call('GET', '/api/me', { init: await initData(SAM_TG) });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.me.name, 'Sam');
+  assert.equal(ok.data.via, 'telegram');
+  const good = await initData(SAM_TG);
+  const tampered = good.replace('Sam', 'Eppu');
+  assert.equal((await call('GET', '/api/me', { init: tampered })).status, 401);
+  assert.equal((await call('GET', '/api/me', { init: await initData(SAM_TG, { token: '999:other-bot' }) })).status, 401);
+  assert.equal((await call('GET', '/api/me', { init: await initData(SAM_TG, { authDate: 1700000000 }) })).status, 401);
+});
+
+let quickId;
+test('single-question plan → DM with yes/maybe/no buttons; taps answer + notify me', async () => {
+  await reset();
+  quickId = await publish(quickPlan);
+  let cs = await calls();
+  const dm = to(cs, 7001)[0];
+  assert.ok(dm, 'plan DM sent to her');
+  assert.match(dm.body.text, /Eppu ehdottaa/);
+  const kb = dm.body.reply_markup.inline_keyboard;
+  assert.deepEqual(kb[0].map((b) => b.callback_data), [`v:${quickId}:y`, `v:${quickId}:m`, `v:${quickId}:n`]);
+  assert.ok(kb[1][0].web_app.url.endsWith(`/?tg=1&p=${quickId}`), 'Open button launches the Mini App, no token');
+  assert.ok(!JSON.stringify(dm.body).includes('#k='), 'no link token in Telegram');
+
+  await reset();
+  await tap(SAM_TG, `v:${quickId}:y`);
+  cs = await calls();
+  assert.ok(cs.find((c) => c.method === 'answerCallbackQuery' && /Tallennettu/.test(c.body.text)));
+  const edited = cs.find((c) => c.method === 'editMessageText');
+  assert.match(edited.body.text, /Vastauksesi: ✅ Kyllä/);
+  assert.match(edited.body.reply_markup.inline_keyboard[0][0].text, /^● /);
+  assert.ok(to(cs, vars.TG_CHAT_ID)[0], 'I got the "answered" notice');
+  const g = await call('GET', `/api/plans/${quickId}`, { token: EPPU });
+  assert.equal(g.data.status, 'final');
+
+  await reset();
+  await tap(SAM_TG, `v:${quickId}:m`);
+  cs = await calls();
+  assert.equal(to(cs, vars.TG_CHAT_ID).length, 0, 'change after answering → delayed notice only');
+  assert.equal((await call('GET', `/api/plans/${quickId}`, { token: EPPU })).data.status, 'updated');
+});
+
+test('callback spoofing: unknown user and the creator cannot vote', async () => {
+  await reset();
+  await tap({ id: 9997, first_name: 'Z' }, `v:${quickId}:n`);
+  const cs = await calls();
+  assert.equal(cs.filter((c) => c.method === 'editMessageText').length, 0);
+  const r = await call('GET', `/api/plans/${quickId}`, { token: EPPU });
+  assert.equal(r.data.responses[0].answers.t1.slots.s1, 'maybe');
+});
+
+test('multi-question plan → DM with Open (Mini App) only; answer via Mini App', async () => {
+  await reset();
+  const id = await publish(bigPlan);
+  const dm = to(await calls(), 7001)[0];
+  const kb = dm.body.reply_markup.inline_keyboard;
+  assert.equal(kb.length, 1);
+  assert.ok(kb[0][0].web_app);
+  const init = await initData(SAM_TG);
+  const g = await call('GET', `/api/plans/${id}`, { init });
+  assert.equal(g.data.role, 'answerer');
+  const s = await call('POST', `/api/plans/${id}/send`, { init, body: { answers: { t1: { slots: { s1: 'yes', s2: 'no' } }, a1: { sel: ['o1'] } } } });
+  assert.equal(s.data.status, 'final');
+});
+
+test('lock-in → her DM with date card + calendar button; .ics as document', async () => {
+  await reset();
+  const c = await call('POST', `/api/plans/${quickId}/confirm`, { token: EPPU, body: { timeId: 's1', note: 'Varaan pöydän' } });
+  assert.equal(c.status, 200);
+  let cs = await calls();
+  const dm = to(cs, 7001)[0];
+  assert.match(dm.body.text, /Treffit sovittu/);
+  assert.match(dm.body.text, /perjantai 4\. joulukuuta klo 18\.00/);
+  assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${quickId}`);
+  const frozen = cs.find((x) => x.method === 'editMessageReplyMarkup');
+  assert.ok(frozen && frozen.body.reply_markup.inline_keyboard.length === 1, 'answer buttons removed from the plan DM');
+
+  await reset();
+  await tap(SAM_TG, `ics:${quickId}`);
+  cs = await calls();
+  const doc = cs.find((x) => x.method === 'sendDocument');
+  assert.ok(doc && doc.body.text.includes('BEGIN:VCALENDAR') && doc.body.text.includes('BEGIN:VALARM'));
+  assert.ok(doc.body.text.includes('treffit.ics'));
+
+  await reset();
+  const r = await call('POST', `/api/plans/${quickId}/ics-to-chat`, { init: await initData(SAM_TG), body: {} });
+  assert.equal(r.status, 200);
+  assert.ok((await calls()).find((x) => x.method === 'sendDocument'));
+  // voting is locked now
+  await reset();
+  await tap(SAM_TG, `v:${quickId}:n`);
+  assert.match((await calls()).find((x) => x.method === 'answerCallbackQuery').body.text, /ei voi enää/);
+});
+
+test('reschedule and cancel DMs', async () => {
+  await reset();
+  await call('POST', `/api/plans/${quickId}/confirm`, { token: EPPU, body: { timeId: 's1' } });
+  assert.match(to(await calls(), 7001)[0].body.text, /uusi aika/);
+  await reset();
+  await call('POST', `/api/plans/${quickId}/cancel`, { token: EPPU, body: {} });
+  assert.match(to(await calls(), 7001)[0].body.text, /peruttiin/);
+});
+
+test('/stop stops DMs (web link still works); /start resumes', async () => {
+  await reset();
+  await msg(SAM_TG, '/stop');
+  assert.match(to(await calls(), 7001)[0].body.text, /ei enempää viestejä/);
+  await reset();
+  const id = await publish(quickPlan);
+  assert.equal(to(await calls(), 7001).length, 0, 'no DM after /stop');
+  const sam2 = await signToken(vars.TOKEN_SECRET, { memberId: sam.id, ver: sam.token_ver });
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: sam2 })).status, 200, 'web link works');
+  await msg(SAM_TG, '/start');
+  assert.equal(d1(`SELECT tg_dm FROM members WHERE id = '${sam.id}'`)[0].tg_dm, 1);
+});
+
+test('my side: once linked, my notices arrive as DMs with an Open (Mini App) button', async () => {
+  const inv = await call('POST', '/api/invites', { token: EPPU, body: { memberId: eppu.id } });
+  await msg(EPPU_TG, '/start ' + inv.data.url.split('start=')[1]);
+  await reset();
+  const id = await publish(quickPlan);
+  await tap(SAM_TG, `v:${id}:y`);
+  const cs = await calls();
+  const notice = to(cs, 7002)[0];
+  assert.ok(notice, 'notice went to my linked chat');
+  assert.ok(notice.body.reply_markup.inline_keyboard[0][0].web_app.url.includes(`p=${id}`));
+  assert.ok(!notice.body.text.includes('#k='));
+  // my Mini App identity works too
+  const me = await call('GET', '/api/me', { init: await initData(EPPU_TG) });
+  assert.equal(me.data.me.isAdmin, true);
+});
+
+test('non-admins cannot create invites', async () => {
+  const r = await call('POST', '/api/invites', { init: await initData(SAM_TG), body: { memberId: sam.id } });
+  assert.equal(r.status, 403);
+});

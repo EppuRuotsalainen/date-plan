@@ -1,0 +1,41 @@
+// Telegram Mini App boot (v1.5). Loaded only for /?tg=1 URLs (bot "Open" buttons).
+// Identity = Telegram initData, verified by the Worker (HMAC with the bot token). No link token.
+import { app } from './state.js';
+
+function loadScript(src) {
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = resolve;
+    document.head.append(s);
+  });
+}
+
+export async function initTelegram(qs) {
+  await loadScript('https://telegram.org/js/telegram-web-app.js');
+  const W = window.Telegram?.WebApp;
+  if (!W?.initData) return; // opened in a normal browser: fall back to link tokens
+
+  app.tg = W;
+  app.initData = W.initData;
+  app.startPlan = qs.get('p') || W.initDataUnsafe?.start_param || null;
+  // Drop Telegram's #tgWebAppData… fragment; our router uses the fragment.
+  history.replaceState(null, '', location.pathname + location.search);
+
+  const root = document.documentElement;
+  root.dataset.tg = '';
+  const theme = () => { root.dataset.theme = W.colorScheme === 'dark' ? 'dark' : 'light'; };
+  theme();
+  W.onEvent('themeChanged', theme);
+  W.ready();
+  W.expand();
+
+  // Native back button: inside a plan → back to the overview.
+  W.BackButton.onClick(() => {
+    app.startPlan = null;
+    history.replaceState(null, '', location.pathname + location.search + '#home');
+    app.route();
+  });
+  app.onRoute = (planId) => (planId ? W.BackButton.show() : W.BackButton.hide());
+}

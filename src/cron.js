@@ -1,0 +1,56 @@
+// Cron Triggers (UTC):
+//   */2 * * * *  → delayed "updated" notifications (partial index: ~0 rows read when idle)
+//   0 5 * * *    → "answer by" reminders (07:00 Helsinki in winter, 08:00 in summer)
+import * as db from './db.js';
+import { notify } from './notify/index.js';
+import { responseNotice, reminderNotice } from './messages.js';
+import { todayIn } from '../public/js/shared/fmt.js';
+
+export const DAILY_CRON = '0 5 * * *';
+
+export async function runCron(event, env) {
+  if (event.cron === DAILY_CRON) return answerByReminders(env);
+  return dueNotifications(env);
+}
+
+export async function dueNotifications(env, now = Date.now()) {
+  const due = await db.dueNotifications(env.DB, now);
+  let sent = 0;
+  for (const r of due) {
+    const plan = await db.getPlan(env.DB, r.plan_id);
+    if (!plan || plan.state !== 'open' || r.status === 'in_progress') {
+      await db.clearDue(env.DB, r.plan_id, r.member_id, r.notify_due_at, now);
+      continue;
+    }
+    const members = await db.pairMembersByPair(env.DB, plan.pair_id);
+    const creator = members.find((m) => m.id === plan.creator_id);
+    const responder = members.find((m) => m.id === r.member_id);
+    const msg = await responseNotice(env, null, {
+      kind: r.status === 'final' ? 'sent' : 'updated',
+      plan, body: JSON.parse(plan.body), recipient: creator, responder, answers: JSON.parse(r.answers),
+    });
+    await notify(env, creator, msg);
+    await db.clearDue(env.DB, r.plan_id, r.member_id, r.notify_due_at, Date.now());
+    sent++;
+  }
+  return sent;
+}
+
+export async function answerByReminders(env, now = Date.now()) {
+  const today = todayIn(env.TZ || 'Europe/Helsinki', now);
+  const plans = await db.overdueAnswerBy(env.DB, today);
+  let sent = 0;
+  for (const plan of plans) {
+    const responses = await db.getResponses(env.DB, plan.id);
+    const answered = responses.some((r) => r.member_id !== plan.creator_id && (r.status === 'final' || r.status === 'updated'));
+    if (!answered) {
+      const members = await db.pairMembersByPair(env.DB, plan.pair_id);
+      const creator = members.find((m) => m.id === plan.creator_id);
+      const other = members.find((m) => m.id !== plan.creator_id);
+      await notify(env, creator, await reminderNotice(env, null, { plan, recipient: creator, responderName: other?.name || '' }));
+      sent++;
+    }
+    await db.markReminded(env.DB, plan.id, now);
+  }
+  return sent;
+}

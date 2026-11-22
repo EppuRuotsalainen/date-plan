@@ -1,0 +1,43 @@
+import { HttpError, json, readJson } from './http.js';
+import { lang as validLang } from './validate.js';
+import { signToken } from './token.js';
+import { baseUrl } from './messages.js';
+import * as db from './db.js';
+
+const pub = (m) => ({ id: m.id, name: m.name });
+
+export async function getMe(ctx) {
+  const m = ctx.me;
+  return json({
+    me: {
+      ...pub(m), lang: m.lang, canPropose: !!m.can_propose, isAdmin: !!m.is_admin,
+      telegram: { linked: !!m.tg_user_id, dm: !!m.tg_dm },
+    },
+    partner: ctx.partners[0] ? { ...pub(ctx.partners[0]), telegram: { linked: !!ctx.partners[0].tg_user_id } } : null,
+    tz: ctx.tz,
+    scope: ctx.scope,
+    via: ctx.via,
+    botUsername: ctx.env.BOT_USERNAME || null,
+  });
+}
+
+export async function patchMe(ctx, req) {
+  const body = await readJson(req, 1024);
+  if ('lang' in body) {
+    const l = body.lang === null ? null : validLang(body.lang);
+    await db.setMemberLang(ctx.env.DB, ctx.me.id, l);
+  }
+  return json({ ok: true });
+}
+
+/** Admin: get (and optionally rotate) a member's main link. */
+export async function memberLink(ctx, req, memberId) {
+  if (!ctx.me.is_admin || ctx.scope !== '*') throw new HttpError(403, 'forbidden');
+  const body = await readJson(req, 1024);
+  const target = ctx.members.find((m) => m.id === memberId);
+  if (!target) throw new HttpError(404, 'not_found');
+  let ver = target.token_ver;
+  if (body.rotate === true) ver = (await db.bumpTokenVer(ctx.env.DB, target.id)).token_ver;
+  const tok = await signToken(ctx.env.TOKEN_SECRET, { memberId: target.id, ver, scope: '*' });
+  return json({ url: `${baseUrl(ctx.env, ctx.origin)}/#k=${tok}`, rotated: body.rotate === true });
+}

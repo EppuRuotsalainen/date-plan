@@ -1,0 +1,5 @@
+# Local dev only. Copy to .dev.vars. setup.mjs adds TOKEN_SECRET automatically.
+APP_URL=http://localhost:8787
+TG_API_BASE=http://127.0.0.1:8789
+TG_CHAT_ID=1001
+TG_WEBHOOK_SECRET=local-webhook-secret-123456

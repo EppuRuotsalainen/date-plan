@@ -1,0 +1,102 @@
+// Boot + hash router.
+//   #k=<token>               overview
+//   #k=<token>&p=<planId>    plan (answer form / live answers / date card)
+//   #k=…&p=new[&from=<id>]   builder (new / duplicate)
+//   #k=…&p=<id>&v=edit       builder (edit)
+// Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
+import { api, setAuth, errorText } from './api.js';
+import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go } from './state.js';
+import { h, icon } from './ui.js';
+import { renderOverview } from './views/overview.js';
+import { renderBuilder } from './views/builder.js';
+import { renderPlan } from './views/plan.js';
+
+const root = document.getElementById('app');
+
+async function loadMe() {
+  const r = await api('GET', '/api/me');
+  app.me = r.me;
+  app.partner = r.partner;
+  app.tz = r.tz;
+  app.scope = r.scope;
+  app.botUsername = r.botUsername;
+  app.lang = r.me.lang || detectLang();
+  document.documentElement.lang = app.lang;
+  if (r.scope === '*' && app.token) lsSet('main', app.token);
+}
+
+async function screen(titleKey, bodyKey, opts = {}) {
+  const t = await tFor(app.lang || detectLang());
+  root.replaceChildren(h('main', { class: 'page center' },
+    h('div', { class: 'big-heart', 'aria-hidden': 'true' }, icon('heart')),
+    h('h1', {}, t(titleKey)),
+    bodyKey && h('p', { class: 'muted' }, opts.raw ? bodyKey : t(bodyKey)),
+    opts.retry && h('button', { type: 'button', class: 'btn primary', onclick: () => route() }, t('common.retry'))));
+}
+
+let routing = 0;
+async function route() {
+  const my = ++routing;
+  runCleanup();
+  const hp = hashParams();
+  const k = hp.get('k');
+  const p = hp.get('p') || app.startPlan;
+  const v = hp.get('v');
+
+  if (k && k !== app.token) { app.token = k; app.me = null; }
+  if (!app.token && !app.initData) {
+    const main = lsGet('main');
+    if (main) app.token = main;
+  }
+  app.onRoute?.(p);
+  if (!app.token && !app.initData) return screen('welcome.title', 'welcome.body');
+  setAuth({ token: app.token, initData: app.initData });
+
+  try {
+    if (!app.me) await loadMe();
+    if (my !== routing) return;
+    document.title = (await tFor(app.lang))('app.title');
+    if (p === 'new') {
+      const from = hp.get('from');
+      const template = from ? (await api('GET', `/api/plans/${from}`)).plan : null;
+      if (my !== routing) return;
+      return renderBuilder(root, null, template);
+    }
+    if (p) {
+      const data = await api('GET', `/api/plans/${encodeURIComponent(p)}`);
+      if (my !== routing) return;
+      app.startPlan = null;
+      if (data.role === 'creator' && (data.plan.state === 'draft' || v === 'edit') && ['draft', 'open'].includes(data.plan.state)) {
+        return renderBuilder(root, data.plan);
+      }
+      return renderPlan(root, data);
+    }
+    return renderOverview(root);
+  } catch (e) {
+    if (my !== routing) return;
+    if (e.status === 401) {
+      if (lsGet('main') === app.token) lsSet('main', null);
+      return screen('welcome.title', 'err.unauthorized');
+    }
+    if (e.status === 404) {
+      const t = await tFor(app.lang);
+      return screen('welcome.title', errorText(t, e), { raw: true, retry: false });
+    }
+    const t = await tFor(app.lang || detectLang());
+    return screen('err.generic', errorText(t, e), { raw: true, retry: true });
+  }
+}
+app.route = route;
+
+async function boot() {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('tg') === '1') {
+    const { initTelegram } = await import('./telegram.js');
+    await initTelegram(qs);
+  }
+  addEventListener('hashchange', route);
+  route();
+}
+boot();
+
+export { go };

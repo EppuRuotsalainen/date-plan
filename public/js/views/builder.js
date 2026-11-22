@@ -1,0 +1,282 @@
+// Plan builder (mobile-first). Autosaves drafts; publishing validates strictly on the server.
+import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver, shareLink } from '../ui.js';
+import { api, errorText } from '../api.js';
+import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
+import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
+import { newId, cleanBody, normalizeLink, LIMITS } from '../shared/plan.js';
+import { renderAnswer, autoGrow } from './answer.js';
+
+function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
+  const d = (idx - weekdayIndex(from) + 7) % 7;
+  return addDays(from, d);
+}
+
+function defaultDraft(lang, tz) {
+  const fri = nextWeekday(todayIn(tz), 4);
+  return {
+    lang, title: '',
+    body: {
+      note: '', answerBy: '',
+      questions: [
+        { id: newId(), kind: 'time', label: '', multi: false, allowOther: true, options: [{ id: newId(), date: fri, start: '18:00' }] },
+        { id: newId(), kind: 'choice', role: 'activity', label: '', multi: false, allowOther: true, options: [] },
+      ],
+    },
+  };
+}
+
+/** existing: plan from the API (edit) or null (new). template: plan to duplicate. */
+export async function renderBuilder(root, existing, template = null) {
+  const t = await tFor(app.lang);              // builder chrome in my language
+  let tp = await tFor(existing?.lang || template?.lang || app.lang); // content defaults in plan language
+
+  let planId = existing?.id || null;
+  let rev = existing?.rev || 0;
+  const state = existing?.state || 'draft';
+  const draft = existing
+    ? { lang: existing.lang, title: existing.title, body: structuredClone(existing.body) }
+    : template
+      ? { lang: template.lang, title: template.title, body: { ...structuredClone(template.body), answerBy: '' } }
+      : defaultDraft(app.lang, app.tz);
+
+  const saved = savedIndicator(t);
+  const payload = () => {
+    const d = structuredClone(draft);
+    if (state === 'open') { d.body = cleanBody(d.body); d.title ||= tp('b.headlinePh'); }
+    return d;
+  };
+  async function saveNow(d) {
+    if (!planId) {
+      const r = await api('POST', '/api/plans', d);
+      planId = r.plan.id; rev = r.plan.rev;
+      setUrlSilently({ p: planId, v: 'edit' });
+    } else {
+      const r = await api('PUT', `/api/plans/${planId}`, { ...d, rev });
+      rev = r.rev;
+    }
+  }
+  const saver = makeSaver({
+    delay: 900,
+    save: saveNow,
+    onState: (s, e) => {
+      saved.set(s);
+      if (s !== 'error') return;
+      if (e?.code === 'conflict') { toast(t('err.conflict')); app.route(); return; }
+      if (e?.status >= 400 && e.status < 500 && e.status !== 429) toast(errorText(t, e));
+    },
+  });
+  onCleanup(() => { saver.flush(); saver.dispose(); });
+  const changed = () => saver.schedule(payload());
+
+  const main = h('main', { class: 'page builder' });
+  root.replaceChildren(main);
+
+  // ---------- generic bits ----------
+  const field = (label, input, hint) => h('div', { class: 'field' }, h('label', { for: input.id }, label, hint && h('span', { class: 'opt-hint' }, ' · ', hint)), input);
+  let uid = 0;
+  const nid = (p) => `${p}-${++uid}`;
+  function text(value, set, { ph = '', max = 80, multiline = false, cls = '', label } = {}) {
+    const el = h(multiline ? 'textarea' : 'input', {
+      id: nid('f'), class: 'input ' + cls, value: value || '', placeholder: ph, maxlength: max,
+      'aria-label': label, rows: multiline ? 1 : null, type: multiline ? null : 'text', autocomplete: 'off',
+      oninput: (e) => { set(e.target.value); if (multiline) autoGrow(e.target); changed(); },
+    });
+    return el;
+  }
+  function toggle(label, checked, set) {
+    const id = nid('sw');
+    return h('label', { class: 'switch', for: id },
+      h('input', { type: 'checkbox', role: 'switch', id, checked, onchange: (e) => { set(e.target.checked); changed(); } }),
+      h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', {}, label));
+  }
+  function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; changed(); render(); }
+  function rowTools(arr, i, onRemove) {
+    return h('div', { class: 'row-tools' },
+      iconBtn('up', t('common.moveUp'), () => move(arr, i, -1), i === 0 ? 'is-disabled' : ''),
+      iconBtn('down', t('common.moveDown'), () => move(arr, i, 1), i === arr.length - 1 ? 'is-disabled' : ''),
+      iconBtn('trash', t('common.remove'), onRemove));
+  }
+  function details(o) {
+    const open = !!(o.place || o.link || o.note);
+    const linkInput = text(o.link, (v) => { o.link = v; }, { ph: 'https://…', max: LIMITS.link });
+    linkInput.type = 'url'; linkInput.inputMode = 'url';
+    linkInput.addEventListener('blur', () => {
+      const n = normalizeLink(linkInput.value);
+      linkInput.setCustomValidity(linkInput.value && !n ? t('b.linkInvalid') : '');
+      if (linkInput.value && !n) linkInput.reportValidity();
+      o.link = n; if (n) linkInput.value = n;
+      changed();
+    });
+    return h('details', { class: 'opt-details', open },
+      h('summary', {}, t('common.details')),
+      h('div', { class: 'details-grid' },
+        field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place })),
+        field(t('b.link'), linkInput),
+        field(t('b.optNote'), text(o.note, (v) => { o.note = v; }, { max: LIMITS.optNote, multiline: true }))));
+  }
+  const qs = () => draft.body.questions;
+  function removeQuestion(i) {
+    confirmDialog(t, { title: t('b.removeConfirm'), ok: t('common.remove'), danger: true }).then((ok) => {
+      if (!ok) return; qs().splice(i, 1); changed(); render();
+    });
+  }
+  function qTools(i) {
+    return h('div', { class: 'row-tools' },
+      iconBtn('up', t('common.moveUp'), () => move(qs(), i, -1), i === 0 ? 'is-disabled' : ''),
+      iconBtn('down', t('common.moveDown'), () => move(qs(), i, 1), i === qs().length - 1 ? 'is-disabled' : ''),
+      iconBtn('trash', t('b.removeQuestion'), () => removeQuestion(i)));
+  }
+
+  // ---------- sections ----------
+  function basics() {
+    const title = text(draft.title, (v) => { draft.title = v; }, { ph: tp('b.headlinePh'), max: LIMITS.title, cls: 'input-title' });
+    const note = text(draft.body.note, (v) => { draft.body.note = v; }, { ph: tp('b.notePh'), max: LIMITS.note, multiline: true });
+    const by = h('input', { id: nid('f'), type: 'date', class: 'input', value: draft.body.answerBy || '', min: todayIn(app.tz),
+      onchange: (e) => { draft.body.answerBy = e.target.value; changed(); } });
+    const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.lang') },
+      ['fi', 'en'].map((l) => h('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(draft.lang === l),
+        onclick: async () => { if (draft.lang === l) return; draft.lang = l; tp = await tFor(l); changed(); render(); } }, t('lang.' + l))));
+    return h('section', { class: 'card' },
+      field(t('b.headline'), title),
+      field(t('b.note'), note, t('common.optional')),
+      h('div', { class: 'two-col' },
+        field(t('b.answerBy'), by, t('common.optional')),
+        h('div', { class: 'field' }, h('span', { class: 'label' }, t('b.lang')), langSeg)));
+  }
+
+  function timeCard(q, qi) {
+    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => {
+      const caption = h('div', { class: 'slot-caption' }, o.date && o.start ? fmtSlot(t, t.lang, o) : '—');
+      const upd = () => { caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o) : '—'; changed(); };
+      const date = h('input', { type: 'date', class: 'input', value: o.date, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
+      const start = h('input', { type: 'time', class: 'input', value: o.start, step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => { o.start = e.target.value; upd(); } });
+      const end = h('input', { type: 'time', class: 'input', value: o.end || '', step: 300, 'aria-label': t('b.end'), onchange: (e) => { o.end = e.target.value; upd(); } });
+      return h('li', { class: 'b-item' },
+        h('div', { class: 'b-item-head' }, caption, rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); })),
+        h('div', { class: 'time-grid' },
+          h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
+          h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
+          h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
+        details(o));
+    }));
+    const today = todayIn(app.tz);
+    const quick = [[4, '18:00'], [5, '12:00'], [5, '18:00'], [6, '14:00']].map(([wd, time]) => ({ date: nextWeekday(addDays(today, 1), wd), start: time }))
+      .filter((s) => !q.options.some((o) => o.date === s.date && o.start === s.start));
+    const full = q.options.length >= LIMITS.timeSlots;
+    return h('section', { class: 'card b-q' },
+      h('div', { class: 'card-head' }, h('h2', {}, icon('calendar'), t('b.times')), qTools(qi)),
+      list,
+      !full && h('div', { class: 'chips' },
+        h('button', { type: 'button', class: 'btn small', onclick: () => {
+          const last = q.options[q.options.length - 1];
+          q.options.push(last ? { id: newId(), date: addDays(last.date || today, 1), start: last.start || '18:00', end: last.end } : { id: newId(), date: nextWeekday(today, 4), start: '18:00' });
+          changed(); render({ focusQ: qi });
+        } }, icon('plus'), t('b.addTime')),
+        quick.map((s) => h('button', { type: 'button', class: 'chip', onclick: () => { q.options.push({ id: newId(), ...s }); changed(); render(); } }, '+ ', fmtSlot(t, t.lang, s)))),
+      toggle(t('b.allowOtherTime'), q.allowOther, (v) => { q.allowOther = v; }));
+  }
+
+  function choiceCard(q, qi) {
+    const isAct = q.role === 'activity';
+    const ideas = isAct ? tp('starter.activities') : [];
+    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => h('li', { class: 'b-item' },
+      h('div', { class: 'b-item-head' },
+        text(o.label, (v) => { o.label = v; }, { ph: tp('b.optionPh'), max: LIMITS.label, label: t('b.optionPh') }),
+        rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); })),
+      details(o))));
+    const full = q.options.length >= LIMITS.options;
+    const unusedIdeas = (Array.isArray(ideas) ? ideas : []).filter((x) => !q.options.some((o) => o.label === x));
+    return h('section', { class: 'card b-q' },
+      h('div', { class: 'card-head' }, h('h2', {}, isAct ? t('b.activity') : t('b.question')), qTools(qi)),
+      field(t('b.question'), text(q.label, (v) => { q.label = v; }, { ph: isAct ? tp('q.activity') : tp('b.questionPh'), max: LIMITS.qLabel })),
+      list,
+      !full && h('div', { class: 'chips' },
+        h('button', { type: 'button', class: 'btn small', onclick: () => { q.options.push({ id: newId(), label: '' }); changed(); render({ focusQ: qi }); } }, icon('plus'), t('b.addOption')),
+        unusedIdeas.map((x) => h('button', { type: 'button', class: 'chip', onclick: () => { q.options.push({ id: newId(), label: x }); changed(); render(); } }, '+ ', x))),
+      h('div', { class: 'toggles' },
+        toggle(t('b.multi'), q.multi, (v) => { q.multi = v; }),
+        toggle(t('b.allowOther'), q.allowOther, (v) => { q.allowOther = v; })));
+  }
+
+  function addQuestionCard() {
+    const templates = tp('starter.questions');
+    const canAdd = qs().length < LIMITS.questions;
+    if (!canAdd) return null;
+    const hasTime = qs().some((q) => q.kind === 'time');
+    const hasAct = qs().some((q) => q.role === 'activity');
+    const add = (q) => { qs().push({ id: newId(), multi: false, allowOther: false, label: '', options: [], kind: 'choice', ...q }); changed(); render({ focusQ: qs().length - 1, head: true }); };
+    return h('section', { class: 'add-q' },
+      h('div', { class: 'chips' },
+        h('button', { type: 'button', class: 'btn', onclick: () => add({}) }, icon('plus'), t('b.addQuestion')),
+        !hasTime && h('button', { type: 'button', class: 'btn', onclick: () => add({ kind: 'time', allowOther: true, options: [{ id: newId(), date: nextWeekday(todayIn(app.tz), 4), start: '18:00' }] }) }, icon('calendar'), t('b.times')),
+        !hasAct && h('button', { type: 'button', class: 'btn', onclick: () => add({ role: 'activity', allowOther: true }) }, icon('plus'), t('b.addActivity'))),
+      Array.isArray(templates) && h('div', { class: 'ideas' },
+        h('p', { class: 'label' }, t('b.templates')),
+        h('div', { class: 'chips' }, templates
+          .filter((tq) => !qs().some((q) => q.label === tq.label))
+          .map((tq) => h('button', { type: 'button', class: 'chip', onclick: () => add({ label: tq.label, multi: !!tq.multi, options: tq.options.map((l) => ({ id: newId(), label: l })) }) }, '+ ', tq.label)))));
+  }
+
+  // ---------- preview & publish ----------
+  async function preview() {
+    const plan = { id: planId || 'preview', lang: draft.lang, title: draft.title || tp('b.headlinePh'), body: cleanBody(draft.body) };
+    const v = renderAnswer({
+      t: tp, plan, preview: true, creatorName: app.me.name, partnerName: app.partner?.name, tz: app.tz,
+      onClosePreview: () => { v.el.remove(); main.hidden = false; scrollTo(0, 0); },
+    });
+    main.hidden = true;
+    root.append(v.el);
+    scrollTo(0, 0);
+    v.el.querySelector('.preview-banner button')?.focus();
+  }
+
+  async function publish(btn) {
+    const body = cleanBody(draft.body);
+    if (!body.questions.some((q) => q.options.length)) { toast(t('b.needsContent')); return; }
+    btn.disabled = true;
+    try {
+      await saver.settle();
+      const d = { lang: draft.lang, title: draft.title.trim() || tp('b.headlinePh'), body };
+      await saveNow(d);
+      const r = await api('POST', `/api/plans/${planId}/publish`, {});
+      await shareLink(t, { title: d.title, text: tp('b.shareText', { title: d.title }), url: r.shareUrl });
+      go({ p: planId }, { replace: true });
+    } catch (e) {
+      toast(errorText(t, e));
+      btn.disabled = false;
+    }
+  }
+
+  async function done() {
+    await saver.flush();
+    go({ p: planId }, { replace: true });
+  }
+
+  // ---------- render ----------
+  function render(focus = null) {
+    const header = h('header', { class: 'topbar' },
+      iconBtn('back', t('common.back'), async () => { await saver.flush(); planId && state !== 'draft' ? go({ p: planId }) : go({}); }),
+      h('span', { class: 'topbar-title' }, existing ? t('b.editTitle') : t('b.newTitle')),
+      saved.el);
+    const cards = qs().map((q, i) => (q.kind === 'time' ? timeCard(q, i) : choiceCard(q, i)));
+    const publishBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => (state === 'draft' ? publish(publishBtn) : done()) },
+      state === 'draft' ? [icon('share'), t('b.publish')] : [icon('check'), t('common.close')]);
+    fill(main,
+      header,
+      state === 'open' && h('p', { class: 'notice' }, t('c.editWarn')),
+      basics(),
+      cards,
+      addQuestionCard(),
+      h('div', { class: 'actionbar' }, h('div', { class: 'actionbar-inner' },
+        h('button', { type: 'button', class: 'btn', onclick: preview }, icon('eye'), t('b.preview')),
+        publishBtn)));
+    main.querySelectorAll('textarea').forEach(autoGrow);
+    if (focus) {
+      const card = main.querySelectorAll('.b-q')[focus.focusQ];
+      const target = focus.head ? card?.querySelector('input') : card?.querySelector('.b-list > .b-item:last-child input');
+      target?.focus();
+      target?.scrollIntoView({ block: 'center' });
+    }
+  }
+  render();
+}

@@ -1,0 +1,206 @@
+# Dates 💛
+
+A tiny, free, self-hosted date planner for two. One person proposes times, activities and custom questions. The other answers with a few taps; every tap saves instantly. Send makes the answer final and notifies the proposer, who then locks in the date. Both see an "it's a date" card with an **Add to calendar** button. Telegram handles notifications and, optionally, the whole answering flow (bot DMs, inline buttons, Mini App).
+
+- **Stack:** one Cloudflare Worker (static assets + JSON API + Telegram webhook + cron), Cloudflare D1 (SQLite), and vanilla HTML/CSS/JS with no framework and no build step.
+- **Cost:** designed for the Workers **Free** plan with no payment method. Limits fail closed and nothing is ever billed (see [Free-tier limits](#free-tier-limits)).
+- **Languages:** Finnish and English for everything: UI, bot messages, notifications and `.ics` files. Strings live in `public/i18n/{fi,en}.json`.
+
+## Layout
+
+```
+wrangler.jsonc          Worker config: D1, rate-limit bindings, assets, cron, vars
+migrations/             D1 schema (0001_init.sql)
+scripts/setup.mjs       create the pair + members, print/rotate links
+scripts/telegram-setup.mjs   bot token → secrets, chat id, webhook, commands, menu button
+src/                    Worker
+  index.js              router (/api/*, /tg/webhook) + cron entry
+  token.js auth.js      HMAC link tokens, Telegram initData, rate limiting
+  validate.js           hard caps + validation
+  plans.js me.js        handlers
+  db.js                 all SQL
+  cron.js               delayed "updated" notices, "answer by" reminders
+  messages.js i18n.js   notification texts
+  notify/               notifier interface (telegram.js, ntfy.js)
+  telegram/             bot API, webhook, plan/lock-in DMs, invites
+public/                 static assets, served by Cloudflare without invoking the Worker
+  index.html app.css _headers robots.txt
+  icon.svg favicon.ico  app icon (same as the bot avatar); icons/ has PNGs: apple-touch-icon (180), 192, 512
+  i18n/fi.json en.json  all strings (the Worker imports these too)
+  js/                   app, views, shared/ (fmt, ics, i18n, plan helpers shared with the Worker)
+test/                   API, security and Telegram tests (node:test, no dependencies) + mock Telegram server
+```
+
+## How access works
+
+- A **pair** has two **members**. Each member has a secret personal link: `https://…/#k=<token>`.
+- **Tokens:**
+  - The format is `v1.<payload>.<mac>`. The payload is `memberId:token_ver:scope`, and the mac is HMAC-SHA256 with the `TOKEN_SECRET` secret.
+  - The token lives in the URL **fragment**, which browsers never send to servers. The app sends it only in the `Authorization` header.
+  - The Worker checks the HMAC before touching D1. An invalid token gets a `401` without any database access.
+- **Scope:**
+  - Main links have scope `*`.
+  - **Share** links that the app sends are scoped to a single plan, so a forwarded link exposes only that plan.
+- **Roles are not built into the data model.** Who is the creator and who answers is decided per plan. `members.can_propose` controls who may create plans: in v1 you can and she can't, and v2 can simply turn it on for her.
+- **Inside the Telegram Mini App** there is no token at all. Identity comes from Telegram's signed `initData`, which the Worker verifies with HMAC using the bot token and rejects when older than 24 h.
+
+## First-time setup
+
+Requirements: Node 20+ and a Cloudflare account (free). If your shell uses nvm, run `source ~/.nvm/nvm.sh` first.
+
+```bash
+npm install
+npx wrangler login
+
+# 1. Database
+npx wrangler d1 create dates                # copy database_id into wrangler.jsonc
+npm run db:migrate:remote                   # applies migrations/*.sql
+
+# 2. Deploy once to learn your URL, then set vars.APP_URL in wrangler.jsonc and deploy again
+npx wrangler deploy
+
+# 3. Create the pair. This generates TOKEN_SECRET, stores it as a Worker secret and prints both links.
+node scripts/setup.mjs init --remote --names "Eppu,Sam"
+```
+
+The first name becomes the admin: they create plans and can mint links and invites. **Save both links somewhere private.** Anyone with a link can act as that person. As admin, you can later re-share or rotate either link from **⚙ Settings** in the app.
+
+### D1 migrations
+
+Schema changes go in a new file, `migrations/0002_….sql`. Apply it with `npm run db:migrate:local` and/or `npm run db:migrate:remote`. Wrangler tracks which migrations have run.
+
+### Secrets
+
+| Secret | What | How it's set |
+|---|---|---|
+| `TOKEN_SECRET` | HMAC key for link tokens (≥ 32 chars) | `setup.mjs init --remote` (or `rotate-secret`) |
+| `TG_BOT_TOKEN` | bot token from @BotFather | `telegram-setup.mjs` (hidden prompt, never written to disk) |
+| `TG_WEBHOOK_SECRET` | checked against the `X-Telegram-Bot-Api-Secret-Token` header | `telegram-setup.mjs` (random) |
+| `TG_CHAT_ID` | your chat id; fallback for admin notices before you link Telegram | `telegram-setup.mjs` |
+| `NTFY_TOPIC` | only if `NOTIFIER=ntfy` | `npx wrangler secret put NTFY_TOPIC` |
+
+You can always set or replace any secret by hand with `npx wrangler secret put NAME`. The command prompts for the value.
+
+### Telegram bot, webhook and chat ids
+
+1. In Telegram, talk to **@BotFather** and send `/newbot`. Copy the token.
+2. Run the setup script yourself, so the token only ever passes through your terminal:
+   ```bash
+   node scripts/telegram-setup.mjs
+   ```
+   The script:
+   - checks the token and prints the bot username
+   - asks you to message the bot, then reads your **chat id** from that message (`getUpdates`)
+   - stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` with `wrangler secret put`
+   - registers the webhook `APP_URL/tg/webhook`, the `/start` and `/stop` commands, and the chat menu button that opens the Mini App
+3. Put the bot username in `wrangler.jsonc` → `vars.BOT_USERNAME`, then run `npx wrangler deploy`.
+
+You can re-run the script at any time, for example to rotate the webhook secret or after changing `APP_URL`.
+
+### Telegram for her (v1.5)
+
+1. **Opt in:**
+   1. In the app, open **⚙ Settings** and tap **Telegram invite** next to her name.
+   2. Send her the `t.me/<bot>?start=<code>` link. The code works once and expires after 7 days.
+   3. When she taps **Start** in Telegram, her Telegram account is linked to her member. That tap counts as her approval.
+2. **New plans** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
+3. **Single-question plans** (exactly one time slot, e.g. "Free Friday 18:00?") also get inline ✅ Yes / 🤔 Maybe / ❌ No buttons.
+   - Her first tap counts as Send.
+   - Later taps count as edits, which give you one delayed "updated" notice.
+   - The message updates to show her choice.
+   - Plans with more than one question always use the Mini App.
+4. **Lock-in:** she gets a DM with the date card and a 📅 **Add to calendar** button. The bot then sends the `.ics` file into the chat.
+5. **Stopping DMs:** `/stop` turns DMs off and `/start` turns them back on. Her web link always keeps working.
+6. **Same for you:** create an invite for yourself. From then on your notices arrive as DMs with an **Open** button (Mini App) instead of a link containing a token.
+
+## Local development
+
+```bash
+cp .dev.vars.example .dev.vars    # or let setup.mjs create it
+npm run db:migrate:local
+node scripts/setup.mjs init --local
+npx wrangler dev                  # http://localhost:8787
+```
+
+For local Telegram testing without a real bot, run the mock Telegram API and point the Worker at it. `.dev.vars` sets `TG_API_BASE=http://127.0.0.1:8789`, which is honoured only for localhost addresses.
+
+```bash
+node test/mock-telegram.mjs &
+npx wrangler dev --test-scheduled --var TG_BOT_TOKEN:123456:fake-test-token --var BOT_USERNAME:dates_test_bot
+npm test     # API, security, cron and Telegram flows
+```
+
+To trigger the cron jobs locally (with `--test-scheduled`):
+- `curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"`
+- `curl "http://localhost:8787/__scheduled?cron=0+5+*+*+*"`
+
+## Deploy
+
+```bash
+npx wrangler deploy
+```
+
+**Custom domain later:**
+1. Add a Custom Domain to the Worker in the Cloudflare dashboard.
+2. Set `vars.APP_URL` to the new domain and deploy.
+3. Re-run `scripts/telegram-setup.mjs` so the webhook and menu button use the new URL.
+
+Old `workers.dev` links keep working as long as `workers_dev` stays `true`.
+
+## Notifications
+
+- **When I get notified:**
+  - **Send:** immediately. A second Send within a minute is merged into one notice.
+  - **Edits after Send:** status becomes **updated**, and one notice goes out after about 2 minutes without further edits. Each edit pushes it back. The 2-minute cron delivers it, so the real delay is 2–4 minutes.
+  - **"Answer by" passed with no answer:** a daily cron at **05:00 UTC** sends a reminder. Cron runs in UTC, so that is **07:00 Helsinki in winter and 08:00 in summer (DST)**.
+- **Switching to ntfy.sh:**
+  1. Set `vars.NOTIFIER` to `"ntfy"`.
+  2. Run `npx wrangler secret put NTFY_TOPIC` with a long random topic name.
+  3. Subscribe to that topic in the ntfy app.
+
+  Everything goes through `src/notify/index.js`, so nothing else changes.
+
+## Rotating tokens
+
+| What | How |
+|---|---|
+| One member's links (main + plan links) | App: **⚙ Settings → New link** (admin), or `node scripts/setup.mjs rotate --remote --member Sam`. This bumps `members.token_ver`. |
+| Everyone's links at once | `node scripts/setup.mjs rotate-secret --remote`. This sets a new `TOKEN_SECRET` and prints new links. |
+| Webhook secret | Re-run `node scripts/telegram-setup.mjs`. |
+| Bot token | In @BotFather, use `/revoke`, then re-run `telegram-setup.mjs`. |
+
+Mini App sessions aren't tokens: they rely on the bot token and Telegram's signature. To unlink someone's Telegram, tap **/stop** in the bot, or run `UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0 WHERE name = 'Sam'` via `wrangler d1 execute dates --remote --command "…"`.
+
+## Free-tier limits
+
+| Resource | Free plan | What this app uses |
+|---|---|---|
+| Worker requests | 100,000 / day | API calls only. Pages, JS, CSS and i18n are **static assets, which are free and unlimited** and never invoke the Worker. The creator view polls every 20 s only while visible, and the 2-minute cron runs about 720 times a day. |
+| Worker CPU | 10 ms / request | HMAC checks and JSON take well under 1 ms. |
+| D1 reads | 5 M rows / day | A request reads a few rows. The idle cron reads ~0 rows thanks to partial indexes. |
+| D1 writes | 100 k rows / day | One row per autosave: a plan is one JSON document and an answer set is one row. Saves are debounced. |
+| D1 storage | 5 GB | Kilobytes. |
+| Cron Triggers | 5 per account | 2. |
+
+**What happens when a limit is hit:** on the Free plan, Cloudflare stops serving the Worker or D1 until the daily reset at 00:00 UTC. API calls then fail with an error, and the app shows "The app is taking a break, try again later". Static pages still load. There is no payment method, so **nothing can ever be billed**.
+
+**Abuse protection:**
+- **Request caps:**
+  - Bodies are capped at 16 KB, enforced while streaming.
+  - Plans are capped at 10 questions, 12 options per question and 14 time slots, plus text-length limits (`public/js/shared/plan.js → LIMITS`).
+  - A pair can have at most 300 plans.
+- **Rate limiting (Workers Rate Limiting binding):**
+  - 120 requests/min per member.
+  - 20 failed-auth requests/min per IP. Invalid tokens never reach D1.
+  - The binding works on the Free plan; this was verified on the first deploy. Enforcement is approximate: counters are cached per Cloudflare location, so a sudden burst can get a few hundred requests through before 429s start. The daily request cap is the hard backstop.
+- **Headers:** responses send `Referrer-Policy: no-referrer`, a strict CSP, `X-Robots-Tag: noindex`, plus `noindex` meta tags and `robots.txt`.
+
+## Ready for v2
+
+Nothing here needs a rewrite:
+- **Proposing back:** set `can_propose = 1` for her. Answers are stored per `(plan, member)`, and notices go to whoever created the plan.
+- **Swipe game:** add tables `decks`, `cards`, `swipe_sessions`, plus swipes stored as one JSON row per member per session. Results stay hidden until both members have finished. The same auth works in the Mini App, and starter decks can sit next to `i18n/`.
+- **Favorites:** a `favorites` table. The builder copies favorites into plan options.
+- **Weather:** the browser calls Open-Meteo directly, with coordinates in `pairs.settings`. Add `connect-src https://api.open-meteo.com` to `_headers`.
+- **History:** use the `plans_history` partial index on `confirmed_start`.
+- **PWA:** add a manifest and a service worker that caches the shell and never caches `/api`.

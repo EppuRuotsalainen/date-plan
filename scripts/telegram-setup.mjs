@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// One-time (re-runnable) Telegram setup for the deployed Worker. Run it yourself in a terminal:
+//
+//   node scripts/telegram-setup.mjs [--url https://dates.<you>.workers.dev]
+//
+// What it does (the bot token is never written to disk):
+//   1. asks for the bot token (hidden input) unless TG_BOT_TOKEN is set in the environment
+//   2. checks the token with getMe and prints the bot username (put it in wrangler.jsonc → vars.BOT_USERNAME)
+//   3. finds your chat id: you send any message to the bot, the script reads it via getUpdates
+//   4. stores TG_BOT_TOKEN, TG_CHAT_ID and a fresh random TG_WEBHOOK_SECRET as Worker secrets (wrangler secret put)
+//   5. registers the webhook <url>/tg/webhook with that secret, the /start and /stop commands,
+//      and the chat menu button that opens the Mini App
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+const args = process.argv.slice(2);
+const opt = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : null; };
+const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+
+function appUrl() {
+  if (opt('url')) return opt('url').replace(/\/+$/, '');
+  const m = /"APP_URL"\s*:\s*"([^"]*)"/.exec(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  if (!m?.[1]?.startsWith('https://')) { console.error('Set vars.APP_URL (https://…) in wrangler.jsonc or pass --url'); process.exit(1); }
+  return m[1].replace(/\/+$/, '');
+}
+function ask(prompt, { hidden = false } = {}) {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    if (hidden) rl._writeToOutput = (s) => { if (s.includes(prompt)) process.stdout.write(s); };
+    rl.question(prompt, (a) => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(a.trim()); });
+  });
+}
+const putSecret = (name, value) => {
+  execFileSync(npx, ['wrangler', 'secret', 'put', name], { input: value, stdio: ['pipe', 'ignore', 'inherit'] });
+  console.log(`  ✓ secret ${name} stored`);
+};
+
+const url = appUrl();
+const token = process.env.TG_BOT_TOKEN || await ask('Bot token from @BotFather (input hidden): ', { hidden: true });
+if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) { console.error('That does not look like a bot token.'); process.exit(1); }
+const tg = async (method, payload = {}) => {
+  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  const d = await r.json();
+  if (!d.ok) throw new Error(`${method}: ${d.description}`);
+  return d.result;
+};
+
+const bot = await tg('getMe');
+console.log(`\nBot: @${bot.username}`);
+
+// Chat id: getUpdates only works while no webhook is set.
+await tg('deleteWebhook', { drop_pending_updates: false });
+let chatId = process.env.TG_CHAT_ID || opt('chat-id');
+if (!chatId) {
+  console.log(`\nOpen https://t.me/${bot.username} in Telegram and send it any message (e.g. "hi").`);
+  await ask('Press Enter when done… ');
+  const updates = await tg('getUpdates', { allowed_updates: ['message'] });
+  const last = updates.reverse().find((u) => u.message?.chat?.type === 'private');
+  if (!last) { console.error('No private message found. Send a message to the bot and run again.'); process.exit(1); }
+  chatId = String(last.message.chat.id);
+  console.log(`Your chat id: ${chatId} (${last.message.from.first_name})`);
+  await tg('getUpdates', { offset: last.update_id + 1 }); // mark as read
+}
+
+const webhookSecret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+console.log('\nStoring secrets…');
+putSecret('TG_BOT_TOKEN', token);
+putSecret('TG_CHAT_ID', chatId);
+putSecret('TG_WEBHOOK_SECRET', webhookSecret);
+
+console.log('\nRegistering webhook, commands and menu button…');
+await tg('setWebhook', {
+  url: `${url}/tg/webhook`,
+  secret_token: webhookSecret,
+  allowed_updates: ['message', 'callback_query'],
+  drop_pending_updates: true,
+  max_connections: 5,
+});
+await tg('setMyCommands', { commands: [{ command: 'start', description: 'Viestit päälle / Turn messages on' }, { command: 'stop', description: 'Lopeta viestit / Stop messages' }] });
+await tg('setMyCommands', { language_code: 'fi', commands: [{ command: 'start', description: 'Viestit päälle' }, { command: 'stop', description: 'Lopeta viestit' }] });
+await tg('setMyCommands', { language_code: 'en', commands: [{ command: 'start', description: 'Turn messages on' }, { command: 'stop', description: 'Stop messages' }] });
+await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: '💛', web_app: { url: `${url}/?tg=1` } } });
+const info = await tg('getWebhookInfo');
+console.log(`  ✓ webhook: ${info.url}`);
+console.log(`\nDone. Now set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc and run: npx wrangler deploy`);
+console.log('Then create Telegram invites from the app (⚙ → Telegram invite).');

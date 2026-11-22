@@ -1,0 +1,160 @@
+// Plans overview + settings sheet.
+import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink, copyText } from '../ui.js';
+import { api, errorText } from '../api.js';
+import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
+import { fmtSlot, todayIn } from '../shared/fmt.js';
+
+const ORDER = ['action', 'toAnswer', 'upcoming', 'open', 'drafts', 'past'];
+
+export async function renderOverview(root) {
+  const t = await tFor(app.lang);
+  const main = h('main', { class: 'page overview' });
+  root.replaceChildren(main);
+
+  // Instant paint from the localStorage cache, then refresh.
+  const cacheKey = 'plans.' + app.me.id;
+  let plans = lsGet(cacheKey, null);
+  if (plans) render();
+  async function load() {
+    try {
+      const r = await api('GET', '/api/plans');
+      plans = r.plans;
+      lsSet(cacheKey, plans.slice(0, 50));
+      render();
+    } catch (e) {
+      if (!plans) main.replaceChildren(h('p', { class: 'empty' }, errorText(t, e)));
+      else toast(errorText(t, e));
+    }
+  }
+  const onVis = () => { if (document.visibilityState === 'visible') load(); };
+  document.addEventListener('visibilitychange', onVis);
+  onCleanup(() => document.removeEventListener('visibilitychange', onVis));
+  load();
+
+  function group(p) {
+    const today = todayIn(app.tz);
+    if (p.state === 'draft') return 'drafts';
+    if (p.state === 'cancelled') return 'past';
+    if (p.state === 'confirmed') return p.confirmed?.date >= today ? 'upcoming' : 'past';
+    if (p.isCreator) return p.status === 'final' || p.status === 'updated' ? 'action' : 'open';
+    return p.status === 'final' || p.status === 'updated' ? 'open' : 'toAnswer';
+  }
+
+  function subtitle(p) {
+    const lang = t.lang;
+    if (p.confirmed && p.state === 'confirmed') return fmtSlot(t, lang, p.confirmed);
+    if (p.sentAt && (p.status === 'final' || p.status === 'updated')) {
+      return t('ov.answeredOn', { date: fmtSlot(t, lang, { date: todayIn(app.tz, p.sentAt) }) });
+    }
+    if (p.answerBy && p.state === 'open') return t('ov.answerBy', { date: fmtSlot(t, lang, { date: p.answerBy }) });
+    return '';
+  }
+
+  function row(p) {
+    const sub = subtitle(p);
+    return h('li', { class: 'plan-row' },
+      h('a', { class: 'plan-link', href: href({ p: p.id }) },
+        h('span', { class: 'plan-row-text' },
+          h('span', { class: 'plan-row-title' }, p.title || t('ov.untitled')),
+          sub && h('span', { class: 'plan-row-sub' }, sub)),
+        h('span', { class: `pill pill-${p.status}` }, t('status.' + p.status))),
+      p.isCreator && iconBtn('more', t('common.more'), () => rowMenu(p)));
+  }
+
+  async function rowMenu(p) {
+    const choice = await dialog({
+      title: p.title || t('ov.untitled'),
+      buttons: [
+        { label: t('common.duplicate'), value: 'dup', cls: 'ghost' },
+        { label: t('common.delete'), value: 'del', cls: 'ghost danger-text' },
+        { label: t('common.close'), value: 'close' },
+      ],
+    });
+    if (choice === 'dup') go({ p: 'new', from: p.id });
+    if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm', { title: p.title || t('ov.untitled') }), ok: t('common.delete'), danger: true })) {
+      try {
+        await api('DELETE', `/api/plans/${p.id}`);
+        plans = plans.filter((x) => x.id !== p.id);
+        lsSet(cacheKey, plans);
+        render();
+        toast(t('ov.deleted'));
+      } catch (e) { toast(errorText(t, e)); }
+    }
+  }
+
+  function render() {
+    const groups = new Map();
+    for (const p of plans) {
+      const g = group(p);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(p);
+    }
+    if (groups.has('upcoming')) groups.get('upcoming').sort((a, b) => (a.confirmed.date + a.confirmed.start).localeCompare(b.confirmed.date + b.confirmed.start));
+    fill(main,
+      h('header', { class: 'ov-head' },
+        h('div', {},
+          h('p', { class: 'eyebrow' }, icon('heart', 'ic-heart'), t('app.title')),
+          h('h1', {}, t('ov.title'))),
+        iconBtn('gear', t('ov.settings'), () => settings(t))),
+      app.me.canPropose && app.scope === '*' && h('a', { class: 'btn primary big new-btn', href: href({ p: 'new' }) }, icon('plus'), t('ov.new')),
+      plans.length === 0 && h('p', { class: 'empty' }, app.me.canPropose ? t('ov.empty') : t('ov.emptyAnswerer')),
+      ORDER.filter((g) => groups.has(g)).map((g) => h('section', { class: 'ov-group' },
+        h('h2', { class: 'ov-group-title' }, t('ov.group.' + g)),
+        h('ul', { class: 'plan-list' }, groups.get(g).map(row)))));
+  }
+}
+
+async function settings(t) {
+  const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('set.language') },
+    ['fi', 'en'].map((l) => h('button', {
+      type: 'button', class: 'seg-btn', 'aria-pressed': String(app.lang === l),
+      onclick: async () => {
+        try { await api('PATCH', '/api/me', { lang: l }); } catch (e) { toast(errorText(t, e)); return; }
+        app.lang = l; app.me.lang = l; document.documentElement.lang = l;
+        document.querySelector('dialog.dlg')?.close();
+        app.route();
+      },
+    }, t('lang.' + l))));
+
+  const linkRow = (label, member) => h('div', { class: 'link-row' },
+    h('span', {}, label),
+    app.botUsername && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
+    h('div', { class: 'link-row-btns' },
+      !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
+      app.botUsername && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member) }, icon('send'), t('set.tgInvite')),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
+
+  const body = h('div', { class: 'settings' },
+    h('div', { class: 'field' }, h('span', { class: 'label' }, t('set.language')), langSeg),
+    app.me.isAdmin && app.scope === '*' && h('div', { class: 'field' },
+      h('span', { class: 'label' }, t('set.links')),
+      app.partner && linkRow(t('set.partnerLink', { name: app.partner.name }), app.partner),
+      linkRow(t('set.myLink'), app.me)));
+  await dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }] });
+}
+
+async function tgInvite(t, member) {
+  try {
+    const { url } = await api('POST', '/api/invites', { memberId: member.id });
+    await shareLink(t, { title: t('set.tgInvite'), text: t('set.tgInviteHint'), url });
+  } catch (e) { toast(errorText(t, e)); }
+}
+
+async function memberLink(t, memberId, rotate, label) {
+  if (rotate && !(await confirmDialog(t, { title: t('set.rotateConfirm'), ok: t('set.rotate'), danger: true }))) return;
+  try {
+    const { url } = await api('POST', `/api/members/${memberId}/link`, { rotate });
+    if (rotate && memberId === app.me.id) {
+      // My own link changed: switch to it immediately.
+      const k = new URLSearchParams(url.split('#')[1]).get('k');
+      app.token = k; lsSet('main', k);
+      history.replaceState(null, '', href({}));
+      await copyText(url);
+      toast(t('set.rotated'));
+      app.route();
+      return;
+    }
+    if (rotate) toast(t('set.rotated'));
+    await shareLink(t, { title: label, text: label, url });
+  } catch (e) { toast(errorText(t, e)); }
+}

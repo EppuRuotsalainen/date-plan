@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dates",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // Static assets are served directly by Cloudflare and never invoke the Worker
+  // (no run_worker_first, no SPA fallback). Only /api/* and /tg/webhook reach the Worker.
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "none"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dates",
+      "database_id": "92dd749d-c311-4d9c-ae3e-7696c9f01e07",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Workers Rate Limiting binding. period must be 10 or 60 seconds.
+  "ratelimits": [
+    { "name": "RL_MEMBER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_IP", "namespace_id": "4202", "simple": { "limit": 20, "period": 60 } }
+  ],
+
+  // Cron runs in UTC. 05:00 UTC = 07:00 Helsinki in winter (EET), 08:00 in summer (EEST).
+  "triggers": {
+    "crons": ["*/2 * * * *", "0 5 * * *"]
+  },
+
+  "vars": {
+    // Public base URL used in notification links. Set to your workers.dev URL or custom domain.
+    "APP_URL": "https://dates.eppuruotsalainen.workers.dev",
+    "TZ": "Europe/Helsinki",
+    "DEFAULT_LANG": "fi",
+    // "telegram" | "ntfy"
+    "NOTIFIER": "telegram",
+    // Bot username without @ (v1.5 deep links)
+    "BOT_USERNAME": "NEIPAlle_bot"
+  }
+
+  // Secrets (wrangler secret put …): TOKEN_SECRET, TG_BOT_TOKEN, TG_WEBHOOK_SECRET, TG_CHAT_ID, [NTFY_TOPIC]
+}
