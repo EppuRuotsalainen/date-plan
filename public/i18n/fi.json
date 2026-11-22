@@ -55,7 +55,7 @@
   "ov.group.open": "Odottaa vastausta",
   "ov.group.toAnswer": "Vastattavana",
   "ov.group.upcoming": "Tulevat",
-  "ov.group.answered": "Odottaa {namePart}",
+  "ov.group.answered": "Odottaa vahvistusta",
   "ov.group.upcomingAnswerer": "Sovitut",
   "ov.group.drafts": "Luonnokset",
   "ov.group.past": "Menneet ja perutut",
@@ -379,7 +379,7 @@
       ]
     }
   ],
-  "a.inviteHint": "Valitse vastaus. Se lähtee heti.",
+  "a.inviteHint": "Vastauksesi lähtee heti, kun valitset.",
   "a.autoHint": "Jos valitset {labels}, aika sovitaan saman tien.",
   "a.inviteSent": "Lähetetty · voit vaihtaa vastausta, kunnes asia on sovittu",
   "a.inviteSending": "Lähetetään…",

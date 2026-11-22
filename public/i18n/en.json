@@ -55,7 +55,7 @@
   "ov.group.open": "Waiting for answers",
   "ov.group.toAnswer": "To answer",
   "ov.group.upcoming": "Upcoming",
-  "ov.group.answered": "Waiting for {name}",
+  "ov.group.answered": "Waiting for confirmation",
   "ov.group.upcomingAnswerer": "Confirmed",
   "ov.group.drafts": "Drafts",
   "ov.group.past": "Past and cancelled",
@@ -379,7 +379,7 @@
       ]
     }
   ],
-  "a.inviteHint": "Pick an answer. It's sent right away.",
+  "a.inviteHint": "Your answer is sent as soon as you pick.",
   "a.autoHint": "If you pick {labels}, the time is confirmed right away.",
   "a.inviteSent": "Sent · you can change your answer until it's locked in",
   "a.inviteSending": "Sending…",

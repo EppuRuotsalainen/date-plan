@@ -7,14 +7,6 @@ import { sendPlans } from '../send.js';
 
 const ORDER = ['action', 'toAnswer', 'answered', 'upcoming', 'open', 'drafts', 'past'];
 
-// Finnish partitive for "odottaa Eppua": vowel → +a/ä, -s → +ta/tä, other consonant → +ia/iä.
-function partitive(name) {
-  const a = /[aou]/i.test(name) ? 'a' : 'ä';
-  if (/[aeiouyäö]$/i.test(name)) return name + a;
-  if (/s$/i.test(name)) return name + 't' + a;
-  return name + 'i' + a;
-}
-
 export async function renderOverview(root) {
   const t = await tFor(app.lang);
   const main = h('main', { class: 'page overview' });
@@ -133,12 +125,8 @@ export async function renderOverview(root) {
         h('ul', { class: 'plan-list' }, groups.get(g).map(row)))));
   }
 
-  // The answerer sees her own wording: "Vastattu – odottaa Eppua", "Sovitut".
+  // The answerer sees her own wording: "Odottaa vahvistusta", "Sovitut".
   function groupTitle(g) {
-    if (g === 'answered') {
-      const name = app.partner?.name || '';
-      return t('ov.group.answered', { name, namePart: partitive(name) });
-    }
     if (g === 'upcoming' && !app.me.canPropose) return t('ov.group.upcomingAnswerer');
     return t('ov.group.' + g);
   }

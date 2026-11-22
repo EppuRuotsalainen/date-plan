@@ -228,7 +228,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ The popup says it can't be changed anymore.
 7. **Mini App path:** send another invite (auto-confirm on), open it with **Avaa** in Telegram.
 
-   ✔ Time card, the buttons in a column, "Valitse vastaus. Se lähtee heti." and "Jos valitset ”…”, aika sovitaan saman tien."
+   ✔ Time card, the buttons in a column, "Vastauksesi lähtee heti, kun valitset." and "Jos valitset ”…”, aika sovitaan saman tien."
 
    ✔ Tap Ehkä: "Lähetetty · voit vaihtaa vastausta…". Tap Kyllä: the view switches to the gold "Sovittu!" card.
 8. As Eppu, open a locked invite.
