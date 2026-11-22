@@ -541,3 +541,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 
 /* public card: the locked activity on its own line under the title */
 .dc-activity { font-weight: 750; font-size: 1.15rem; margin-top: -4px; }
+
+/* "Uusi linkki luotu": the new link + copy button */
+.new-link { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.new-link .new-link-url { width: 100%; font-size: .9rem; }

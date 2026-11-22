@@ -404,5 +404,6 @@
   "err.already_linked": "Tämä jäsen on jo yhdistänyt Telegramin.",
   "d.downloadIcs": "Lataa .ics-tiedosto",
   "d.calIcs": "Apple / Outlook (.ics)",
-  "d.calGoogle": "Google-kalenteri"
+  "d.calGoogle": "Google-kalenteri",
+  "set.inviteValidNew": "Uusi kutsu voimassa {when} asti"
 }

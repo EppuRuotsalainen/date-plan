@@ -404,5 +404,6 @@
   "err.already_linked": "This member has already connected Telegram.",
   "d.downloadIcs": "Download .ics file",
   "d.calIcs": "Apple / Outlook (.ics)",
-  "d.calGoogle": "Google Calendar"
+  "d.calGoogle": "Google Calendar",
+  "set.inviteValidNew": "New invite valid until {when}"
 }

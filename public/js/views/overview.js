@@ -159,7 +159,8 @@ async function settings(t) {
     const paintInvite = () => {
       const exp = member.telegram?.inviteExpiresAt;
       invite.hidden = !exp;
-      invite.textContent = exp ? t('set.inviteValid', { when: fmtWhen(t, exp) }) : '';
+      // already connected + a pending invite: it's a *new* one (using it would move the connection)
+      invite.textContent = exp ? t(member.telegram?.linked ? 'set.inviteValidNew' : 'set.inviteValid', { when: fmtWhen(t, exp) }) : '';
     };
     paintInvite();
     return h('div', { class: 'link-row' },
@@ -206,17 +207,28 @@ async function memberLink(t, memberId, rotate, label) {
   if (rotate && !(await confirmDialog(t, { title: t('set.rotateConfirm'), ok: t('set.rotate'), danger: true }))) return;
   try {
     const { url } = await api('POST', `/api/members/${memberId}/link`, { rotate });
-    if (rotate && memberId === app.me.id) {
-      // My own link changed: switch to it immediately.
+    if (!rotate) { await shareLink(t, { title: label, text: label, url }); return; }
+    if (memberId === app.me.id) {
+      // My own link changed: switch to it immediately (the old one no longer works).
       const k = new URLSearchParams(url.split('#')[1]).get('k');
       app.token = k; lsSet('main', k);
       history.replaceState(null, '', href({}));
-      await copyText(url);
-      toast(t('set.rotated'));
-      app.route();
-      return;
     }
-    if (rotate) toast(t('set.rotated'));
-    await shareLink(t, { title: label, text: label, url });
+    await showNewLink(t, label, url);
+    if (memberId === app.me.id) app.route();
   } catch (e) { toast(errorText(t, e)); }
+}
+
+/** After "Uusi linkki": the new link in a read-only field with a copy button. */
+async function showNewLink(t, label, url) {
+  const input = h('input', { class: 'input new-link-url', value: url, readonly: true, 'aria-label': label, onfocus: (e) => e.target.select() });
+  const copy = h('button', { type: 'button', class: 'btn small', onclick: async () => {
+    if (await copyText(url)) toast(t('common.copied'));
+    else { input.focus(); input.select(); } // no clipboard access: select it for manual copying
+  } }, icon('copy'), t('common.copy'));
+  await dialog({
+    title: t('set.rotated'),
+    body: h('div', { class: 'new-link' }, h('p', { class: 'muted' }, label), input, copy),
+    buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }],
+  });
 }
