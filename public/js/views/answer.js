@@ -2,7 +2,7 @@
 import { h, icon, brandIcon, savedIndicator, makeSaver, toast } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, unansweredCount, inviteParts } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, unansweredCount, inviteParts, slotPlace, slotLink } from '../shared/plan.js';
 
 const VALS = [['yes', 'check'], ['maybe', 'maybe'], ['no', 'x']];
 
@@ -104,7 +104,8 @@ export function renderAnswer(opts) {
       };
       const li = h('li', { class: 'slot' },
         h('div', { class: 'slot-when' }, label),
-        meta(s),
+        // only what differs from the shared place/link shown at the top of the card
+        meta({ note: s.note, place: s.place !== body.place ? s.place : '', link: s.link !== body.link ? s.link : '' }),
         h('div', { class: 'tri', role: 'group', 'aria-label': label }, btns));
       items.set(s.id, li);
       paint();
@@ -112,8 +113,9 @@ export function renderAnswer(opts) {
     }));
     for (const d of byDay.keys()) paintDay(d);
 
+    const shared = (body.place || body.link) && h('div', { class: 'shared-meta' }, meta({ place: body.place, link: body.link }));
     return section(q, idx, t('a.timeHint'), [
-      strip, list,
+      shared, strip, list,
       q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
     ]);
   }
@@ -253,7 +255,7 @@ export function renderAnswer(opts) {
     return [
       h('section', { class: 'card invite-when' },
         h('p', { class: 'slot-when' }, icon('calendar'), fmtSlot(t, lang, slot, { long: true })),
-        meta(slot)),
+        meta({ note: slot.note, place: slotPlace(body, slot), link: slotLink(body, slot) })),
       h('section', { class: 'card q', 'aria-label': t('a.inviteHint') },
         h('p', { class: 'hint' }, t('a.inviteHint')),
         h('div', { class: 'replies', role: 'group' }, btns),

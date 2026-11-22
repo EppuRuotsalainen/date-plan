@@ -522,3 +522,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 /* builder: collapsed "Lisäasetukset" */
 .card.adv > summary { cursor: pointer; font-weight: 750; list-style-position: inside; }
 .adv-body { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+
+/* shared place/link: builder (top of the time card) and her view (top of the times card) */
+.shared-where { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.shared-meta { margin: 2px 0 10px; }

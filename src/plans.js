@@ -2,7 +2,7 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, LIMITS } from './validate.js';
-import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply } from '../public/js/shared/plan.js';
+import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
 import { randomId } from './token.js';
@@ -237,7 +237,7 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
   let confirmed = null;
   if (autoConfirm) {
     const { slot } = inviteParts(body);
-    const c = { ...slotSnapshot(slot), reply: reply.label, auto: true };
+    const c = { ...slotSnapshot(slot, body), reply: reply.label, auto: true };
     confirmed = await lockIn(env, origin, exec, { plan, members, confirmed: c, slot, tz: me.tz || env.TZ, onlyIfOpen: true });
     if (confirmed) exec.waitUntil((async () => {
       const msg = await autoConfirmedNotice(env, origin, { plan: confirmed, recipient: creator, responder: me, reply });
@@ -282,9 +282,12 @@ export async function confirm(ctx, req, id) {
   if (input.slot != null) {
     if (!isInvite(body) || typeof input.slot !== 'object') throw new HttpError(400, 'invalid', { field: 'slot' });
     if (plan.state === 'open') throw new HttpError(409, 'not_confirmed');
+    // date/start/end move the time; place/link are the invite's (shared) place and link
     const moved = { id: slot.id, note: slot.note };
-    for (const k of ['date', 'start', 'end', 'place', 'link']) moved[k] = input.slot[k] ?? '';
-    const v = validatePlan({ lang: plan.lang, title: plan.title, body: { ...body, questions: [{ ...tq, options: [moved] }] } }, { strict: true });
+    for (const k of ['date', 'start', 'end']) moved[k] = input.slot[k] ?? '';
+    const v = validatePlan({ lang: plan.lang, title: plan.title, body: {
+      ...body, place: input.slot.place ?? '', link: input.slot.link ?? '', questions: [{ ...tq, options: [moved] }],
+    } }, { strict: true });
     movedBody = v.body;
     slot = v.body.questions[0].options[0];
   }
@@ -302,13 +305,15 @@ export async function confirm(ctx, req, id) {
   }
 
   const reply = chosenReply(body, answers);
+  const where = movedBody || body;
   const confirmed = {
-    ...slotSnapshot(slot),
+    ...slotSnapshot(slot, where),
     activityId: input.activityId || null,
     activityOther: !!input.activityOther,
     activity: activity?.label || '',
-    place: activity?.place || slot.place || '',
-    link: activity?.link || slot.link || '',
+    // activity's own place > the time's own place > the plan's shared place
+    place: activity?.place || slotPlace(where, slot),
+    link: activity?.link || slotLink(where, slot),
     activityNote: activity?.note || '',
     note: str(input.note, LIMITS.optNote, 'note', { multiline: true }),
     ...(reply ? { reply: reply.label } : {}),
@@ -324,12 +329,12 @@ export async function confirm(ctx, req, id) {
   return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id) });
 }
 
-/** The lock-in snapshot of a time slot (activity fields empty). */
-function slotSnapshot(slot) {
+/** The lock-in snapshot of a time slot (activity fields empty); place/link fall back to the shared ones. */
+function slotSnapshot(slot, body) {
   return {
     timeId: slot.id, activityId: null, activityOther: false,
     date: slot.date, start: slot.start, end: slot.end || null,
-    activity: '', place: slot.place || '', link: slot.link || '',
+    activity: '', place: slotPlace(body, slot), link: slotLink(body, slot),
     slotNote: slot.note || '', activityNote: '', note: '',
   };
 }

@@ -3,7 +3,7 @@ import { tg, tgUpload } from './api.js';
 import { escHtml, baseUrl, miniAppUrl } from '../messages.js';
 import { fmtSlot } from '../../public/js/shared/fmt.js';
 import { buildIcs, icsFileName } from '../../public/js/shared/ics.js';
-import { answerableQuestions, inviteParts } from '../../public/js/shared/plan.js';
+import { answerableQuestions, inviteParts, slotPlace, slotLink } from '../../public/js/shared/plan.js';
 
 let cachedUsername = null;
 /** Bot username: the BOT_USERNAME var, else looked up once via getMe (so staging needs no config edit). */
@@ -40,9 +40,10 @@ export function planDmText(t, plan, body, creatorName, current) {
   const inv = inviteParts(body);
   if (inv) {
     const s = inv.slot;
+    const place = slotPlace(body, s), link = slotLink(body, s);
     lines.push('');
-    if (s.place) lines.push(`📍 ${escHtml(s.place)}`);
-    if (s.link) lines.push(`🔗 ${escHtml(s.link)}`);
+    if (place) lines.push(`📍 ${escHtml(place)}`);
+    if (link) lines.push(`🔗 ${escHtml(link)}`);
     lines.push(`🗓 ${escHtml(fmtSlot(t, lang, s))}`);
     if (body.answerBy) lines.push('', t('tg.answerBy', { date: escHtml(fmtSlot(t, lang, { date: body.answerBy })) }));
     const r = current && inv.replies.find((x) => x.id === current);
@@ -52,7 +53,15 @@ export function planDmText(t, plan, body, creatorName, current) {
   const quick = quickSlot(body);
   if (quick) {
     const s = quick.slot;
-    lines.push('', `🗓 ${escHtml(fmtSlot(t, lang, s))}${s.place ? ` · 📍 ${escHtml(s.place)}` : ''}`);
+    const place = slotPlace(body, s);
+    lines.push('', `🗓 ${escHtml(fmtSlot(t, lang, s))}${place ? ` · 📍 ${escHtml(place)}` : ''}`);
+    const link = slotLink(body, s);
+    if (link) lines.push(`🔗 ${escHtml(link)}`);
+  } else if (body.place || body.link) {
+    // several times: the shared place / link once
+    lines.push('');
+    if (body.place) lines.push(`📍 ${escHtml(body.place)}`);
+    if (body.link) lines.push(`🔗 ${escHtml(body.link)}`);
   }
   if (body.answerBy) lines.push('', t('tg.answerBy', { date: escHtml(fmtSlot(t, lang, { date: body.answerBy })) }));
   if (current) lines.push('', t('tg.yourAnswer', { answer: `${EMO[current]} ${t('a.' + current)}` }));

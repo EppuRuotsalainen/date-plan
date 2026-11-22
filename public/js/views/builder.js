@@ -43,6 +43,11 @@ export async function renderBuilder(root, existing, template = null) {
     : template
       ? { lang: template.lang, title: template.title, body: { ...structuredClone(template.body), answerBy: '' } }
       : defaultDraft(app.lang, app.tz, tp);
+  // Invites made before shared place/link kept them on their one time: lift them to the plan.
+  if (isInvite(draft.body)) {
+    const o = draft.body.questions[0]?.options[0];
+    for (const k of ['place', 'link']) if (o?.[k] && !draft.body[k]) { draft.body[k] = o[k]; delete o[k]; }
+  }
 
   const saved = savedIndicator(t);
   const payload = () => {
@@ -113,13 +118,15 @@ export async function renderBuilder(root, existing, template = null) {
     });
     return linkInput;
   }
-  function details(o) {
+  /** shared: a time's overrides ("Vain tälle ajalle"), placeholders show the shared values. */
+  function details(o, { shared = false } = {}) {
     const open = !!(o.place || o.link || o.note);
     const linkInput = linkField(o);
+    if (shared && draft.body.link) linkInput.placeholder = draft.body.link;
     return h('details', { class: 'opt-details', open },
-      h('summary', {}, t('common.details')),
+      h('summary', {}, shared ? t('b.onlyThisTime') : t('common.details')),
       h('div', { class: 'details-grid' },
-        field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place })),
+        field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place, ph: shared ? draft.body.place || '' : '' })),
         field(t('b.link'), linkInput),
         field(t('b.optNote'), text(o.note, (v) => { o.note = v; }, { max: LIMITS.optNote, multiline: true }))));
   }
@@ -173,6 +180,15 @@ export async function renderBuilder(root, existing, template = null) {
     return det;
   }
 
+  /** Paikka + Linkki once for the whole plan (all times). */
+  function sharedWhere() {
+    const b = draft.body;
+    return h('div', { class: 'shared-where' },
+      field(t('b.place'), text(b.place, (v) => { b.place = v; }, { max: LIMITS.place }), t('common.optional')),
+      field(t('b.link'), linkField(b), t('common.optional')),
+      h('p', { class: 'hint' }, t('b.sharedHint')));
+  }
+
   function timeCard(q, qi) {
     const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => {
       const caption = h('div', { class: 'slot-caption' }, o.date && o.start ? fmtSlot(t, t.lang, o) : '—');
@@ -186,7 +202,7 @@ export async function renderBuilder(root, existing, template = null) {
           h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
           h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
           h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
-        details(o));
+        details(o, { shared: true }));
     }));
     const today = todayIn(app.tz);
     const quick = [[4, '18:00'], [5, '12:00'], [5, '18:00'], [6, '14:00']].map(([wd, time]) => ({ date: nextWeekday(addDays(today, 1), wd), start: time }))
@@ -194,6 +210,7 @@ export async function renderBuilder(root, existing, template = null) {
     const full = q.options.length >= LIMITS.timeSlots;
     return h('section', { class: 'card b-q' },
       h('div', { class: 'card-head' }, h('h2', {}, icon('calendar'), t('b.times')), qTools(qi)),
+      sharedWhere(),
       list,
       !full && h('div', { class: 'chips' },
         h('button', { type: 'button', class: 'btn small', onclick: () => {
@@ -271,8 +288,8 @@ export async function renderBuilder(root, existing, template = null) {
         h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
         h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
       h('div', { class: 'chips' }, chips),
-      field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place }), t('common.optional')),
-      field(t('b.link'), linkField(o), t('common.optional')));
+      field(t('b.place'), text(draft.body.place, (v) => { draft.body.place = v; }, { max: LIMITS.place }), t('common.optional')),
+      field(t('b.link'), linkField(draft.body), t('common.optional')));
   }
 
   function repliesCard(q) {

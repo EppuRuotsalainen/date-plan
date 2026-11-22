@@ -474,7 +474,8 @@ test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, sam
   const c = r.data.plan.confirmed;
   assert.equal(r.data.plan.confirmSeq, 2);
   assert.deepEqual([c.date, c.start, c.end, c.place, c.link, c.reply], ['2026-12-11', '19:00', '22:00', 'Maxim', 'https://example.com/uusi', 'Kyllä, tulen mukaan!']);
-  assert.deepEqual(r.data.plan.body.questions[0].options[0], { id: 's1', date: '2026-12-11', start: '19:00', end: '22:00', place: 'Maxim', link: 'https://example.com/uusi' }, 'the invite itself moved too');
+  assert.deepEqual(r.data.plan.body.questions[0].options[0], { id: 's1', date: '2026-12-11', start: '19:00', end: '22:00' }, 'the invite itself moved too');
+  assert.deepEqual([r.data.plan.body.place, r.data.plan.body.link], ['Maxim', 'https://example.com/uusi'], 'place/link are the shared ones');
   assert.equal(r.data.plan.body.questions[0].replies.length, 3, 'buttons kept');
   const dm = to(await calls(), 7001)[0];
   assert.match(dm.body.text, /^Uusi aika:\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 perjantai 11\. joulukuuta klo 19\.00–22\.00\n📍 Maxim\n🔗 https:\/\/example\.com\/uusi\n📝 Uudet liput$/);
@@ -494,4 +495,45 @@ test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, sam
   assert.equal(r2.data.plan.confirmSeq, 3);
   assert.equal(r2.data.plan.confirmed.place, '');
   assert.match(to(await calls(), 7001)[0].body.text, /^Uusi aika:\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 lauantai 12\. joulukuuta klo 18\.00$/);
+});
+
+test('shared place/link: once per plan; a time can override; an activity place wins', async () => {
+  const plan = { lang: 'fi', title: 'Brunssi?', body: { note: 'Herätään rauhassa.', answerBy: '', place: 'Kahvila Regatta', link: 'https://example.com/regatta', questions: [
+    { id: 't1', kind: 'time', options: [{ id: 's1', date: '2026-12-05', start: '11:00' }, { id: 's2', date: '2026-12-06', start: '11:30', place: 'Meillä', note: 'Minä teen pannarit' }] },
+    { id: 'a1', kind: 'choice', role: 'activity', options: [{ id: 'o1', label: 'Sauna', place: 'Allas Sea Pool' }, { id: 'o2', label: 'Kävely' }] }] } };
+  const bad = structuredClone(plan); bad.body.link = 'http://example.com';
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: bad })).status, 400, 'shared link must be https');
+  const long = structuredClone(plan); long.body.place = 'x'.repeat(121);
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: long })).status, 400, 'shared place length capped');
+
+  await reset();
+  const id = await publish(plan);
+  const dm = to(await calls(), 7001)[0];
+  assert.match(dm.body.text, /^🍺 Eppu ehdottaa:\n<b>Brunssi\?<\/b>\n\nHerätään rauhassa\.\n\n📍 Kahvila Regatta\n🔗 https:\/\/example\.com\/regatta$/, 'shared place/link once in the DM');
+  const g = await call('GET', `/api/plans/${id}`, { token: EPPU });
+  assert.deepEqual([g.data.plan.body.place, g.data.plan.body.link], ['Kahvila Regatta', 'https://example.com/regatta']);
+  await call('POST', `/api/plans/${id}/send`, { init: await initData(SAM_TG), body: { answers: { t1: { slots: { s1: 'yes', s2: 'yes' } }, a1: { sel: ['o2'] } } } });
+  const lock = async (timeId, activityId) => (await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId, activityId } })).data.plan.confirmed;
+  let c = await lock('s1', 'o2');
+  assert.deepEqual([c.place, c.link], ['Kahvila Regatta', 'https://example.com/regatta'], 'a time without its own → shared');
+  c = await lock('s2', 'o2');
+  assert.deepEqual([c.place, c.link, c.slotNote], ['Meillä', 'https://example.com/regatta', 'Minä teen pannarit'], "the time's own place wins; link still shared");
+  c = await lock('s1', 'o1');
+  assert.equal(c.place, 'Allas Sea Pool', "the activity's own place wins");
+  await reset();
+  await tap(SAM_TG, `ics:${id}`);
+  assert.ok((await calls()).find((x) => x.method === 'sendDocument').body.text.includes('LOCATION:Allas Sea Pool'));
+
+  // an invite with the shared place/link (new builder format): DM + auto-confirm use them
+  const inv = invitePlan();
+  delete inv.body.questions[0].options[0].place; delete inv.body.questions[0].options[0].link;
+  Object.assign(inv.body, { place: 'Kino Engel', link: 'https://example.com/engel' });
+  await reset();
+  const invId = await publish(inv);
+  assert.match(to(await calls(), 7001)[0].body.text, /\n\n📍 Kino Engel\n🔗 https:\/\/example\.com\/engel\n🗓 pe 4\.12\. klo 18\.00–21\.00$/);
+  await reset();
+  await tap(SAM_TG, `r:${invId}:r1`);
+  const conf = (await call('GET', `/api/plans/${invId}`, { token: EPPU })).data.plan.confirmed;
+  assert.deepEqual([conf.place, conf.link], ['Kino Engel', 'https://example.com/engel']);
+  assert.match(to(await calls(), 7001)[0].body.text, /📍 Kino Engel\n🔗 https:\/\/example\.com\/engel$/);
 });

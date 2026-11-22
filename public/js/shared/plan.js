@@ -21,6 +21,13 @@ export function inviteParts(body) {
   if (!q || q.kind !== 'time') return null;
   return { q, slot: q.options[0] || null, replies: q.replies || [] };
 }
+/**
+ * Shared place / link: set once on the plan, used by every time unless that time has its own
+ * ("Vain tälle ajalle"). Kuvaus (body.note) is the shared note. Activity options keep their own.
+ */
+export const slotPlace = (body, s) => s?.place || body?.place || '';
+export const slotLink = (body, s) => s?.link || body?.link || '';
+
 /** Her chosen reply on an invite ({ id, label, tag }) or null. */
 export function chosenReply(body, answers) {
   const inv = inviteParts(body);
@@ -74,6 +81,8 @@ export function cleanBody(body) {
         }),
     })).filter((q) => q.options.length || (q.allowOther && q.kind !== 'time')),
   };
+  if (body.place) out.place = body.place;
+  if (body.link) out.link = body.link;
   if (isInvite(body)) { out.type = 'invite'; out.autoConfirm = !!body.autoConfirm; }
   return out;
 }

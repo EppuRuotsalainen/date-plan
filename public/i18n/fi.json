@@ -389,5 +389,7 @@
   "a.quote": "”{text}”",
   "a.or": "tai",
   "status.new": "Uusi",
-  "b.advanced": "Lisäasetukset"
+  "b.advanced": "Lisäasetukset",
+  "b.onlyThisTime": "Vain tälle ajalle",
+  "b.sharedHint": "Paikka ja linkki koskevat kaikkia aikoja. Poikkeukset kunkin ajan kohdassa ”Vain tälle ajalle”."
 }

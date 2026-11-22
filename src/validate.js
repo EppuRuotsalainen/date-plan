@@ -114,6 +114,11 @@ export function validatePlan(input, { strict }) {
     if (!questions.some((q) => q.options.length)) bad('questions');
   }
   out.body = { note, answerBy, questions };
+  // shared place / link for all times (a time's own place/link overrides them)
+  const place = str(b.place, LIMITS.place, 'place');
+  if (place) out.body.place = place;
+  const sharedLink = link(b.link, 'link');
+  if (sharedLink) out.body.link = sharedLink;
   if (invite) { out.body.type = 'invite'; out.body.autoConfirm = b.autoConfirm === true; }
   return out;
 }

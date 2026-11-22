@@ -249,6 +249,24 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ Opening the new `leffaan-perjantaina.ics` moves the existing calendar event instead of adding a second one (same UID, higher SEQUENCE; behaviour varies by calendar app).
    - Tap **Vaihda aikaa** again, then **Peruuta**: nothing changes and no message is sent.
 
+## J. Shared place and link (plans with several times)
+
+1. As Eppu: **Uusi suunnitelma** → **+ Lisää kysymys** → confirm. Delete the empty question.
+   - At the top of **Ajat**: Paikka "Kahvila Regatta", Linkki `example.com`.
+
+     ✔ The hint says they apply to all times.
+   - Add two more times. On the second, open **Vain tälle ajalle**: its fields show the shared values as greyed placeholders. Enter Paikka "Meillä" and a note.
+   - **Tallenna**, **Lähetä**.
+2. Telegram (Sam): the DM shows 📍 Kahvila Regatta and 🔗 the link once, after the description.
+3. Her view: the shared place and link show once at the top of the times card; only the second time shows "Meillä" and its note.
+4. Answer and send; as Eppu lock in the **first** time.
+
+   ✔ The card and her "🍻 Sovittu!" DM show 📍 Kahvila Regatta and 🔗 the link.
+5. **Vaihda aikaa** → the second time → **Tallenna**.
+
+   ✔ "Uusi aika:" shows 📍 Meillä, the shared 🔗 link and 📝 the note.
+6. An invite: its Paikka / Linkki work as before (they're the plan's shared place and link).
+
 ## Wipe staging and start over
 
 ```bash

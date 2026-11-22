@@ -389,5 +389,7 @@
   "a.quote": "“{text}”",
   "a.or": "or",
   "status.new": "New",
-  "b.advanced": "More settings"
+  "b.advanced": "More settings",
+  "b.onlyThisTime": "Only for this time",
+  "b.sharedHint": "Place and link apply to all times. Exceptions go under “Only for this time” on each time."
 }
