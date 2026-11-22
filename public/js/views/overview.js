@@ -153,13 +153,24 @@ async function settings(t) {
       },
     }, t('lang.' + l))));
 
-  const linkRow = (label, member) => h('div', { class: 'link-row' },
-    h('span', {}, label),
-    app.telegramBot && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
-    h('div', { class: 'link-row-btns' },
-      !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
-      app.telegramBot && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member) }, icon('send'), t('set.tgInvite')),
-      h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
+  const linkRow = (label, member) => {
+    // "Kutsu voimassa su 29.11. klo 21.30 asti" while an unused invite exists
+    const invite = h('span', { class: 'muted small-text' });
+    const paintInvite = () => {
+      const exp = member.telegram?.inviteExpiresAt;
+      invite.hidden = !exp;
+      invite.textContent = exp ? t('set.inviteValid', { when: fmtWhen(t, exp) }) : '';
+    };
+    paintInvite();
+    return h('div', { class: 'link-row' },
+      h('span', {}, label),
+      app.telegramBot && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
+      app.telegramBot && invite,
+      h('div', { class: 'link-row-btns' },
+        !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
+        app.telegramBot && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member, paintInvite) }, icon('send'), t('set.tgInvite')),
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
+  };
 
   const body = h('div', { class: 'settings' },
     h('div', { class: 'field' }, h('span', { class: 'label' }, t('set.language')), langSeg),
@@ -170,10 +181,24 @@ async function settings(t) {
   await dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }] });
 }
 
-async function tgInvite(t, member) {
+/** Invite timestamp in the pair's time zone, e.g. "su 29.11. klo 21.30". */
+function fmtWhen(t, ms) {
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: app.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+  return fmtSlot(t, t.lang, { date: todayIn(app.tz, ms), start: time });
+}
+
+/**
+ * New Telegram invite (the member's earlier unused invites stop working). If they're already
+ * connected, using it would move the connection to another account, so confirm first.
+ */
+async function tgInvite(t, member, onCreated) {
+  const linked = !!member.telegram?.linked;
+  if (linked && !(await confirmDialog(t, { title: t('set.tgRelinkTitle', { name: member.name }), body: t('set.tgRelinkBody'), ok: t('set.tgRelinkOk') }))) return;
   try {
-    const { url } = await api('POST', '/api/invites', { memberId: member.id });
-    await shareLink(t, { title: t('set.tgInvite'), text: t('set.tgInviteHint'), url });
+    const r = await api('POST', '/api/invites', { memberId: member.id, replace: linked });
+    member.telegram = { ...member.telegram, inviteExpiresAt: r.expiresAt };
+    onCreated?.();
+    await shareLink(t, { title: t('set.tgInvite'), text: t('set.tgInviteHint'), url: r.url });
   } catch (e) { toast(errorText(t, e)); }
 }
 

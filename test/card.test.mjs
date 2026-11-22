@@ -1,6 +1,7 @@
 // Public read-only card links (#c=…, GET /api/card) against a running `wrangler dev`.
 // The card token has no member identity: it must not read answers, other plans or act as anyone,
-// and it must stop working after "Uusi jakolinkki" (revoke).
+// and it must stop working after "Uusi jakolinkki" (revoke). Their per-IP limits are tested in
+// zz-ratelimit.test.mjs (last), so they don't use up the limit for the files after this one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ async function call(method, path, { token, body, headers = {} } = {}) {
 }
 const card = (tok) => call('GET', '/api/card', { headers: { 'x-card-token': tok } });
 const tokenOf = (url) => new URLSearchParams(url.split('#')[1]).get('c');
-const CARD_KEYS = ['activity', 'date', 'end', 'id', 'lang', 'link', 'place', 'seq', 'start', 'state', 'title', 'tz'];
+const CARD_KEYS = ['activity', 'date', 'end', 'icsUrl', 'id', 'lang', 'link', 'place', 'seq', 'start', 'state', 'title', 'tz'];
 const SECRETS = ['Pyyhkeet mukaan', 'Sauna tai jotain muuta?', 'Ota uikkarit', 'Eppu', 'Sam'];
 
 async function lockedPlan() {
@@ -76,7 +77,9 @@ test('the card endpoint returns only the card fields (no answers, notes, names)'
   assert.equal(r.status, 200);
   assert.deepEqual(Object.keys(r.data), ['card']);
   assert.deepEqual(Object.keys(r.data.card).sort(), CARD_KEYS);
-  assert.deepEqual(r.data.card, { id, lang: 'fi', title: 'Saunailta', state: 'confirmed', date: '2026-12-05', start: '18:00', end: '21:00', seq: 1, tz: 'Europe/Helsinki', place: 'Allas Sea Pool', link: 'https://example.com/allas', activity: 'Sauna' });
+  const { icsUrl, ...rest } = r.data.card;
+  assert.deepEqual(rest, { id, lang: 'fi', title: 'Saunailta', state: 'confirmed', date: '2026-12-05', start: '18:00', end: '21:00', seq: 1, tz: 'Europe/Helsinki', place: 'Allas Sea Pool', link: 'https://example.com/allas', activity: 'Sauna' });
+  assert.match(icsUrl, /\/ics\/i1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}\.ics$/, 'public calendar file URL');
   for (const s of SECRETS) assert.ok(!r.text.includes(s), `response must not contain "${s}"`);
   assert.match(r.headers.get('x-robots-tag') || '', /noindex/);
   assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -131,12 +134,63 @@ test('cancelled plan: neutral card without place or link', async () => {
   const r = await card(fresh);
   assert.equal(r.status, 200);
   assert.equal(r.data.card.state, 'cancelled');
-  assert.ok(!('place' in r.data.card) && !('link' in r.data.card) && !('activity' in r.data.card));
+  assert.ok(!('place' in r.data.card) && !('link' in r.data.card) && !('activity' in r.data.card) && !('icsUrl' in r.data.card));
   assert.ok(Object.keys(r.data.card).every((k) => CARD_KEYS.includes(k)));
 });
 
-test('per-IP rate limit on the public card endpoint', async () => {
-  const statuses = [];
-  for (let i = 0; i < 25; i++) statuses.push((await card('c1.bad.token')).status);
-  assert.ok(statuses.includes(429), 'limited after ~20 requests a minute');
+
+// ---------------- calendar files: GET /ics/<token>.ics ----------------
+const pathOf = (u) => new URL(u).pathname;
+const ics = async (p, init) => { const r = await fetch(BASE + p, init); return { status: r.status, headers: r.headers, text: await r.text() }; };
+
+test('calendar files: inline text/calendar; member copies with notes, public copy without notes or names', async () => {
+  const pid = await lockedPlan();
+  const mine = (await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl;
+  const hers = (await call('GET', `/api/plans/${pid}`, { token: SAM })).data.icsUrl;
+  assert.match(mine, /\/ics\/i1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}\.ics$/);
+  assert.notEqual(mine, hers);
+  const m = await ics(pathOf(mine));
+  assert.equal(m.status, 200);
+  assert.equal(m.headers.get('content-type'), 'text/calendar; charset=utf-8');
+  assert.equal(m.headers.get('content-disposition'), 'inline; filename="saunailta.ics"');
+  assert.equal(m.headers.get('cache-control'), 'no-store');
+  assert.match(m.headers.get('x-robots-tag') || '', /noindex/);
+  assert.ok(m.text.startsWith('BEGIN:VCALENDAR') && m.text.includes(`UID:${pid}@dates`) && m.text.includes('BEGIN:VALARM'));
+  assert.ok(m.text.includes('Pyyhkeet mukaan') && m.text.includes('Seurana Sam'), 'my copy: note + with whom');
+  const h = await ics(pathOf(hers));
+  assert.ok(h.text.includes('Pyyhkeet mukaan') && h.text.includes('Seurana Eppu'), 'her copy: note + with whom');
+
+  const cardUrl = (await call('POST', `/api/plans/${pid}/card-link`, { token: EPPU, body: {} })).data.url;
+  const pub = (await card(tokenOf(cardUrl))).data.card.icsUrl;
+  const p = await ics(pathOf(pub));
+  assert.equal(p.status, 200);
+  assert.equal(p.headers.get('content-type'), 'text/calendar; charset=utf-8');
+  assert.ok(p.text.includes('SUMMARY:Saunailta') && p.text.includes('LOCATION:Allas Sea Pool') && p.text.includes('Tekeminen: Sauna'));
+  for (const x of [...SECRETS, 'Seurana']) assert.ok(!p.text.includes(x), `public .ics must not contain "${x}"`);
+  assert.equal((await ics(pathOf(pub), { method: 'POST' })).status, 405);
+
+  // scope: a calendar token reads one file and nothing else; other tokens don't open files
+  const it = pathOf(pub).slice('/ics/'.length, -'.ics'.length);
+  for (const path of ['/api/me', '/api/plans', `/api/plans/${pid}`]) assert.equal((await call('GET', path, { token: it })).status, 401);
+  assert.equal((await card(it)).status, 404, 'calendar token is not a card token');
+  assert.equal((await ics(`/ics/${tokenOf(cardUrl)}.ics`)).status, 404, 'card token is not a calendar token');
+  assert.equal((await ics(`/ics/${EPPU}.ics`)).status, 404, 'member token is not a calendar token');
+  const other = await lockedPlan();
+  const forged = `i1.${Buffer.from(`${other}:1:c`).toString('base64url')}.${it.split('.')[2]}`;
+  assert.equal((await ics(`/ics/${forged}.ics`)).status, 404, "another plan's id with this MAC");
+  assert.equal((await ics('/ics/nope.ics')).status, 404);
+
+  // "Uusi jakolinkki" revokes every calendar link of the plan too
+  await call('POST', `/api/plans/${pid}/card-link`, { token: EPPU, body: { rotate: true } });
+  for (const u of [mine, hers, pub]) assert.equal((await ics(pathOf(u))).status, 404, 'revoked with the card link');
+  const fresh = (await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl;
+  assert.notEqual(fresh, mine);
+  assert.equal((await ics(pathOf(fresh))).status, 200);
+
+  // cancelled: the same URL now gives a CANCEL file; the plan view has no calendar link
+  await call('POST', `/api/plans/${pid}/cancel`, { token: EPPU, body: {} });
+  const cx = await ics(pathOf(fresh));
+  assert.ok(cx.text.includes('METHOD:CANCEL') && cx.text.includes('STATUS:CANCELLED'));
+  assert.equal((await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl, undefined);
 });
+

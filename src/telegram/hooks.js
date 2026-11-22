@@ -40,7 +40,7 @@ export const onConfirmed = safe(async (ctx, plan, rescheduled) => {
   const t = tFor(plan.lang);
   for (const m of ctx.partners) {
     if (!canDm(ctx.env, m)) continue;
-    await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, rescheduled ? 'rescheduled' : 'confirmed'), dateKeyboard(t, ctx.env, ctx.origin, plan));
+    await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, rescheduled ? 'rescheduled' : 'confirmed'), await dateKeyboard(t, ctx.env, ctx.origin, plan));
   }
   if (!rescheduled) await freezePlanMessages(ctx, plan);
 });
@@ -49,6 +49,6 @@ export const onCancelled = safe(async (ctx, plan) => {
   const t = tFor(plan.lang);
   for (const m of ctx.partners) {
     if (!canDm(ctx.env, m)) continue;
-    await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, 'cancelled'), dateKeyboard(t, ctx.env, ctx.origin, plan));
+    await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, 'cancelled'), await dateKeyboard(t, ctx.env, ctx.origin, plan));
   }
 });

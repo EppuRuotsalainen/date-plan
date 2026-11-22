@@ -7,10 +7,9 @@ import { rateLimit } from './auth.js';
 import { verifyCardToken, signCardToken } from './token.js';
 import { baseUrl } from './messages.js';
 import * as db from './db.js';
+import { icsUrl, shareVerOf } from './ics.js';
 
 const parse = (s, d = null) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
-/** The plan's current share version (revoke = +1). Plans that never had one are at 1. */
-export const shareVerOf = (body) => (Number.isInteger(body?.shareVer) && body.shareVer > 0 ? body.shareVer : 1);
 const LOCKED = new Set(['confirmed', 'cancelled']);
 
 export async function publicCard(req, env) {
@@ -32,6 +31,7 @@ export async function publicCard(req, env) {
     card.place = c.place || '';
     card.link = c.link || '';
     if (c.activity) card.activity = c.activity; // the locked-in activity, e.g. "Sauna ja uinti"
+    card.icsUrl = await icsUrl(env, new URL(req.url).origin, plan, 'p'); // public calendar file
   }
   return json({ card });
 }

@@ -187,7 +187,7 @@
   "err.telegram_not_linked": "Connect Telegram first.",
   "err.telegram_failed": "Telegram didn't respond. Try again.",
   "err.not_confirmed": "This plan isn't locked in.",
-  "set.tgInviteHint": "Send this link. Tapping Start in Telegram connects it (valid for 7 days, once).",
+  "set.tgInviteHint": "Send this link. Tapping Start in Telegram connects the account. The link is valid for 7 days and works once. Earlier invites stop working.",
   "set.tgNotLinked": "Telegram not connected",
   "ics.file": "plan",
   "a.calSent": "Sent to your Telegram chat",
@@ -396,5 +396,13 @@
   "c.newCardLinkConfirm": "Create a new share link? The old share link stops working right away.",
   "c.newCardLinkDone": "New share link created",
   "pub.invalidTitle": "This link isn't valid",
-  "pub.invalidBody": "It has expired or been replaced."
+  "pub.invalidBody": "It has expired or been replaced.",
+  "set.inviteValid": "Invite valid until {when}",
+  "set.tgRelinkTitle": "{name} has already connected Telegram",
+  "set.tgRelinkBody": "If the new invite is used, the connection moves to the Telegram account that opens it. Earlier unused invites stop working.",
+  "set.tgRelinkOk": "Create invite",
+  "err.already_linked": "This member has already connected Telegram.",
+  "d.downloadIcs": "Download .ics file",
+  "d.calIcs": "Apple / Outlook (.ics)",
+  "d.calGoogle": "Google Calendar"
 }

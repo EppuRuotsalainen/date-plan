@@ -10,6 +10,7 @@ import { notify } from './notify/index.js';
 import { responseNotice, autoConfirmedNotice, planLink } from './messages.js';
 import * as db from './db.js';
 import { onPublished, onConfirmed, onCancelled } from './telegram/hooks.js';
+import { icsUrl } from './ics.js';
 
 const UPDATE_DELAY_MS = 2 * 60 * 1000;   // "updated" notification after ~2 min of inactivity
 const SEND_COALESCE_MS = 60 * 1000;      // repeated Sends within a minute → one delayed notice
@@ -93,6 +94,7 @@ export async function get(ctx, req, id) {
     out.myResponse = mine ? responseOut(mine, ctx.members) : { answers: {}, status: 'in_progress' };
     out.status = derivedStatus(plan.state, mine?.status, mine && mine.answers !== '{}');
   }
+  if (plan.state === 'confirmed') out.icsUrl = await icsUrl(ctx.env, ctx.origin, plan, isCreator ? 'c' : 'a');
   return json(out);
 }
 
@@ -326,7 +328,7 @@ export async function confirm(ctx, req, id) {
   }
   const updated = await lockIn(ctx.env, ctx.origin, ctx.exec, { plan: target, members: ctx.members, confirmed, slot, tz: ctx.tz });
   console.log(JSON.stringify({ ev: 'confirm', plan: plan.id, seq: updated.confirm_seq, rescheduled: plan.state === 'confirmed', timeId: slot.id, activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note }));
-  return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id) });
+  return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id), icsUrl: await icsUrl(ctx.env, ctx.origin, updated, 'c') });
 }
 
 /** The lock-in snapshot of a time slot (activity fields empty); place/link fall back to the shared ones. */

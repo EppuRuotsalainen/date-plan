@@ -187,7 +187,7 @@
   "err.telegram_not_linked": "Yhdistä ensin Telegram.",
   "err.telegram_failed": "Telegram ei vastannut. Yritä uudelleen.",
   "err.not_confirmed": "Suunnitelmaa ei ole lukittu.",
-  "set.tgInviteHint": "Lähetä tämä linkki. Start-napin painallus Telegramissa yhdistää tilin (voimassa 7 päivää, kerran).",
+  "set.tgInviteHint": "Lähetä tämä linkki. Start-napin painallus Telegramissa yhdistää tilin. Linkki on voimassa 7 päivää ja toimii kerran. Aiemmat kutsut lakkaavat toimimasta.",
   "set.tgNotLinked": "Telegram ei yhdistetty",
   "ics.file": "suunnitelma",
   "a.calSent": "Lähetetty Telegram-keskusteluusi",
@@ -396,5 +396,13 @@
   "c.newCardLinkConfirm": "Luodaanko uusi jakolinkki? Vanha jakolinkki lakkaa toimimasta heti.",
   "c.newCardLinkDone": "Uusi jakolinkki luotu",
   "pub.invalidTitle": "Linkki ei ole voimassa",
-  "pub.invalidBody": "Linkki on vanhentunut tai virheellinen."
+  "pub.invalidBody": "Linkki on vanhentunut tai virheellinen.",
+  "set.inviteValid": "Kutsu voimassa {when} asti",
+  "set.tgRelinkTitle": "{name} on jo yhdistänyt Telegramin",
+  "set.tgRelinkBody": "Jos uutta kutsua käytetään, yhteys siirtyy siihen Telegram-tiliin, jolla kutsu avataan. Aiemmat käyttämättömät kutsut lakkaavat toimimasta.",
+  "set.tgRelinkOk": "Luo kutsu",
+  "err.already_linked": "Tämä jäsen on jo yhdistänyt Telegramin.",
+  "d.downloadIcs": "Lataa .ics-tiedosto",
+  "d.calIcs": "Apple / Outlook (.ics)",
+  "d.calGoogle": "Google-kalenteri"
 }

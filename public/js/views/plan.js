@@ -1,11 +1,11 @@
 // Plan screen: answerer → answer form or date card; creator → live answers, lock-in, date card.
-import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink, downloadFile } from '../ui.js';
+import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink } from '../ui.js';
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot } from '../shared/fmt.js';
 import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
-import { buildIcs, icsFileName } from '../shared/ics.js';
+import { calendarButtons } from '../calendar.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 
 const POLL_MS = 20000;
@@ -29,7 +29,7 @@ export async function renderPlan(root, data) {
     }
     root.replaceChildren(h('main', { class: 'page' },
       topBar(tp, plan.title, false),
-      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false) })));
+      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl) })));
     return;
   }
   return creatorView(root, data, await tFor(app.lang));
@@ -93,24 +93,21 @@ function bubblesSvg() {
     ...dots.map(([cx, cy, r]) => svgEl('circle', { cx, cy, r, fill: 'currentColor' })));
 }
 
-function cardActions(t, plan, partnerName, isCreator, extra = []) {
+function cardActions(t, plan, partnerName, isCreator, extra = [], icsUrl = null) {
   if (plan.state !== 'confirmed') return extra.length ? extra : null;
   return [
-    h('button', { type: 'button', class: 'btn primary', onclick: () => addToCalendar(t, plan, partnerName) }, icon('calendar'), t('d.addToCal')),
+    ...calendarButtons(t, { icsUrl, title: plan.title, confirmed: plan.confirmed, tz: app.tz, details: memberDetails(t, plan.confirmed, partnerName) }),
     isCreator && h('button', { type: 'button', class: 'btn', onclick: () => shareConfirmed(t, plan) }, icon('share'), t('d.share')),
     ...extra,
   ];
 }
 
-async function addToCalendar(t, plan, partnerName) {
-  const ics = buildIcs({ t, planId: plan.id, title: plan.title, confirmed: plan.confirmed, seq: plan.confirmSeq, tz: app.tz, partnerName });
-  if (app.tg) {
-    // Mini App webviews can't download blobs reliably: the bot sends the .ics into the chat instead.
-    try { await api('POST', `/api/plans/${plan.id}/ics-to-chat`, {}); toast(t('a.calSent')); } catch (e) { toast(errorText(t, e)); }
-    return;
-  }
-  downloadFile(icsFileName(t, plan.title), ics, 'text/calendar;charset=utf-8');
-}
+/** Event description for a member's calendar: same as their .ics (activity, with whom, notes, link). */
+const memberDetails = (t, c, partnerName) => [
+  c.activity ? t('tg.activity', { activity: c.activity }) : '',
+  partnerName ? t('ics.with', { name: partnerName }) : '',
+  c.note, c.slotNote, c.activityNote, c.link,
+].filter(Boolean).join('\n');
 
 /** Locked card "Jaa": the public read-only card link (no member identity). rotate = revoke + new. */
 async function shareConfirmed(t, plan, { rotate = false } = {}) {
@@ -175,7 +172,7 @@ function creatorView(root, initial, t) {
         actions: cardActions(t, plan, partner, true, [
           h('button', { type: 'button', class: 'btn', onclick: () => { pick = {}; rescheduling = true; render(); main.querySelector('.lockin')?.scrollIntoView({ block: 'start' }); } }, icon('edit'), t('c.reschedule')),
           plan.state === 'confirmed' && h('button', { type: 'button', class: 'btn ghost danger-text', onclick: () => cancelDate(plan) }, t('c.cancelDate')),
-        ]),
+        ], data.icsUrl),
       }));
     } else if (plan.state === 'draft') {
       children.push(
@@ -393,7 +390,7 @@ function creatorView(root, initial, t) {
       const r = await api('POST', `/api/plans/${plan.id}/confirm`, body);
       pick = {};
       rescheduling = false;
-      data = { ...data, plan: r.plan, status: 'confirmed' };
+      data = { ...data, plan: r.plan, status: 'confirmed', icsUrl: r.icsUrl };
       render();
       scrollTo(0, 0);
       toast(t('c.confirmed'));
@@ -407,7 +404,7 @@ function creatorView(root, initial, t) {
     if (!(await confirmDialog(t, { title: t('c.cancelConfirm', { title: plan.title }), ok: t('c.cancelDate'), danger: true }))) return;
     try {
       const r = await api('POST', `/api/plans/${plan.id}/cancel`, {});
-      data = { ...data, plan: r.plan, status: 'cancelled' };
+      data = { ...data, plan: r.plan, status: 'cancelled', icsUrl: null };
       render();
       toast(t('c.cancelled'));
     } catch (e) { toast(errorText(t, e)); }

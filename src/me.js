@@ -10,12 +10,17 @@ const pub = (m) => ({ id: m.id, name: m.name });
 
 export async function getMe(ctx) {
   const m = ctx.me;
+  const p = ctx.partners[0];
+  // Admin (Settings): when each member's current invite expires (null = none).
+  const inv = m.is_admin && ctx.scope === '*' && ctx.env.TG_BOT_TOKEN
+    ? await db.activeInvites(ctx.env.DB, [m.id, p?.id].filter(Boolean), Date.now()) : null;
+  const tgOf = (x) => ({ linked: !!x.tg_user_id, dm: !!x.tg_dm, ...(inv ? { inviteExpiresAt: inv[x.id] || null } : {}) });
   return json({
     me: {
       ...pub(m), lang: m.lang, canPropose: !!m.can_propose, isAdmin: !!m.is_admin,
-      telegram: { linked: !!m.tg_user_id, dm: !!m.tg_dm },
+      telegram: tgOf(m),
     },
-    partner: ctx.partners[0] ? { ...pub(ctx.partners[0]), telegram: { linked: !!ctx.partners[0].tg_user_id, dm: !!ctx.partners[0].tg_dm } } : null,
+    partner: p ? { ...pub(p), telegram: tgOf(p) } : null,
     tz: ctx.tz,
     scope: ctx.scope,
     via: ctx.via,

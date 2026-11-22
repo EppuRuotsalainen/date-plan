@@ -44,6 +44,7 @@ test/                   API, security and Telegram tests (node:test, no dependen
 - **Scope:**
   - Main links have scope `*`.
   - **Share** links that the app sends are scoped to a single plan, so a forwarded link exposes only that plan.
+  - **Calendar files** (`/ics/<token>.ics`): an `i1.…` token per plan and copy (creator / answerer / public card), no member identity, verified before any database read, per-IP rate limited, `no-store` + `noindex`. Member copies include notes and "Seurana …"; the public copy doesn't. They're revoked together with the card link (**Uusi jakolinkki**). In the app, **Add to calendar** opens the file on iPhone/iPad and Mac Safari, a Google Calendar link on Android (plus **Lataa .ics-tiedosto**), and a small menu elsewhere; in the Mini App links go through `Telegram.WebApp.openLink`.
   - **Public card links** (the **Jaa** button on a locked plan, `#c=…`) carry no member identity: a separately signed token (`c1.…`, its own HMAC domain) that opens only that plan's "Sovittu!" card (title, time, place, link, the locked activity, calendar file) via `GET /api/card`, never answers, notes or names. The endpoint is per-IP rate limited and checks the signature before any database read. **⋯ → Uusi jakolinkki** revokes it (the plan's `shareVer` goes up). A cancelled plan's card shows only "Peruttu". Her personal plan link is under **⋯ → Jaa linkki**.
 - **Roles are not built into the data model.** Who is the creator and who answers is decided per plan. `members.can_propose` controls who may create plans: in v1 you can and she can't, and v2 can simply turn it on for her.
 - **Inside the Telegram Mini App** there is no token at all. Identity comes from Telegram's signed `initData`, which the Worker verifies with HMAC using the bot token and rejects when older than 24 h.
@@ -105,7 +106,7 @@ You can re-run the script at any time, for example to rotate the webhook secret 
 
 1. **Opt in:**
    1. In the app, open **⚙ Settings** and tap **Telegram invite** next to her name.
-   2. Send her the `t.me/<bot>?start=<code>` link. The code works once and expires after 7 days.
+   2. Send her the `t.me/<bot>?start=<code>` link. The code works once and expires after 7 days. A new invite cancels the member's earlier unused ones (Settings shows when the current one expires), and inviting a member who is already connected asks for confirmation, because using it moves the connection to that Telegram account.
    3. When she taps **Start** in Telegram, her Telegram account is linked to her member. That tap counts as her approval.
    4. You then get a Telegram notice ("Sam yhdisti Telegramin") with the number of ready drafts waiting to be sent.
 2. **Plans you send** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
@@ -114,7 +115,7 @@ You can re-run the script at any time, for example to rotate the webhook secret 
    - Later taps count as edits, which give you one delayed "updated" notice.
    - The message updates to show her choice.
    - Plans with more than one question always use the Mini App.
-4. **Lock-in:** she gets a DM with the date card and an **Add to calendar** button. The bot then sends the `.ics` file into the chat.
+4. **Lock-in:** she gets a DM with the date card and an **Add to calendar** link button to `/ics/<token>.ics`. The Worker serves the file inline (`text/calendar`), so phones open their own add-event view. Without an https `APP_URL` (local dev) the button falls back to sending the file into the chat.
 5. **Stopping DMs:** `/stop` turns DMs off and `/start` turns them back on. Her web link always keeps working.
 6. **Same for you:** create an invite for yourself. From then on your notices arrive as DMs with an **Open** button (Mini App) instead of a link containing a token.
 

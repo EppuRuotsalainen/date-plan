@@ -8,14 +8,20 @@ import { sendIcs, botUsername } from './bot.js';
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000;
 
-/** Admin: one-time deep link t.me/<bot>?start=<code>. Tapping Start links that member's Telegram. */
+/**
+ * Admin: one-time deep link t.me/<bot>?start=<code>. Tapping Start links that member's Telegram.
+ * Creating one revokes the member's earlier unused invites.
+ */
 export async function createInvite(ctx, req) {
   if (!ctx.me.is_admin || ctx.scope !== '*') throw new HttpError(403, 'forbidden');
   const username = ctx.env.TG_BOT_TOKEN ? await botUsername(ctx.env) : null;
   if (!username) throw new HttpError(409, 'bot_not_configured');
-  const { memberId } = await readJson(req, 512);
+  const { memberId, replace } = await readJson(req, 512);
   const target = ctx.members.find((m) => m.id === memberId);
   if (!target) throw new HttpError(404, 'not_found');
+  // Already connected: using a new invite would move the connection to another Telegram account,
+  // so the client must confirm that explicitly.
+  if (target.tg_user_id && replace !== true) throw new HttpError(409, 'already_linked');
   const code = randomId(32);
   const expiresAt = Date.now() + INVITE_TTL_MS;
   await db.insertInvite(ctx.env.DB, await sha256Hex(code), target.id, expiresAt);

@@ -173,7 +173,12 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   assert.match(dm.body.text, /^🍻 Sovittu!\n<b>Vapaa pe 18\.00\?<\/b>\n/, 'status line, then the plan title');
   assert.match(dm.body.text, /📝 Varaan pöydän/, 'note is in the DM');
   assert.match(dm.body.text, /perjantai 4\. joulukuuta klo 18\.00/);
+  // local APP_URL is http → the file-sending fallback; https gives a URL button (test/calendar.test.mjs)
   assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${quickId}`);
+  const herIcs = (await call('GET', `/api/plans/${quickId}`, { init: await initData(SAM_TG) })).data.icsUrl;
+  const icsRes = await fetch(BASE + new URL(herIcs).pathname);
+  assert.equal(icsRes.headers.get('content-type'), 'text/calendar; charset=utf-8');
+  assert.ok((await icsRes.text()).includes('Seurana Eppu'), 'her copy of the calendar file');
   const frozen = cs.find((x) => x.method === 'editMessageReplyMarkup');
   assert.ok(frozen && frozen.body.reply_markup.inline_keyboard.length === 1, 'answer buttons removed from the plan DM');
 
@@ -480,6 +485,9 @@ test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, sam
   const dm = to(await calls(), 7001)[0];
   assert.match(dm.body.text, /^Uusi aika:\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 perjantai 11\. joulukuuta klo 19\.00–22\.00\n📍 Maxim\n🔗 https:\/\/example\.com\/uusi\n📝 Uudet liput$/);
   assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${inviteId}`, 'calendar button');
+  const calUrl = (await call('GET', `/api/plans/${inviteId}`, { token: EPPU })).data.icsUrl;
+  const calText = await (await fetch(BASE + new URL(calUrl).pathname)).text();
+  assert.ok(calText.includes('SEQUENCE:2') && calText.includes('DTSTART:20261211T170000Z'), 'the same URL serves the rescheduled event');
 
   await reset();
   await tap(SAM_TG, `ics:${inviteId}`);
@@ -536,4 +544,29 @@ test('shared place/link: once per plan; a time can override; an activity place w
   const conf = (await call('GET', `/api/plans/${invId}`, { token: EPPU })).data.plan.confirmed;
   assert.deepEqual([conf.place, conf.link], ['Kino Engel', 'https://example.com/engel']);
   assert.match(to(await calls(), 7001)[0].body.text, /📍 Kino Engel\n🔗 https:\/\/example\.com\/engel$/);
+});
+
+test('invites: a new one revokes the earlier unused ones; expiry in /api/me; linked members need confirmation', async () => {
+  // Sam is connected (chat 7001) at this point
+  const linked = await call('POST', '/api/invites', { token: EPPU, body: { memberId: sam.id } });
+  assert.equal(linked.status, 409, 'already connected: needs replace: true');
+  assert.equal(linked.data.error, 'already_linked');
+  const first = await call('POST', '/api/invites', { token: EPPU, body: { memberId: sam.id, replace: true } });
+  const second = await call('POST', '/api/invites', { token: EPPU, body: { memberId: sam.id, replace: true } });
+  assert.equal(second.status, 200);
+  assert.ok(second.data.expiresAt > Date.now() + 6 * 24 * 3600e3);
+  let me = await call('GET', '/api/me', { token: EPPU });
+  assert.equal(me.data.partner.telegram.inviteExpiresAt, second.data.expiresAt, 'Settings shows the current invite');
+  assert.equal(d1(`SELECT COUNT(*) AS n FROM tg_invites WHERE member_id = '${sam.id}' AND used_at IS NULL`)[0].n, 1, 'only the latest unused invite exists');
+  await reset();
+  await msg(SAM_TG, '/start ' + first.data.url.split('start=')[1]);
+  assert.match(to(await calls(), 7001)[0].body.text, /ei kelpaa/, 'the earlier invite no longer works');
+  await reset();
+  await msg(SAM_TG, '/start ' + second.data.url.split('start=')[1]);
+  assert.match(to(await calls(), 7001)[0].body.text, /Hei Sam/, 'the latest one works');
+  me = await call('GET', '/api/me', { token: EPPU });
+  assert.equal(me.data.partner.telegram.inviteExpiresAt, null, 'used → no current invite');
+  // not for her: she isn't an admin, and her /api/me has no invite info
+  const hers = await call('GET', '/api/me', { init: await initData(SAM_TG) });
+  assert.equal(hers.data.partner.telegram.inviteExpiresAt, undefined);
 });

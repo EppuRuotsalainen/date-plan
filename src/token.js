@@ -125,3 +125,36 @@ export async function verifyCardToken(secret, token) {
   const p = CARD_PAYLOAD_RE.exec(payload);
   return p ? { planId: p[1], ver: +p[2] } : null;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Calendar file links: GET /ics/<token>.ics. Read-only, no member identity, one plan's .ics only.
+// Format:  i1.<base64url("planId:shareVer:kind")>.<base64url(HMAC-SHA256(secret, "ics.v1."+payload)[0..16])>
+//   kind  c = the creator's copy, a = the answerer's copy (notes, "Seurana <the other one>"),
+//         p = public card copy (no notes, no names)
+// Revoked together with the public card link (same shareVer).
+const ICS_RE = /^i1\.([A-Za-z0-9_-]{8,60})\.([A-Za-z0-9_-]{22})$/;
+const ICS_PAYLOAD_RE = /^([A-Za-z0-9]{12}):(\d{1,6}):([cap])$/;
+
+export async function signIcsToken(secret, { planId, ver, kind }) {
+  checkSecret(secret);
+  if (!/^[A-Za-z0-9]{12}$/.test(planId) || !(ver >= 1) || !/^[cap]$/.test(kind)) throw new Error('bad ics claim');
+  const p = b64url(enc.encode(`${planId}:${ver | 0}:${kind}`));
+  const mac = (await hmac(secret, 'ics.v1.' + p)).slice(0, 16);
+  return `i1.${p}.${b64url(mac)}`;
+}
+
+/** Returns { planId, ver, kind } or null. Never touches storage. */
+export async function verifyIcsToken(secret, token) {
+  checkSecret(secret);
+  if (typeof token !== 'string' || token.length > 120) return null;
+  const m = ICS_RE.exec(token);
+  if (!m) return null;
+  let given;
+  try { given = b64urlDecode(m[2]); } catch { return null; }
+  const expected = (await hmac(secret, 'ics.v1.' + m[1])).slice(0, 16);
+  if (!safeEqual(given, expected)) return null;
+  let payload;
+  try { payload = dec.decode(b64urlDecode(m[1])); } catch { return null; }
+  const p = ICS_PAYLOAD_RE.exec(payload);
+  return p ? { planId: p[1], ver: +p[2], kind: p[3] } : null;
+}

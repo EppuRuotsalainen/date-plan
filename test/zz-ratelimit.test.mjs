@@ -59,3 +59,13 @@ test('per-member rate limit kicks in (429)', async () => {
   const results = await Promise.all(Array.from({ length: 140 }, () => call('GET', '/api/me', { token: tokens.eppu })));
   assert.ok(results.some((r) => r.status === 429), 'expected at least one 429');
 });
+
+// Public card and calendar file endpoints: per-IP limit (binding only, never D1), before the token check.
+test('per-IP rate limit on the public card and calendar file endpoints', async () => {
+  for (const [path, headers] of [['/api/card', { 'x-card-token': 'c1.bad.token' }], ['/ics/i1.bad.token.ics', {}]]) {
+    const statuses = [];
+    for (let i = 0; i < 25; i++) statuses.push((await fetch(BASE + path, { headers })).status);
+    assert.ok(statuses.includes(429), `${path}: limited after ~20 requests a minute`);
+    assert.ok(statuses.every((x) => x === 404 || x === 429), `${path}: bad tokens are 404, then 429`);
+  }
+});

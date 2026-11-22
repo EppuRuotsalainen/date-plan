@@ -3,6 +3,7 @@ import { tg, tgUpload } from './api.js';
 import { escHtml, baseUrl, miniAppUrl } from '../messages.js';
 import { fmtSlot } from '../../public/js/shared/fmt.js';
 import { buildIcs, icsFileName } from '../../public/js/shared/ics.js';
+import { icsUrl } from '../ics.js';
 import { answerableQuestions, inviteParts, slotPlace, slotLink } from '../../public/js/shared/plan.js';
 
 let cachedUsername = null;
@@ -107,9 +108,18 @@ export function dateDmText(t, plan, kind) {
   return lines.join('\n');
 }
 
-export function dateKeyboard(t, env, origin, plan) {
+/**
+ * "Lisää kalenteriin": a URL button to the answerer's calendar file (/ics/<token>.ics), so the
+ * phone opens its own add-event prompt. Telegram only takes https URL buttons: without an https
+ * APP_URL (local dev) it falls back to the old callback, which sends the .ics as a file.
+ */
+export async function dateKeyboard(t, env, origin, plan) {
   const rows = [];
-  if (plan.state === 'confirmed') rows.push([{ text: t('tg.addToCal'), callback_data: `ics:${plan.id}` }]);
+  if (plan.state === 'confirmed') {
+    rows.push([/^https:\/\//.test(baseUrl(env, origin))
+      ? { text: t('tg.addToCal'), url: await icsUrl(env, origin, plan, 'a') }
+      : { text: t('tg.addToCal'), callback_data: `ics:${plan.id}` }]);
+  }
   rows.push([openButton(t, env, origin, plan.id)]);
   return { inline_keyboard: rows };
 }

@@ -73,7 +73,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 
 ## B. Connect Telegram (as Sam)
 
-1. Go to **⚙ Asetukset**, then **Telegram-kutsu** next to "Linkki: Sam". Copy the `t.me/…?start=…` link. It's valid for 7 days and works once.
+1. Go to **⚙ Asetukset**, then **Telegram-kutsu** next to "Linkki: Sam". Copy the `t.me/…?start=…` link. It's valid for 7 days and works once; making a new one cancels the earlier unused one. Settings then shows "Kutsu voimassa … asti".
 2. Open the link on your phone and tap **Start**.
 
    ✔ The bot replies "Hei Sam! Yhdistetty…". The chat's menu button says **Avaa**.
@@ -144,15 +144,15 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 2. Check Telegram (Sam).
 
    ✔ "🍻 Sovittu!" arrives, then **Perjantai-ilta?** in bold, "Tekeminen: …", 🗓 time, 📍 place, 🔗 link and 📝 note, plus **Lisää kalenteriin** and **Avaa** buttons.
-3. Tap **Lisää kalenteriin**.
+3. Tap **Lisää kalenteriin** in the bot message (a link button now, not a file).
 
-   ✔ The bot sends `perjantai-ilta.ics`. Open it: the time is correct (Helsinki), the title is "Perjantai-ilta?", the activity is in the description, and there are reminders 1 day and 2 h before.
+   ✔ iPhone: the calendar's add-event view opens: time correct (Helsinki), title "Perjantai-ilta?", activity and note in the notes, "Seurana Eppu", reminders 1 day and 2 h before. Android: the browser downloads or opens the `.ics`.
 4. In the Mini App, open the plan and tap **Lisää kalenteriin** on the card.
 
-   ✔ It says "Lähetetty Telegram-keskusteluusi", and the file appears in the chat.
-5. In Eppu's browser, tap **Lisää kalenteriin**.
+   ✔ iPhone: Safari opens with the add-event view (not inside Telegram). Android: Google Calendar's "new event" opens with the details filled in.
+5. In Eppu's browser, tap **Lisää kalenteriin** (see section L for each device).
 
-   ✔ It downloads `perjantai-ilta.ics`.
+   ✔ Computer: a small menu offers "Apple / Outlook (.ics)" and "Google-kalenteri".
 6. Lock in "Vapaa pe 18.00?" too. The lock-in has no time picker (an invite has one time): add a note and tap **Lukitse**.
 
    ✔ Its original DM loses the answer buttons; only **Avaa suunnitelma** remains. Sam gets "🍻 Sovittu!".
@@ -276,7 +276,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 
    ✔ Only the "Sovittu!" card: title, time, place, link, the activity on its own line (if it was locked with one) and **Lisää kalenteriin**. No names ("Seurana …"), no description, notes or answers, no other plans, no buttons to change anything.
 
-   ✔ **Lisää kalenteriin** downloads `{title}.ics`; opening it updates the same calendar event as Sam's.
+   ✔ **Lisää kalenteriin** works as in section L; the event has no names or notes, and it updates the same calendar event as Sam's.
 3. Open the link in the browser where your own link is saved, then go back to your app.
 
    ✔ The card shows; your own app still opens normally afterwards.
@@ -287,6 +287,44 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 6. **Peru suunnitelma**, then open the current card link.
 
    ✔ A grey "Peruttu" card with the title and time only: no place, no link, no calendar button.
+
+## L. "Lisää kalenteriin" on each device
+
+The button opens the calendar file served by the app (`/ics/…`), so phones show their own "add event" view instead of downloading a file.
+
+1. **iPhone, Safari** (your or Sam's staging link), a locked plan: tap **Lisää kalenteriin**.
+
+   ✔ The iOS "Add to Calendar" view opens with the event; tapping **Add** saves it. The app page stays where it was.
+2. **iPhone, Mini App** (Sam in the test bot): open the locked plan with **Avaa**, tap **Lisää kalenteriin**.
+
+   ✔ Safari opens (outside Telegram) with the add-event view.
+3. **iPhone, bot button**: in the "🍻 Sovittu!" message, tap **Lisää kalenteriin**.
+
+   ✔ The link opens (Telegram may ask to open it) and shows the add-event view. Tapping an old message's button from before this update still sends the file into the chat.
+4. **Android** (if available), browser and Mini App: tap **Lisää kalenteriin**.
+
+   ✔ Google Calendar's "new event" opens with title, time, place and the plan link in the description. **Lataa .ics-tiedosto** under it downloads the file.
+5. **Computer**: tap **Lisää kalenteriin**.
+
+   ✔ A menu: **Apple / Outlook (.ics)** downloads or opens the file, **Google-kalenteri** opens Google Calendar in a new tab.
+6. **Reschedule** (Vaihda aikaa), then tap the same **Lisää kalenteriin** in the old bot message again.
+
+   ✔ It shows the new time (the link always gives the current version), and adding it updates the existing event.
+7. **⋯ → Uusi jakolinkki**, then try the old bot button.
+
+   ✔ "not found": the calendar links are revoked together with the card link. The app's own button keeps working (it gets the new link).
+
+## M. Telegram invites
+
+1. ⚙ Asetukset → **Telegram-kutsu** next to Sam (she's connected).
+
+   ✔ "Sam on jo yhdistänyt Telegramin" asks for confirmation first. **Luo kutsu** creates the link.
+2. Create a second invite right after.
+
+   ✔ The row shows "Kutsu voimassa {date, time} asti" for the latest one. The first link now replies "ei kelpaa" in Telegram; only the latest works.
+3. Use the latest invite from the same Telegram account.
+
+   ✔ "Hei Sam! Yhdistetty…"; reopening Settings no longer shows an invite expiry.
 
 ## Wipe staging and start over
 

@@ -160,9 +160,23 @@ export const markReminded = (DB, id, now) =>
 
 // ---- telegram (v1.5) ----
 
+/** New invite for a member; their earlier unused invites stop working (only the latest one works). */
 export const insertInvite = (DB, codeHash, memberId, expiresAt) =>
-  DB.prepare(`INSERT INTO tg_invites (code_hash, member_id, expires_at) VALUES (?1, ?2, ?3)`)
-    .bind(codeHash, memberId, expiresAt).run();
+  DB.batch([
+    DB.prepare(`DELETE FROM tg_invites WHERE member_id = ?1 AND used_at IS NULL`).bind(memberId),
+    DB.prepare(`INSERT INTO tg_invites (code_hash, member_id, expires_at) VALUES (?1, ?2, ?3)`).bind(codeHash, memberId, expiresAt),
+  ]);
+
+/** member_id → expires_at of their current (unused, unexpired) invite. */
+export async function activeInvites(DB, memberIds, now) {
+  if (!memberIds.length) return {};
+  const { results } = await DB.prepare(
+    `SELECT member_id, MAX(expires_at) AS exp FROM tg_invites
+     WHERE used_at IS NULL AND expires_at > ?1 AND member_id IN (${memberIds.map((_, i) => `?${i + 2}`).join(',')})
+     GROUP BY member_id`,
+  ).bind(now, ...memberIds).all();
+  return Object.fromEntries(results.map((r) => [r.member_id, r.exp]));
+}
 
 /** Atomically consume an unused, unexpired invite; returns member_id or null. */
 export const useInvite = (DB, codeHash, now) =>

@@ -8,6 +8,7 @@ import { runCron } from './cron.js';
 import { handleWebhook } from './telegram/webhook.js';
 import * as tgRoutes from './telegram/routes.js';
 import * as card from './card.js';
+import { icsFile } from './ics.js';
 
 const PID = '([A-Za-z0-9]{12})';
 const MID = '([A-Za-z0-9]{8,24})';
@@ -52,6 +53,7 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, exec, url);
+      if (url.pathname.startsWith('/ics/')) return await icsFile(req, env, url.pathname); // calendar file, token in path
       if (!url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
       if (url.pathname === '/api/card') return await card.publicCard(req, env); // public, no member auth
       const { handler, params } = match(req.method, url.pathname);
