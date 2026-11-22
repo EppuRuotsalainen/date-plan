@@ -188,6 +188,12 @@ npx wrangler deploy
 
 Old `workers.dev` links keep working as long as `workers_dev` stays `true`.
 
+## Observability
+
+- **Delivery per plan** (your plan view): "Lähetetty Telegramiin tänään klo 23.16", or "Ei mennyt perille…" / "Ei lähetetty Telegramiin…" with the share-link button next to it. Stored on her answer row (`responses.dm_status`, `dm_at`); plans sent earlier fall back to the stored bot message. If Telegram reports that she blocked the bot, her messages are turned off (`members.tg_blocked_at`), Settings shows "Botti estetty: käytä verkkolinkkiä" and the send dialog offers the web link. Her next `/start` clears it.
+- **"Avattu"** (`plan_views`): first and last time each member opened each plan (Mini App or web link), written at most every 5 minutes (your first look after she answers always counts; the plan view's 20 s background refresh never does). You see "Sam avasi suunnitelman …" in the plan view and "Avattu … / Ei vielä avattu" in the overview; she sees "Eppu näki vastauksesi …" once you've opened the plan after her answer.
+- **Workers Logs** (production and staging, Free plan: 200k events/day, kept 3 days, never billed): only our own JSON lines from `src/log.js`: event type, plan/member ids and outcomes (`publish`, `dm`, `notify`, `send`, `save`, `confirm`, `open`, `tg_message`, `tg_tap`, `tg_linked`, `tg_blocked`, `tg_api_error`, `error`). Never URLs, tokens, plan text, answers or names; Telegram errors are fixed codes, and error messages are scrubbed. Request (invocation) logs are off because request paths can carry tokens. Read them in the dashboard (Workers → dates → Logs) or live with `npx wrangler tail` (`--env staging` for staging); `wrangler tail` itself also prints request URLs on your own screen, so don't paste its raw output anywhere.
+
 ## Notifications
 
 - **When I get notified:**

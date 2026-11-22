@@ -14,7 +14,10 @@ export async function getMe(ctx) {
   // Admin (Settings): when each member's current invite expires (null = none).
   const inv = m.is_admin && ctx.scope === '*' && ctx.env.TG_BOT_TOKEN
     ? await db.activeInvites(ctx.env.DB, [m.id, p?.id].filter(Boolean), Date.now()) : null;
-  const tgOf = (x) => ({ linked: !!x.tg_user_id, dm: !!x.tg_dm, ...(inv ? { inviteExpiresAt: inv[x.id] || null } : {}) });
+  const tgOf = (x) => ({
+    linked: !!x.tg_user_id, dm: !!x.tg_dm, blocked: !!x.tg_blocked_at, // blocked: Telegram said the bot is blocked
+    ...(inv ? { inviteExpiresAt: inv[x.id] || null } : {}),
+  });
   return json({
     me: {
       ...pub(m), lang: m.lang, canPropose: !!m.can_propose, isAdmin: !!m.is_admin,

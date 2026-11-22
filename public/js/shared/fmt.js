@@ -104,3 +104,11 @@ export function slotRange(slot, tz) {
   if (end <= start) end += 24 * 3600e3;
   return { start, end };
 }
+
+/** A moment (ms) in the pair's time zone: "tänään klo 23.16" today, else "su 22.11. klo 23.16". */
+export function fmtWhen(t, lang, ms, tz) {
+  const date = todayIn(tz, ms);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+  if (date === todayIn(tz)) return t('common.todayAt', { time: fmtTime(lang, time) });
+  return fmtSlot(t, lang, { date, start: time });
+}

@@ -2,7 +2,7 @@
 import { h, fill, icon, brandIcon, iconBtn, toast, confirmDialog, dialog, shareLink, copyText } from '../ui.js';
 import { api, errorText } from '../api.js';
 import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
-import { fmtSlot, todayIn } from '../shared/fmt.js';
+import { fmtSlot, todayIn, fmtWhen as fmtWhenShared } from '../shared/fmt.js';
 import { sendPlans } from '../send.js';
 
 const ORDER = ['action', 'toAnswer', 'answered', 'upcoming', 'open', 'drafts', 'past'];
@@ -47,6 +47,11 @@ export async function renderOverview(root) {
     if (p.reply && p.state === 'open') return h('span', { class: 'reply-sub tag-' + p.reply.tag }, h('span', { class: 'reply-dot', 'aria-hidden': 'true' }), p.reply.label);
     if (p.sentAt && (p.status === 'final' || p.status === 'updated')) {
       return t('ov.answeredOn', { date: fmtSlot(t, lang, { date: todayIn(app.tz, p.sentAt) }) });
+    }
+    // mine, not answered yet: has she opened it?
+    if (p.isCreator && p.state === 'open' && p.status === 'waiting') {
+      const seen = p.seenAt ? t('ov.seen', { when: fmtWhenShared(t, lang, p.seenAt, app.tz) }) : t('ov.notSeen');
+      return p.answerBy ? `${seen} · ${t('ov.answerBy', { date: fmtSlot(t, lang, { date: p.answerBy }) })}` : seen;
     }
     if (p.answerBy && p.state === 'open') return t('ov.answerBy', { date: fmtSlot(t, lang, { date: p.answerBy }) });
     return '';
@@ -165,7 +170,8 @@ async function settings(t) {
     paintInvite();
     return h('div', { class: 'link-row' },
       h('span', {}, label),
-      app.telegramBot && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
+      app.telegramBot && h('span', { class: 'muted small-text' + (member.telegram?.blocked ? ' warn-text' : '') },
+        member.telegram?.blocked ? t('set.tgBlocked') : member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
       app.telegramBot && invite,
       h('div', { class: 'link-row-btns' },
         !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),

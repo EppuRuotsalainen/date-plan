@@ -6,6 +6,7 @@ import * as plans from './plans.js';
 import * as me from './me.js';
 import { runCron } from './cron.js';
 import { handleWebhook } from './telegram/webhook.js';
+import { logError } from './log.js';
 import * as tgRoutes from './telegram/routes.js';
 import * as card from './card.js';
 import { icsFile } from './ics.js';
@@ -63,7 +64,7 @@ export default {
       return await handler(ctx, req, ...params);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code, ...(e.extra || {}) }, e.status);
-      console.error('unhandled', e?.stack || e);
+      logError('unhandled', e);
       if (isD1Error(e)) return json({ error: 'unavailable' }, 503);
       return json({ error: 'server' }, 500);
     }

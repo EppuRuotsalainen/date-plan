@@ -3,6 +3,7 @@
 import { json, readJson, HttpError } from '../http.js';
 import { safeEqual, sha256Hex } from '../token.js';
 import { rateLimit } from '../auth.js';
+import { log, logError } from '../log.js';
 import { tFor } from '../i18n.js';
 import * as db from '../db.js';
 import { tg } from './api.js';
@@ -29,7 +30,7 @@ export async function handleWebhook(req, env, exec, url) {
     await handleUpdate(env, update, url.origin, exec);
   } catch (e) {
     // Always 200: Telegram would otherwise retry the same update over and over.
-    if (!(e instanceof HttpError)) console.error('webhook', e?.stack || e);
+    if (!(e instanceof HttpError)) logError('webhook', e);
   }
   return json({ ok: true });
 }
@@ -59,6 +60,7 @@ async function onMessage(env, msg, origin, exec) {
   const isCmd = cmd === '/start' || cmd === '/stop' || cmd === '/help';
   const chatId = msg.chat.id;
   const { me } = await whoIs(env, msg.from.id);
+  log('tg_message', { member: me?.id || 'stranger', cmd: isCmd ? cmd : 'text', code: !!arg });
   if (!isCmd && me) return; // members: stay quiet for anything that isn't a command
   const t = tFor(pickLang(me, msg.from, env));
   const reply = (s, markup) => sendHtml(env, chatId, s, markup);
@@ -68,6 +70,7 @@ async function onMessage(env, msg, origin, exec) {
     const memberId = /^[A-Za-z0-9_-]{16,64}$/.test(arg) ? await db.useInvite(env.DB, await sha256Hex(arg), Date.now()) : null;
     if (!memberId) return me ? reply(t('tg.inviteInvalid')) : strangerReply(env, chatId, msg.from.id);
     await db.linkTelegram(env.DB, memberId, msg.from.id, chatId, Date.now());
+    log('tg_linked', { member: memberId });
     const pair = await db.pairMembersById(env.DB, memberId);
     const linked = pair.find((m) => m.id === memberId);
     const t2 = tFor(pickLang(linked, msg.from, env));
@@ -111,6 +114,7 @@ async function onCallback(env, cq, origin, exec) {
   const m = /^(v|r|ics):([A-Za-z0-9]{12})(?::([A-Za-z0-9]{1,12}))?$/.exec(cq.data || '');
   if (!m) return ack();
   const { me, members } = await whoIs(env, cq.from.id);
+  log('tg_tap', { member: me?.id || 'stranger', action: m[1], plan: me ? m[2] : null });
   if (!me) return ack(tFor(env.DEFAULT_LANG || 'fi')('tg.private')); // the neutral reply, as a popup
   const plan = await db.getPlan(env.DB, m[2]);
   if (!plan || plan.pair_id !== me.pair_id || plan.state === 'draft') return ack(tFor(pickLang(me, cq.from, env))('err.not_found'));

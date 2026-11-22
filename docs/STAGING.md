@@ -346,6 +346,27 @@ Use a second Telegram account (or ask someone) and open the test bot.
 
    ✔ The app opens with only "NEIPAlle?" and "Tämä on yksityinen botti, joka toimii vain kutsulla."
 
+## O. Delivery and "Avattu"
+
+1. As Eppu, send a plan. Open it in your browser.
+
+   ✔ The answers card shows "Lähetetty Telegramiin tänään klo …" and "Sam ei ole vielä avannut suunnitelmaa". The overview row says "Ei vielä avattu".
+2. As Sam, open it from the bot (**Avaa**).
+
+   ✔ Within 20 s Eppu's view shows "Sam avasi suunnitelman tänään klo …"; the overview row "Avattu tänään klo …".
+3. As Sam, answer and send. As Eppu, open the plan. As Sam, open it again.
+
+   ✔ Under her status line: "Eppu näki vastauksesi tänään klo …".
+4. Block the test bot from the Sam account (Telegram: bot profile → Block), then send another plan as Eppu.
+
+   ✔ The plan view says "Ei mennyt perille: Sam on estänyt botin. Jaa linkki itse." Settings shows "Botti estetty: käytä verkkolinkkiä"; the next send asks "Sam on estänyt botin" and offers the web link.
+5. Unblock the bot and send `/start` as Sam.
+
+   ✔ Settings shows "✓ Telegram yhdistetty" again; new plans arrive.
+6. Logs: `npx wrangler tail --env staging` while doing the above.
+
+   ✔ JSON lines like `{"ev":"dm","kind":"plan","plan":"…","member":"…","ok":true}` and `{"ev":"open",…}`: ids and outcomes only, no titles, names or tokens.
+
 ## Wipe staging and start over
 
 ```bash

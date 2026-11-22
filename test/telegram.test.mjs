@@ -600,3 +600,82 @@ test('invites: a new one revokes the earlier unused ones; expiry in /api/me; lin
   const hers = await call('GET', '/api/me', { init: await initData(SAM_TG) });
   assert.equal(hers.data.partner.telegram.inviteExpiresAt, undefined);
 });
+
+// ---------------- observability: delivery per plan and "Avattu" ----------------
+const failChat = (chat_id, error_code, description) =>
+  fetch(MOCK + '/__fail', { method: 'POST', body: JSON.stringify({ chat_id, error_code, description }) });
+
+test('delivery per plan: sent; blocked turns her messages off until /start; failed; none; older plans', async () => {
+  await reset();
+  const sent = await publish(quickPlan);
+  let g = await call('GET', `/api/plans/${sent}`, { token: EPPU });
+  assert.equal(g.data.delivery.status, 'sent');
+  assert.ok(Math.abs(g.data.delivery.at - Date.now()) < 60000);
+  d1(`UPDATE responses SET dm_status = NULL, dm_at = NULL WHERE plan_id = '${sent}'`); // sent before this was recorded
+  assert.equal((await call('GET', `/api/plans/${sent}?poll=1`, { token: EPPU })).data.delivery.status, 'sent', 'falls back to the stored bot message');
+
+  await reset();
+  await failChat(7001, 403, 'Forbidden: bot was blocked by the user');
+  const blocked = await publish(quickPlan);
+  assert.equal((await call('GET', `/api/plans/${blocked}`, { token: EPPU })).data.delivery.status, 'blocked');
+  const row = d1(`SELECT tg_dm, tg_blocked_at FROM members WHERE id = '${sam.id}'`)[0];
+  assert.equal(row.tg_dm, 0, 'her messages are off');
+  assert.ok(row.tg_blocked_at);
+  let me = await call('GET', '/api/me', { token: EPPU });
+  assert.deepEqual([me.data.partner.telegram.dm, me.data.partner.telegram.blocked], [false, true], 'Settings / send dialog know');
+
+  await reset();
+  const none = await publish(quickPlan);
+  assert.equal(to(await calls(), 7001).length, 0, 'not tried again while off');
+  assert.equal((await call('GET', `/api/plans/${none}`, { token: EPPU })).data.delivery.status, 'none');
+
+  await msg(SAM_TG, '/start'); // she talks to the bot again
+  me = await call('GET', '/api/me', { token: EPPU });
+  assert.deepEqual([me.data.partner.telegram.dm, me.data.partner.telegram.blocked], [true, false]);
+
+  await reset();
+  await failChat(7001, 400, 'Bad Request: chat not found');
+  const failed = await publish(quickPlan);
+  assert.equal((await call('GET', `/api/plans/${failed}`, { token: EPPU })).data.delivery.status, 'failed');
+  assert.equal(d1(`SELECT tg_dm FROM members WHERE id = '${sam.id}'`)[0].tg_dm, 1, 'other failures leave her messages on');
+  await reset();
+});
+
+test('"Avattu": first/last open, throttled, background refresh ignored, mutual "näki vastauksesi"', async () => {
+  const id = await publish(quickPlan);
+  const view = (who) => d1(`SELECT first_at, last_at FROM plan_views WHERE plan_id = '${id}' AND member_id = '${who}'`)[0];
+  let g = await call('GET', `/api/plans/${id}`, { token: EPPU });
+  assert.equal(g.data.partnerViews, null, 'she has not opened it');
+  const itemOf = async () => (await call('GET', '/api/plans', { token: EPPU })).data.plans.find((p) => p.id === id);
+  assert.equal((await itemOf()).seenAt, null);
+
+  const init = await initData(SAM_TG);
+  await call('GET', `/api/plans/${id}`, { init }); // she opens it in the Mini App
+  const v1 = view(sam.id);
+  assert.ok(v1 && v1.first_at === v1.last_at);
+  g = await call('GET', `/api/plans/${id}?poll=1`, { token: EPPU });
+  assert.deepEqual(g.data.partnerViews, { first: v1.first_at, last: v1.last_at });
+  assert.equal((await itemOf()).seenAt, v1.first_at, 'overview: "Avattu …"');
+
+  await call('GET', `/api/plans/${id}`, { init });
+  assert.deepEqual(view(sam.id), v1, 'no write within 5 minutes');
+  d1(`UPDATE plan_views SET first_at = first_at - 360000, last_at = last_at - 360000 WHERE plan_id = '${id}' AND member_id = '${sam.id}'`);
+  await call('GET', `/api/plans/${id}`, { init });
+  const v2 = view(sam.id);
+  assert.equal(v2.first_at, v1.first_at - 360000, 'first open kept');
+  assert.ok(v2.last_at >= v1.last_at, 'last open moved after 5 minutes');
+
+  // mutual: she sees when I opened the plan after her answer
+  await tap(SAM_TG, `v:${id}:y`); // her answer (sent)
+  assert.equal((await call('GET', `/api/plans/${id}`, { init })).data.seenByCreatorAt, null, 'I have not looked since');
+  const mineBefore = view(eppu.id);
+  await call('GET', `/api/plans/${id}?poll=1`, { token: EPPU });
+  assert.deepEqual(view(eppu.id), mineBefore, 'background refresh is not an open');
+  await call('GET', `/api/plans/${id}`, { token: EPPU }); // I open it (within 5 min of my last look, but she answered since)
+  const seen = (await call('GET', `/api/plans/${id}`, { init })).data.seenByCreatorAt;
+  assert.ok(seen && seen >= d1(`SELECT sent_at FROM responses WHERE plan_id = '${id}' AND member_id = '${sam.id}'`)[0].sent_at);
+  assert.equal((await call('GET', `/api/plans/${id}`, { init })).data.partnerViews, undefined, 'she sees only "näki vastauksesi", not my view log');
+
+  await call('DELETE', `/api/plans/${id}`, { token: EPPU });
+  assert.equal(d1(`SELECT COUNT(*) AS n FROM plan_views WHERE plan_id = '${id}'`)[0].n, 0, 'deleted with the plan');
+});

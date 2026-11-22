@@ -20,7 +20,7 @@ if (!process.argv.includes('--yes')) {
   const answer = await new Promise((r) => rl.question(`Delete ALL data in ${CFG.dbName} (staging)? Type "wipe": `, (a) => { rl.close(); r(a.trim()); }));
   if (answer !== 'wipe') { console.log('Cancelled.'); process.exit(0); }
 }
-const sql = ['rate_limits', 'tg_messages', 'tg_invites', 'responses', 'plans', 'members', 'pairs']
+const sql = ['rate_limits', 'plan_views', 'tg_messages', 'tg_invites', 'responses', 'plans', 'members', 'pairs']
   .map((t) => `DELETE FROM ${t};`).join(' ');
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 execFileSync(npx, ['wrangler', 'd1', 'execute', CFG.dbName, '--remote', ...CFG.envArgs, '--command', sql], { stdio: 'inherit' });

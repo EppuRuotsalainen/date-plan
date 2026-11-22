@@ -409,5 +409,18 @@
   "cal.hint": "Jos kalenteri ei auennut, napauta painiketta.",
   "cal.invalid": "Linkki ei ole voimassa.",
   "cal.back": "Avaa NEIPAlle?",
-  "tg.welcomeCreator": "Hei {name}! 🍺 Vastaukset ja ilmoitukset tulevat tänne."
+  "tg.welcomeCreator": "Hei {name}! 🍺 Vastaukset ja ilmoitukset tulevat tänne.",
+  "common.todayAt": "tänään klo {time}",
+  "c.dmSent": "Lähetetty Telegramiin {when}",
+  "c.dmFailed": "Ei mennyt perille Telegramiin. Jaa linkki itse.",
+  "c.dmBlocked": "Ei mennyt perille: {name} on estänyt botin. Jaa linkki itse.",
+  "c.dmNone": "Ei lähetetty Telegramiin. Jaa linkki itse.",
+  "c.seenFirst": "{name} avasi suunnitelman {when}",
+  "c.seenLast": "viimeksi {when}",
+  "c.notSeen": "{name} ei ole vielä avannut suunnitelmaa",
+  "a.seenByCreator": "{name} näki vastauksesi {when}",
+  "ov.seen": "Avattu {when}",
+  "ov.notSeen": "Ei vielä avattu",
+  "set.tgBlocked": "Botti estetty: käytä verkkolinkkiä",
+  "send.blockedTitle": "{name} on estänyt botin"
 }

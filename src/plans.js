@@ -11,9 +11,11 @@ import { responseNotice, autoConfirmedNotice, planLink } from './messages.js';
 import * as db from './db.js';
 import { onPublished, onConfirmed, onCancelled } from './telegram/hooks.js';
 import { icsUrl } from './ics.js';
+import { log } from './log.js';
 
 const UPDATE_DELAY_MS = 2 * 60 * 1000;   // "updated" notification after ~2 min of inactivity
 const SEND_COALESCE_MS = 60 * 1000;      // repeated Sends within a minute → one delayed notice
+const VIEW_THROTTLE_MS = 5 * 60 * 1000;  // "Avattu": at most one write per member and plan every 5 min
 
 const now = () => Date.now();
 const parse = (s, d = null) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
@@ -70,6 +72,7 @@ export async function list(ctx) {
       answerBy: r.answer_by,
       confirmed: parse(r.confirmed),
       sentAt: r.r_sent_at,
+      seenAt: r.creator_id === ctx.me.id ? r.r_seen_at || null : undefined, // when she first opened it
       updatedAt: Math.max(r.updated_at, r.r_updated_at || 0),
       reply: r.invite_body ? replyOut(parse(r.invite_body, {}), parse(r.r_answers, {})) : undefined,
     }));
@@ -95,7 +98,45 @@ export async function get(ctx, req, id) {
     out.status = derivedStatus(plan.state, mine?.status, mine && mine.answers !== '{}');
   }
   if (plan.state === 'confirmed') out.icsUrl = await icsUrl(ctx.env, ctx.origin, plan, isCreator ? 'c' : 'a', ctx.me);
+  if (plan.state !== 'draft') {
+    const resp = others[0];
+    const views = await db.planViews(ctx.env.DB, plan.id);
+    // the app's background refresh (?poll=1) doesn't count as opening the plan
+    if (new URL(req.url).searchParams.get('poll') !== '1') await noteView(ctx, plan, isCreator, resp, views);
+    if (isCreator) {
+      const pv = resp && views.find((v) => v.member_id === resp.member_id);
+      out.partnerViews = pv ? { first: pv.first_at, last: pv.last_at } : null;
+      out.delivery = resp ? await deliveryOf(ctx, plan, resp) : null;
+    } else {
+      // mutual: she sees when I opened the plan after she sent her answer
+      const cv = views.find((v) => v.member_id === plan.creator_id);
+      const mine = rows.find((r) => r.member_id === ctx.me.id);
+      out.seenByCreatorAt = mine?.sent_at && cv && cv.last_at >= mine.sent_at ? cv.last_at : null;
+    }
+  }
   return json(out);
+}
+
+/**
+ * "Avattu": first/last open per member and plan. Throttled: written only for a first open, when
+ * the last one is older than VIEW_THROTTLE_MS, or (for me) when she has sent since my last look, so
+ * "Eppu näki vastauksesi" is never stale. views is updated in place.
+ */
+async function noteView(ctx, plan, isCreator, resp, views) {
+  const t = now();
+  const v = views.find((x) => x.member_id === ctx.me.id);
+  const answeredSince = isCreator && resp?.sent_at && (!v || v.last_at < resp.sent_at);
+  if (v && t - v.last_at < VIEW_THROTTLE_MS && !answeredSince) return;
+  const row = await db.recordView(ctx.env.DB, plan.id, ctx.me.id, t);
+  if (v) Object.assign(v, row); else views.push({ member_id: ctx.me.id, ...row });
+  log('open', { plan: plan.id, member: ctx.me.id, role: isCreator ? 'creator' : 'answerer', first: !v, via: ctx.via || 'link' });
+}
+
+/** Plan message delivery to her; plans sent before this was recorded fall back to tg_messages. */
+async function deliveryOf(ctx, plan, resp) {
+  if (resp.dm_status) return { status: resp.dm_status, at: resp.dm_at };
+  const at = await db.tgPlanMessageAt(ctx.env.DB, plan.id, resp.member_id);
+  return at ? { status: 'sent', at } : null;
 }
 
 // ---------- creator: build ----------
@@ -253,7 +294,7 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
       if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
     })());
   }
-  console.log(JSON.stringify({ ev: sending ? 'send' : 'save', plan: plan.id, status, sentBefore, autoConfirm, notify: autoConfirm ? 'confirmed' : notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' }));
+  log(sending ? 'send' : 'save', { plan: plan.id, member: me.id, status, sentBefore, autoConfirm, notify: autoConfirm ? 'confirmed' : notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' });
   return { status, savedAt: t, answers, confirmed: !!confirmed };
 }
 
@@ -327,7 +368,7 @@ export async function confirm(ctx, req, id) {
     target = { ...plan, body: bodyJson };
   }
   const updated = await lockIn(ctx.env, ctx.origin, ctx.exec, { plan: target, members: ctx.members, confirmed, slot, tz: ctx.tz });
-  console.log(JSON.stringify({ ev: 'confirm', plan: plan.id, seq: updated.confirm_seq, rescheduled: plan.state === 'confirmed', timeId: slot.id, activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note }));
+  log('confirm', { plan: plan.id, seq: updated.confirm_seq, rescheduled: plan.state === 'confirmed', activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note });
   return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id), icsUrl: await icsUrl(ctx.env, ctx.origin, updated, 'c', ctx.me) });
 }
 

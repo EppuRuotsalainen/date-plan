@@ -552,3 +552,11 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .cal-landing .btn { margin-top: 10px; min-width: 220px; text-decoration: none; }
 .cal-back { font-weight: 650; font-size: .95rem; text-decoration: none; padding: 8px 12px; border-radius: 10px; }
 .cal-back:hover { text-decoration: underline; }
+
+/* my plan view: delivery and "Avattu" lines */
+.track { display: flex; flex-direction: column; gap: 4px; }
+.track-line { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+.track-line .ic { width: 1em; height: 1em; }
+.track-line.warn { color: var(--primary); font-weight: 650; }
+.warn-text { color: var(--primary); font-weight: 650; }
+.seen-line { text-align: center; font-size: .88rem; }

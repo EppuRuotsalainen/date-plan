@@ -47,7 +47,7 @@ export async function sendPlans(t, plans) {
   const tgState = app.partner?.telegram || {};
   if (!(tgState.linked && tgState.dm)) {
     const ok = await dialog({
-      title: t(tgState.linked ? 'send.dmOffTitle' : 'send.noTgTitle', { name }),
+      title: t(tgState.blocked ? 'send.blockedTitle' : tgState.linked ? 'send.dmOffTitle' : 'send.noTgTitle', { name }),
       body: t('send.noTgBodyMany', { n: plans.length }),
       buttons: [
         { label: t('common.cancel'), value: false, cls: 'ghost' },

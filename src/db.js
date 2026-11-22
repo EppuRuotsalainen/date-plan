@@ -41,6 +41,7 @@ export async function listPlans(DB, pairId, memberId) {
             r.status AS r_status, r.updated_at AS r_updated_at, r.sent_at AS r_sent_at,
             CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN p.body END AS invite_body,
             CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN r.answers END AS r_answers,
+            (SELECT v.first_at FROM plan_views v WHERE v.plan_id = p.id AND v.member_id = r.member_id) AS r_seen_at,
             (r.answers IS NOT NULL AND r.answers != '{}') AS r_has_answers
      FROM plans p
      LEFT JOIN responses r ON r.plan_id = p.id AND r.member_id != p.creator_id
@@ -92,6 +93,7 @@ export const deletePlan = (DB, id) =>
   DB.batch([
     DB.prepare(`DELETE FROM responses WHERE plan_id = ?1`).bind(id),
     DB.prepare(`DELETE FROM tg_messages WHERE plan_id = ?1`).bind(id),
+    DB.prepare(`DELETE FROM plan_views WHERE plan_id = ?1`).bind(id),
     DB.prepare(`DELETE FROM plans WHERE id = ?1`).bind(id),
   ]);
 
@@ -188,11 +190,13 @@ export const linkTelegram = (DB, memberId, userId, chatId, now) =>
   DB.batch([
     // a Telegram account can belong to one member only: unlink it elsewhere first
     DB.prepare(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0 WHERE tg_user_id = ?1 AND id != ?2`).bind(userId, memberId),
-    DB.prepare(`UPDATE members SET tg_user_id = ?2, tg_chat_id = ?3, tg_dm = 1, tg_linked_at = ?4 WHERE id = ?1`).bind(memberId, userId, chatId, now),
+    DB.prepare(`UPDATE members SET tg_user_id = ?2, tg_chat_id = ?3, tg_dm = 1, tg_linked_at = ?4, tg_blocked_at = NULL WHERE id = ?1`).bind(memberId, userId, chatId, now),
   ]);
 
+/** /start → on (also clears a "blocked" mark: they're talking to the bot again), /stop → off. */
 export const setDm = (DB, memberId, on) =>
-  DB.prepare(`UPDATE members SET tg_dm = ?2 WHERE id = ?1`).bind(memberId, on ? 1 : 0).run();
+  DB.prepare(`UPDATE members SET tg_dm = ?2, tg_blocked_at = CASE WHEN ?2 = 1 THEN NULL ELSE tg_blocked_at END WHERE id = ?1`)
+    .bind(memberId, on ? 1 : 0).run();
 
 export const saveTgMessage = (DB, m) =>
   DB.prepare(
@@ -203,3 +207,32 @@ export async function tgMessages(DB, planId, kind) {
   const { results } = await DB.prepare(`SELECT * FROM tg_messages WHERE plan_id = ?1 AND kind = ?2`).bind(planId, kind).all();
   return results;
 }
+
+// ---- observability: delivery and "Avattu" ----
+
+/** Delivery of the plan message to a member: 'sent' | 'failed' | 'blocked' | 'none'. */
+export const setDmStatus = (DB, planId, memberId, status, at) =>
+  DB.prepare(`UPDATE responses SET dm_status = ?3, dm_at = ?4 WHERE plan_id = ?1 AND member_id = ?2`)
+    .bind(planId, memberId, status, at).run();
+
+/** Telegram says the member blocked the bot: messages off until they /start again. */
+export const markTgBlocked = (DB, memberId, now) =>
+  DB.prepare(`UPDATE members SET tg_dm = 0, tg_blocked_at = ?2 WHERE id = ?1`).bind(memberId, now).run();
+
+/** When the plan message was sent (plans sent before delivery status was recorded). */
+export const tgPlanMessageAt = (DB, planId, memberId) =>
+  DB.prepare(`SELECT created_at FROM tg_messages WHERE plan_id = ?1 AND member_id = ?2 AND kind = 'plan'`)
+    .bind(planId, memberId).first('created_at');
+
+export async function planViews(DB, planId) {
+  const { results } = await DB.prepare(`SELECT member_id, first_at, last_at FROM plan_views WHERE plan_id = ?1`).bind(planId).all();
+  return results;
+}
+
+/** Record an open (the caller throttles): first_at stays, last_at moves. */
+export const recordView = (DB, planId, memberId, now) =>
+  DB.prepare(
+    `INSERT INTO plan_views (plan_id, member_id, first_at, last_at) VALUES (?1, ?2, ?3, ?3)
+     ON CONFLICT(plan_id, member_id) DO UPDATE SET last_at = excluded.last_at
+     RETURNING first_at, last_at`,
+  ).bind(planId, memberId, now).first();

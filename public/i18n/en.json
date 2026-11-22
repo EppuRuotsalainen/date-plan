@@ -409,5 +409,18 @@
   "cal.hint": "If your calendar didn't open, tap the button.",
   "cal.invalid": "This link isn't valid.",
   "cal.back": "Open NEIPAlle?",
-  "tg.welcomeCreator": "Hi {name}! 🍺 Answers and notices will arrive here."
+  "tg.welcomeCreator": "Hi {name}! 🍺 Answers and notices will arrive here.",
+  "common.todayAt": "today at {time}",
+  "c.dmSent": "Sent to Telegram {when}",
+  "c.dmFailed": "Didn't reach Telegram. Share the link yourself.",
+  "c.dmBlocked": "Didn't arrive: {name} has blocked the bot. Share the link yourself.",
+  "c.dmNone": "Not sent to Telegram. Share the link yourself.",
+  "c.seenFirst": "{name} opened the plan {when}",
+  "c.seenLast": "last {when}",
+  "c.notSeen": "{name} hasn't opened the plan yet",
+  "a.seenByCreator": "{name} saw your answer {when}",
+  "ov.seen": "Opened {when}",
+  "ov.notSeen": "Not opened yet",
+  "set.tgBlocked": "Bot blocked: use the web link",
+  "send.blockedTitle": "{name} has blocked the bot"
 }

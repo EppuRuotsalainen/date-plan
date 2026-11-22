@@ -2,7 +2,7 @@
 import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink } from '../ui.js';
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
-import { fmtSlot } from '../shared/fmt.js';
+import { fmtSlot, fmtWhen } from '../shared/fmt.js';
 import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
 import { calendarButtons } from '../calendar.js';
@@ -17,7 +17,7 @@ export async function renderPlan(root, data) {
     const tp = await tFor(plan.lang); // her view follows the plan language
     if (plan.state === 'open') {
       const v = renderAnswer({
-        t: tp, plan, creatorName: data.creatorName, tz: app.tz,
+        t: tp, plan, creatorName: data.creatorName, tz: app.tz, seenByCreatorAt: data.seenByCreatorAt,
         answers: data.myResponse.answers, status: data.myResponse.status,
         onSave: (answers) => api('PUT', `/api/plans/${plan.id}/response`, { answers }),
         onSend: (answers) => api('POST', `/api/plans/${plan.id}/send`, { answers }),
@@ -134,10 +134,11 @@ function creatorView(root, initial, t) {
   const main = h('main', { class: 'page creator' });
   root.replaceChildren(main);
 
-  async function refresh(force = false) {
+  async function refresh(force = false, poll = false) {
     if (!force && (document.visibilityState !== 'visible' || data.plan.state === 'draft')) return;
     try {
-      const d = await api('GET', `/api/plans/${data.plan.id}`);
+      // ?poll=1: the 20 s background refresh isn't me opening the plan ("Avattu" for her)
+      const d = await api('GET', `/api/plans/${data.plan.id}${poll ? '?poll=1' : ''}`);
       if (JSON.stringify(d) === JSON.stringify(data)) return;
       data = d;
       if (!force && main.querySelector('.lockin')?.contains(document.activeElement)) return; // don't disturb typing
@@ -146,7 +147,7 @@ function creatorView(root, initial, t) {
       if (e.status === 404) go({});
     }
   }
-  const timer = setInterval(refresh, POLL_MS);
+  const timer = setInterval(() => refresh(false, true), POLL_MS);
   const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
   document.addEventListener('visibilitychange', onVis);
   addEventListener('focus', onVis);
@@ -230,6 +231,25 @@ function creatorView(root, initial, t) {
     v.el.querySelector('.preview-banner button')?.focus();
   }
 
+  /** Delivery of the plan message and when she opened it ("Lähetetty Telegramiin …", "Sam avasi …"). */
+  function trackLines() {
+    const when = (ms) => fmtWhen(t, lang, ms, app.tz);
+    const d = data.delivery;
+    const dm = d && {
+      sent: () => t('c.dmSent', { when: when(d.at) }),
+      failed: () => t('c.dmFailed'),
+      blocked: () => t('c.dmBlocked', { name: partner }),
+      none: () => t('c.dmNone'),
+    }[d.status]?.();
+    const v = data.partnerViews;
+    const seen = v
+      ? t('c.seenFirst', { name: partner, when: when(v.first) }) + (v.last - v.first > 5 * 60 * 1000 ? ` · ${t('c.seenLast', { when: when(v.last) })}` : '')
+      : t('c.notSeen', { name: partner });
+    return h('div', { class: 'track' },
+      dm && h('p', { class: 'track-line' + (d.status === 'sent' ? '' : ' warn') }, icon(d.status === 'sent' ? 'send' : 'x'), h('span', {}, dm)),
+      h('p', { class: 'track-line' }, icon('eye'), h('span', {}, seen)));
+  }
+
   function answersSection(plan, resp, status) {
     const answers = resp?.answers || {};
     const isDraft = plan.state === 'draft';
@@ -242,6 +262,7 @@ function creatorView(root, initial, t) {
         h('h2', {}, t(isDraft ? 'c.contents' : 'c.answers')),
         !isDraft && h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
       statusText && h('p', { class: 'muted' }, statusText),
+      !isDraft && trackLines(),
       isInvite(plan.body) ? inviteAnswer(plan, answers) : answerableQuestions(plan.body).map((q) => {
         const a = answers[q.id] || {};
         const label = h('h3', { class: 'ans-q' }, questionLabel(t, q));

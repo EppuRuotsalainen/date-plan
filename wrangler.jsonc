@@ -6,6 +6,12 @@
   "workers_dev": true,
   "preview_urls": false,
 
+  // Workers Logs (Free plan: 200k events/day, 3-day retention; over the limit logs are dropped, never billed).
+  // Only our own log lines (src/log.js: event types, ids, outcomes; never URLs, tokens, plan text or names).
+  // invocation_logs: false, because request URLs can carry tokens (/ics/<token>.ics).
+  // Dashboard → Workers → dates → Logs, or `npx wrangler tail` for live logs.
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
+
   // Static assets are served directly by Cloudflare and never invoke the Worker
   // (no run_worker_first, no SPA fallback). Only /api/* and /tg/webhook reach the Worker.
   "assets": {
@@ -56,9 +62,8 @@
     "staging": {
       "name": "dates-staging",
       "workers_dev": true,
-      // Workers Logs (Free plan: 200k events/day, 3-day retention; over the limit logs are dropped, never billed).
-      // Dashboard → Workers → dates-staging → Logs, or `npx wrangler tail --env staging` for live logs.
-      "observability": { "enabled": true, "head_sampling_rate": 1 },
+      // Workers Logs: same as production (see the top-level comment).
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
       "preview_urls": false,
       "assets": {
         "directory": "./public",

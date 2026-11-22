@@ -1,4 +1,5 @@
 // Minimal Telegram Bot API client.
+import { log, tgReason } from '../log.js';
 // TG_API_BASE may point to a local mock (tests only); anything other than localhost is ignored
 // so a misconfiguration can never send the bot token to a third party.
 function base(env) {
@@ -15,7 +16,7 @@ export async function tg(env, method, payload) {
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => null);
-  if (!data?.ok) console.warn(`telegram ${method} failed: ${res.status} ${data?.description || ''}`);
+  if (!data?.ok) log('tg_api_error', { method, status: res.status, reason: tgReason(data) });
   return data;
 }
 
@@ -27,6 +28,6 @@ export async function tgUpload(env, method, fields, fileField, filename, content
   form.append(fileField, new Blob([content], { type }), filename);
   const res = await fetch(`${base(env)}/bot${env.TG_BOT_TOKEN}/${method}`, { method: 'POST', body: form });
   const data = await res.json().catch(() => null);
-  if (!data?.ok) console.warn(`telegram ${method} failed: ${res.status} ${data?.description || ''}`);
+  if (!data?.ok) log('tg_api_error', { method, status: res.status, reason: tgReason(data) });
   return data;
 }

@@ -12,6 +12,8 @@
 // }
 import * as telegram from './telegram.js';
 import * as ntfy from './ntfy.js';
+import { log, logError } from '../log.js';
+import { afterSend } from '../telegram/deliver.js';
 
 /** Telegram chat for a member: their linked DM, else (admin only) the TG_CHAT_ID secret. */
 export function chatFor(env, member) {
@@ -28,12 +30,15 @@ export async function notify(env, member, msg) {
     }
     const chatId = chatFor(env, member);
     if (!chatId || !env.TG_BOT_TOKEN) {
-      console.log(`notify: no channel for member ${member.id}`);
+      log('notify', { member: member.id, ok: false, reason: 'no_channel' });
       return null;
     }
-    return await telegram.sendNotice(env, chatId, msg);
+    const r = await telegram.sendNotice(env, chatId, msg);
+    if (chatId === member.tg_chat_id) await afterSend(env, member, r, { kind: 'notice' }); // their own DM: blocked → off
+    else log('notify', { member: member.id, ok: !!r?.ok, channel: 'admin_chat' });
+    return r;
   } catch (e) {
-    console.error('notify failed', e?.message);
+    logError('notify', e);
     return null;
   }
 }

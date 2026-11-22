@@ -1,7 +1,7 @@
 // The answer form (her view). Also used for the builder's preview (preview: true → nothing is saved).
 import { h, icon, brandIcon, savedIndicator, makeSaver, toast } from '../ui.js';
 import { errorText } from '../api.js';
-import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth } from '../shared/fmt.js';
+import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth, fmtWhen } from '../shared/fmt.js';
 import { questionLabel, answerableQuestions, unansweredCount, inviteParts, slotPlace, slotLink } from '../shared/plan.js';
 
 const VALS = [['yes', 'check'], ['maybe', 'maybe'], ['no', 'x']];
@@ -183,9 +183,15 @@ export function renderAnswer(opts) {
       content);
   }
 
+  // mutual "Avattu": when the proposer opened the plan after my answer
+  const seenLine = () => (opts.seenByCreatorAt && (status === 'final' || status === 'updated')
+    ? h('p', { class: 'seen-line muted' }, t('a.seenByCreator', { name, when: fmtWhen(t, lang, opts.seenByCreatorAt, opts.tz || 'Europe/Helsinki') }))
+    : null);
+
   // ---- footer: send ----
   const sendBtn = h('button', { type: 'button', class: 'btn primary big send-btn', onclick: onSend });
   const statusLine = h('p', { class: 'send-status' });
+  const seenSlot = h('div', { class: 'seen-slot' });
   function refreshFooter() {
     const n = unansweredCount(body, answers);
     const sent = status === 'final' || status === 'updated';
@@ -195,6 +201,7 @@ export function renderAnswer(opts) {
     statusLine.replaceChildren(...(status === 'final'
       ? [icon('check'), t('a.statusSent')]
       : status === 'updated' ? [t('a.statusUpdated', { name })] : []));
+    seenSlot.replaceChildren(...[seenLine()].filter(Boolean));
   }
 
   async function onSend() {
@@ -223,6 +230,7 @@ export function renderAnswer(opts) {
     const paintStatus = () => {
       const sent = status === 'final' || status === 'updated';
       status2.replaceChildren(...(sent ? [icon('check'), t('a.inviteSent')] : []));
+      seenSlot.replaceChildren(...[seenLine()].filter(Boolean));
     };
     let busy = false;
     const btns = replies.map((r) => h('button', {
@@ -261,7 +269,7 @@ export function renderAnswer(opts) {
         h('div', { class: 'replies', role: 'group' }, btns),
         body.autoConfirm && yesList && h('p', { class: 'hint' }, t('a.autoHint', { labels: yesList })),
         q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
-        h('div', { class: 'invite-status' }, status2, saved.el)),
+        h('div', { class: 'invite-status' }, status2, saved.el), seenSlot),
     ];
   }
 
@@ -270,7 +278,7 @@ export function renderAnswer(opts) {
     inv?.slot
       ? inviteSection()
       : [qs.map((q, i) => (q.kind === 'time' ? timeSection(q, i) : choiceSection(q, i))),
-        h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' }, statusLine, saved.el, sendBtn))]);
+        h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' }, statusLine, seenSlot, saved.el, sendBtn))]);
 
   const sentTitle = h('h2', { tabindex: '-1' }, t('a.sentTitle'));
   const sentView = h('section', { class: 'sent-screen', hidden: true },
