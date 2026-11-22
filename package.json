@@ -17,9 +17,12 @@
     "staging:deploy": "wrangler deploy --env staging",
     "staging:setup": "node scripts/setup.mjs init --remote --env staging",
     "staging:telegram": "node scripts/telegram-setup.mjs --env staging",
-    "staging:wipe": "node scripts/wipe-staging.mjs"
+    "staging:wipe": "node scripts/wipe-staging.mjs",
+    "screenshots": "node scripts/screenshots/run.mjs"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.65.1",
     "wrangler": "^4.166.0"
   }
 }

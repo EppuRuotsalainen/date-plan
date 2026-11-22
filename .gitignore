@@ -4,5 +4,5 @@ node_modules/
 .dev.vars.*
 .env
 *.log
-screenshots/
+/screenshots/
 !.dev.vars.example

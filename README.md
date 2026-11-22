@@ -32,6 +32,7 @@ public/                 static assets, served by Cloudflare without invoking the
   i18n/fi.json en.json  all strings (the Worker imports these too)
   js/                   app, views, shared/ (fmt, ics, i18n, plan helpers shared with the Worker)
 test/                   API, security and Telegram tests (node:test, no dependencies) + mock Telegram server
+scripts/screenshots/     sample-data screenshots + WCAG AA contrast check (`npm run screenshots`, Playwright)
 ```
 
 ## How access works
@@ -166,6 +167,8 @@ node test/mock-telegram.mjs &
 npx wrangler dev --test-scheduled --var TG_BOT_TOKEN:123456:fake-test-token --var BOT_USERNAME:dates_test_bot
 npm test     # API, security, cron and Telegram flows
 ```
+
+**Screenshots:** `npm run screenshots` seeds sample data (Eppu and Sam, made-up plans) into its own database (`.wrangler/screenshots-state`), starts a separate Worker on :8790 (your dev server on :8787 can keep running), takes 390×844 screenshots of every main screen in Finnish, light and dark, runs a WCAG AA contrast check (axe-core) and writes `screenshots/neipalle-screenshots.zip`. `screenshots/` is git-ignored. Needs Playwright's Chromium once: `npx playwright install chromium`.
 
 To trigger the cron jobs locally (with `--test-scheduled`):
 - `curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"`
