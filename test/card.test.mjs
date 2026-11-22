@@ -180,12 +180,16 @@ test('calendar files: inline text/calendar; member copies with notes, public cop
   assert.equal((await ics(`/ics/${forged}.ics`)).status, 404, "another plan's id with this MAC");
   assert.equal((await ics('/ics/nope.ics')).status, 404);
 
-  // "Uusi jakolinkki" revokes every calendar link of the plan too
+  // "Uusi jakolinkki" revokes only the public card link and its public .ics
   await call('POST', `/api/plans/${pid}/card-link`, { token: EPPU, body: { rotate: true } });
-  for (const u of [mine, hers, pub]) assert.equal((await ics(pathOf(u))).status, 404, 'revoked with the card link');
-  const fresh = (await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl;
-  assert.notEqual(fresh, mine);
-  assert.equal((await ics(pathOf(fresh))).status, 200);
+  assert.equal((await ics(pathOf(pub))).status, 404, 'public .ics revoked with the card link');
+  assert.equal((await ics(pathOf(mine))).status, 200, 'my .ics still works');
+  assert.equal((await ics(pathOf(hers))).status, 200, "her .ics still works");
+  assert.equal((await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl, mine, 'my link is unchanged');
+  const pub2 = (await card(tokenOf((await call('POST', `/api/plans/${pid}/card-link`, { token: EPPU, body: {} })).data.url))).data.card.icsUrl;
+  assert.notEqual(pub2, pub);
+  assert.equal((await ics(pathOf(pub2))).status, 200, 'the new public .ics works');
+  const fresh = mine;
 
   // cancelled: the same URL now gives a CANCEL file; the plan view has no calendar link
   await call('POST', `/api/plans/${pid}/cancel`, { token: EPPU, body: {} });
@@ -194,3 +198,25 @@ test('calendar files: inline text/calendar; member copies with notes, public cop
   assert.equal((await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl, undefined);
 });
 
+
+test('"Uusi linkki" for a member revokes that member\'s calendar links only', async () => {
+  const pid = await lockedPlan();
+  const mine = (await call('GET', `/api/plans/${pid}`, { token: EPPU })).data.icsUrl;
+  const hers = (await call('GET', `/api/plans/${pid}`, { token: SAM })).data.icsUrl;
+  const pub = (await card(tokenOf((await call('POST', `/api/plans/${pid}/card-link`, { token: EPPU, body: {} })).data.url))).data.card.icsUrl;
+  // what POST /api/members/<id>/link { rotate: true } does (db.bumpTokenVer); this test pair has no admin
+  d1(`UPDATE members SET token_ver = token_ver + 1 WHERE id = 'cardTestSam'`);
+  try {
+    assert.equal((await ics(pathOf(hers))).status, 404, "her old calendar link stops working");
+    assert.equal((await ics(pathOf(mine))).status, 200, 'mine is unaffected');
+    assert.equal((await ics(pathOf(pub))).status, 200, 'the public one is unaffected');
+    const sam2 = await signToken(SECRET, { memberId: 'cardTestSam', ver: 2 });
+    const hers2 = (await call('GET', `/api/plans/${pid}`, { token: sam2 })).data.icsUrl;
+    assert.notEqual(hers2, hers);
+    const r = await ics(pathOf(hers2));
+    assert.equal(r.status, 200, 'her new link works');
+    assert.ok(r.text.includes('Seurana Eppu') && r.text.includes('Pyyhkeet mukaan'));
+  } finally {
+    d1(`UPDATE members SET token_ver = 1 WHERE id = 'cardTestSam'`);
+  }
+});

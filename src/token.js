@@ -128,10 +128,11 @@ export async function verifyCardToken(secret, token) {
 
 // ---------------------------------------------------------------------------------------------
 // Calendar file links: GET /ics/<token>.ics. Read-only, no member identity, one plan's .ics only.
-// Format:  i1.<base64url("planId:shareVer:kind")>.<base64url(HMAC-SHA256(secret, "ics.v1."+payload)[0..16])>
+// Format:  i1.<base64url("planId:ver:kind")>.<base64url(HMAC-SHA256(secret, "ics.v1."+payload)[0..16])>
 //   kind  c = the creator's copy, a = the answerer's copy (notes, "Seurana <the other one>"),
 //         p = public card copy (no notes, no names)
-// Revoked together with the public card link (same shareVer).
+//   ver   c/a: that member's token_ver (revoked by "Uusi linkki" for the member);
+//         p: the plan's shareVer (revoked with the public card link)
 const ICS_RE = /^i1\.([A-Za-z0-9_-]{8,60})\.([A-Za-z0-9_-]{22})$/;
 const ICS_PAYLOAD_RE = /^([A-Za-z0-9]{12}):(\d{1,6}):([cap])$/;
 

@@ -310,9 +310,12 @@ The button opens the calendar file served by the app (`/ics/…`), so phones sho
 6. **Reschedule** (Vaihda aikaa), then tap the same **Lisää kalenteriin** in the old bot message again.
 
    ✔ It shows the new time (the link always gives the current version), and adding it updates the existing event.
-7. **⋯ → Uusi jakolinkki**, then try the old bot button.
+7. **⋯ → Uusi jakolinkki**, then tap the bot button again.
 
-   ✔ "not found": the calendar links are revoked together with the card link. The app's own button keeps working (it gets the new link).
+   ✔ It still works: "Uusi jakolinkki" revokes only the public card link and the public card's calendar file.
+8. ⚙ Asetukset → **Uusi linkki** next to Sam (this also changes her web link), then tap the old bot button.
+
+   ✔ "not found": her calendar links follow her link version. Yours keep working. Her app (new link or Mini App) gets a fresh calendar link.
 
 ## M. Telegram invites
 

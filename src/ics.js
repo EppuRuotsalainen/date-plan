@@ -1,5 +1,6 @@
 // Calendar files served by the Worker: GET /ics/<token>.ics (inline, so phones show "Add to Calendar").
 // Order: per-IP limit (binding only) → token format + HMAC → D1. The token only grants this one file.
+// Revocation: member copies follow the member's token_ver, the public copy the plan's shareVer.
 import { HttpError, SECURITY_HEADERS } from './http.js';
 import { rateLimit } from './auth.js';
 import { verifyIcsToken, signIcsToken } from './token.js';
@@ -17,9 +18,13 @@ const LOCKED = new Set(['confirmed', 'cancelled']);
 /** Public copy: what the public card shows (time, place, link, activity); no notes, no names. */
 export const publicConfirmed = (c) => ({ date: c.date, start: c.start, end: c.end, place: c.place || '', link: c.link || '', activity: c.activity || '' });
 
-/** URL of a locked plan's calendar file. kind: 'c' creator, 'a' answerer, 'p' public card. */
-export async function icsUrl(env, origin, plan, kind) {
-  const ver = shareVerOf(parse(plan.body, {}));
+/**
+ * URL of a locked plan's calendar file. kind: 'c' creator, 'a' answerer, 'p' public card.
+ * The version is the member's token_ver for 'c'/'a' ("Uusi linkki" for that member revokes it)
+ * and the plan's shareVer for 'p' ("Uusi jakolinkki" revokes it). member: whose copy ('c'/'a').
+ */
+export async function icsUrl(env, origin, plan, kind, member = null) {
+  const ver = kind === 'p' ? shareVerOf(parse(plan.body, {})) : (member?.token_ver || 1);
   return `${baseUrl(env, origin)}/ics/${await signIcsToken(env.TOKEN_SECRET, { planId: plan.id, ver, kind })}.ics`;
 }
 
@@ -32,15 +37,22 @@ export async function icsFile(req, env, pathname) {
   if (!claim) throw new HttpError(404, 'not_found');
   const plan = await db.getPlan(env.DB, claim.planId);
   const c = plan && parse(plan.confirmed);
-  if (!plan || !LOCKED.has(plan.state) || !c || claim.ver !== shareVerOf(parse(plan.body, {}))) throw new HttpError(404, 'not_found');
+  if (!plan || !LOCKED.has(plan.state) || !c) throw new HttpError(404, 'not_found');
 
   const t = tFor(plan.lang);
   let confirmed = publicConfirmed(c), partnerName = '';
-  if (claim.kind !== 'p') {
-    confirmed = c; // member copy: notes included
+  if (claim.kind === 'p') {
+    if (claim.ver !== shareVerOf(parse(plan.body, {}))) throw new HttpError(404, 'not_found'); // "Uusi jakolinkki"
+  } else {
+    // member copy: whose it is follows from the kind (creator / the other member); its version is
+    // that member's token_ver, so "Uusi linkki" for the member revokes it
     const members = await db.pairMembersByPair(env.DB, plan.pair_id);
-    const other = claim.kind === 'c' ? members.find((x) => x.id !== plan.creator_id) : members.find((x) => x.id === plan.creator_id);
-    partnerName = other?.name || '';
+    const creator = members.find((x) => x.id === plan.creator_id);
+    const answerer = members.find((x) => x.id !== plan.creator_id);
+    const owner = claim.kind === 'c' ? creator : answerer;
+    if (!owner || claim.ver !== owner.token_ver) throw new HttpError(404, 'not_found');
+    confirmed = c; // notes included
+    partnerName = (claim.kind === 'c' ? answerer : creator)?.name || '';
   }
   const ics = buildIcs({
     t, planId: plan.id, title: plan.title, confirmed, seq: plan.confirm_seq, tz: env.TZ || 'Europe/Helsinki',

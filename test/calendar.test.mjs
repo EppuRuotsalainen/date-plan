@@ -34,11 +34,12 @@ test('calendar, card and member tokens never verify as each other', async () => 
 test('bot "Lisää kalenteriin": URL button with an https app URL, file callback otherwise', async () => {
   const t = tFor('fi');
   const env = { TOKEN_SECRET: SECRET, APP_URL: 'https://dates.example.workers.dev' };
-  const kb = await dateKeyboard(t, env, null, plan);
+  const her = { id: 'member0002', token_ver: 3 };
+  const kb = await dateKeyboard(t, env, null, plan, her);
   assert.match(kb.inline_keyboard[0][0].url, /^https:\/\/dates\.example\.workers\.dev\/ics\/i1\.[^/]+\.ics$/);
-  assert.equal((await verifyIcsToken(SECRET, kb.inline_keyboard[0][0].url.split('/ics/')[1].slice(0, -4))).kind, 'a', "her copy");
-  const local = await dateKeyboard(t, { ...env, APP_URL: 'http://localhost:8787' }, null, plan);
+  assert.deepEqual(await verifyIcsToken(SECRET, kb.inline_keyboard[0][0].url.split('/ics/')[1].slice(0, -4)), { planId: plan.id, ver: 3, kind: 'a' }, "her copy, tied to her token version");
+  const local = await dateKeyboard(t, { ...env, APP_URL: 'http://localhost:8787' }, null, plan, her);
   assert.equal(local.inline_keyboard[0][0].callback_data, `ics:${plan.id}`, 'no https URL → send the file');
-  const cancelled = await dateKeyboard(t, env, null, { ...plan, state: 'cancelled' });
+  const cancelled = await dateKeyboard(t, env, null, { ...plan, state: 'cancelled' }, her);
   assert.equal(cancelled.inline_keyboard.length, 1, 'no calendar button on a cancelled plan');
 });
