@@ -125,7 +125,7 @@ export const markNotified = (DB, planId, memberId, now) =>
 
 export async function dueNotifications(DB, now) {
   const { results } = await DB.prepare(
-    `SELECT r.plan_id, r.member_id, r.answers, r.status, r.notify_due_at
+    `SELECT r.plan_id, r.member_id, r.answers, r.status, r.notify_due_at, r.last_notified_at
      FROM responses r WHERE r.notify_due_at <= ?1 LIMIT 25`,
   ).bind(now).all();
   return results;

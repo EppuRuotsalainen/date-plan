@@ -19,7 +19,8 @@ const d1 = (sql) => {
 const [eppu, sam] = d1('SELECT id, name, token_ver FROM members ORDER BY is_admin DESC, created_at');
 d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0, lang = NULL`); // clean slate (Finnish default)
 const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: eppu.id, ver: eppu.token_ver });
-const SAM_TG = { id: 7001, first_name: 'Sam', language_code: 'fi' };
+// Telegram app language 'en' on purpose: member language must come from the app (default Finnish), not language_code.
+const SAM_TG = { id: 7001, first_name: 'Sam', language_code: 'en' };
 const EPPU_TG = { id: 7002, first_name: 'Eppu', language_code: 'fi' };
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -79,7 +80,8 @@ test('opt-in: admin invite → /start <code> links her Telegram (one-time)', asy
   await reset();
   await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start ' + inviteCode);
   await msg({ id: 9999, first_name: 'X', language_code: 'en' }, '/start nope');
-  assert.ok(to(await calls(), 9999).every((c) => /invalid/.test(c.body.text)));
+  // replies are in DEFAULT_LANG (Finnish) even though this user's Telegram is in English
+  assert.ok(to(await calls(), 9999).every((c) => /ei kelpaa/.test(c.body.text)));
   assert.equal(d1(`SELECT COUNT(*) AS n FROM members WHERE tg_user_id = 9999`)[0].n, 0);
 });
 
@@ -168,7 +170,8 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   assert.equal(c.status, 200);
   let cs = await calls();
   const dm = to(cs, 7001)[0];
-  assert.match(dm.body.text, /^<b>🍻 Treffit sovittu!<\/b>/);
+  assert.match(dm.body.text, /^🍻 <b>Vapaa pe 18\.00\?<\/b>\nTreffit sovittu!\n/, 'heading = plan title, status on its own line');
+  assert.match(dm.body.text, /📝 Varaan pöydän/, 'note is in the DM');
   assert.match(dm.body.text, /perjantai 4\. joulukuuta klo 18\.00/);
   assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${quickId}`);
   const frozen = cs.find((x) => x.method === 'editMessageReplyMarkup');
@@ -189,6 +192,57 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   await reset();
   await tap(SAM_TG, `v:${quickId}:n`);
   assert.match((await calls()).find((x) => x.method === 'answerCallbackQuery').body.text, /ei voi enää/);
+});
+
+test('repeat Send says "päivitti vastauksensa" (coalesced and immediate), never a second "vastasi"', async () => {
+  const c = await call('POST', '/api/plans', { token: EPPU, body: bigPlan });
+  const id = c.data.plan.id;
+  await call('POST', `/api/plans/${id}/publish`, { token: EPPU, body: {} });
+  const init = await initData(SAM_TG);
+  const answers = { t1: { slots: { s1: 'yes', s2: 'no' } }, a1: { sel: ['o1'] } };
+  await reset();
+  await call('POST', `/api/plans/${id}/send`, { init, body: { answers } });
+  await call('POST', `/api/plans/${id}/send`, { init, body: { answers } });   // within 60 s → coalesced
+  let cs = to(await calls(), vars.TG_CHAT_ID);
+  assert.equal(cs.length, 1);
+  assert.match(cs[0].body.text, /Sam vastasi/);
+  d1(`UPDATE responses SET notify_due_at = 1 WHERE plan_id = '${id}'`);
+  await reset();
+  await fetch(BASE + '/__scheduled?cron=' + encodeURIComponent('*/2 * * * *'));
+  cs = to(await calls(), vars.TG_CHAT_ID);
+  assert.equal(cs.length, 1);
+  assert.match(cs[0].body.text, /Sam päivitti vastauksensa: ”Viikonloppu”/);
+  d1(`UPDATE responses SET last_notified_at = 1 WHERE plan_id = '${id}'`);  // long ago → immediate
+  await reset();
+  await call('POST', `/api/plans/${id}/send`, { init, body: { answers } });
+  cs = to(await calls(), vars.TG_CHAT_ID);
+  assert.equal(cs.length, 1);
+  assert.match(cs[0].body.text, /Sam päivitti vastauksensa/);
+});
+
+test('lock-in → reschedule → cancel DMs: plan title heading, activity line, new time used', async () => {
+  const c = await call('POST', '/api/plans', { token: EPPU, body: bigPlan });
+  const id = c.data.plan.id;
+  await call('POST', `/api/plans/${id}/publish`, { token: EPPU, body: {} });
+  await call('POST', `/api/plans/${id}/send`, { init: await initData(SAM_TG), body: { answers: { t1: { slots: { s1: 'yes', s2: 'yes' } }, a1: { sel: ['o1'] } } } });
+  await reset();
+  await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's1', activityId: 'o1', note: 'Pyyhkeet mukaan' } });
+  let dm = to(await calls(), 7001)[0].body.text;
+  assert.match(dm, /^🍻 <b>Viikonloppu<\/b>\nTreffit sovittu!\n\nTekeminen: Sauna\n🗓 lauantai 5\. joulukuuta klo 12\.00\n📝 Pyyhkeet mukaan$/);
+  await reset();
+  const r = await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's2', activityId: 'o1', note: 'Pyyhkeet mukaan' } });
+  assert.equal(r.data.plan.confirmed.timeId, 's2');
+  assert.equal(r.data.plan.confirmSeq, 2);
+  dm = to(await calls(), 7001)[0].body.text;
+  assert.match(dm, /^<b>Viikonloppu<\/b>\nTreffeille uusi aika\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00\n📝 Pyyhkeet mukaan$/);
+  await reset();
+  await tap(SAM_TG, `ics:${id}`);
+  const doc = (await calls()).find((x) => x.method === 'sendDocument');
+  assert.ok(doc.body.text.includes('SEQUENCE:2') && doc.body.text.includes('DTSTART:20261206T120000Z'), '.ics uses the new time');
+  await reset();
+  await call('POST', `/api/plans/${id}/cancel`, { token: EPPU, body: {} });
+  dm = to(await calls(), 7001)[0].body.text;
+  assert.match(dm, /^<b>Viikonloppu<\/b>\nTreffit peruttiin\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00$/);
 });
 
 test('reschedule and cancel DMs', async () => {

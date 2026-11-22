@@ -20,6 +20,7 @@ export async function getMe(ctx) {
     scope: ctx.scope,
     via: ctx.via,
     telegramBot: !!ctx.env.TG_BOT_TOKEN,
+    defaultLang: ctx.env.DEFAULT_LANG || 'fi',
   });
 }
 

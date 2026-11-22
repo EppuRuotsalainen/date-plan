@@ -37,15 +37,10 @@ export async function tFor(lang) {
   return makeT(app.dicts[lang], app.dicts.fi, lang);
 }
 
-/** UI language default: Telegram language_code (Mini App), else browser language, else Finnish. */
+/** UI language when the member hasn't picked one: the server's DEFAULT_LANG (Finnish).
+ *  Telegram's language_code and the browser language are deliberately not used. */
 export function detectLang() {
-  const cands = [app.tg?.initDataUnsafe?.user?.language_code, ...(navigator.languages || [navigator.language])]
-    .filter(Boolean).map((s) => s.toLowerCase());
-  for (const c of cands) {
-    if (c.startsWith('fi')) return 'fi';
-    if (c.startsWith('en')) return 'en';
-  }
-  return 'fi';
+  return app.defaultLang || 'fi';
 }
 
 // ---- navigation (hash routing; the token stays in the fragment so links remain bookmarkable) ----

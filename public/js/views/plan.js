@@ -121,7 +121,11 @@ async function shareConfirmed(t, plan) {
 function creatorView(root, initial, t) {
   let data = initial;
   let rescheduling = false;
-  const lock = { timeId: null, activity: null, note: '' };
+  // Lock-in form: only what the user explicitly picked is remembered (`pick`); everything else is
+  // recomputed from the live data on every render. Opening "Vaihda aikaa" clears `pick`, so a
+  // reschedule always starts from the saved lock-in, never from a stale view.
+  let pick = {};
+  let lock = { timeId: null, activity: 'none', note: '' };
   const lang = t.lang;
   const partner = app.partner?.name || '';
 
@@ -161,7 +165,7 @@ function creatorView(root, initial, t) {
       children.push(dateCard({
         t, plan, partnerName: partner,
         actions: cardActions(t, plan, partner, true, [
-          h('button', { type: 'button', class: 'btn', onclick: () => { rescheduling = true; render(); main.querySelector('.lockin')?.scrollIntoView({ block: 'start' }); } }, icon('edit'), t('c.reschedule')),
+          h('button', { type: 'button', class: 'btn', onclick: () => { pick = {}; rescheduling = true; render(); main.querySelector('.lockin')?.scrollIntoView({ block: 'start' }); } }, icon('edit'), t('c.reschedule')),
           plan.state === 'confirmed' && h('button', { type: 'button', class: 'btn ghost danger-text', onclick: () => cancelDate(plan) }, t('c.cancelDate')),
         ]),
       }));
@@ -269,41 +273,61 @@ function creatorView(root, initial, t) {
     const ta = answers[tq.id]?.slots || {};
     const slots = [...tq.options].sort((x, y) => (RANK[ta[x.id]] - RANK[ta[y.id]]) || (x.date + x.start).localeCompare(y.date + y.start));
     const c = plan.confirmed;
-    if (!lock.timeId) lock.timeId = c?.timeId || (ta[slots[0].id] !== 'no' ? slots[0].id : null);
-
     const sel = aq ? answers[aq.id]?.sel || [] : [];
     const other = aq ? answers[aq.id]?.other : '';
-    if (lock.activity == null) {
-      lock.activity = c ? (c.activityId ? 'o:' + c.activityId : c.activityOther ? 'other' : 'none')
-        : sel[0] ? 'o:' + sel[0] : other ? 'other' : aq?.options.length ? 'o:' + aq.options[0].id : 'none';
-    }
-    if (!lock.note && c?.note) lock.note = c.note;
+    const actValid = (v) => v === 'none' || (v === 'other' && !!other) || (v?.startsWith('o:') && aq?.options.some((o) => 'o:' + o.id === v));
+
+    // Defaults from the saved lock-in (reschedule) or from her current answers (first lock-in).
+    const def = {
+      timeId: c?.timeId && slots.some((s) => s.id === c.timeId) ? c.timeId : (ta[slots[0].id] !== 'no' ? slots[0].id : null),
+      activity: c
+        ? (c.activityId ? 'o:' + c.activityId : c.activityOther ? 'other' : 'none')
+        : sel[0] ? 'o:' + sel[0] : other ? 'other' : aq?.options.length ? 'o:' + aq.options[0].id : 'none',
+      note: c?.note || '',
+    };
+    if (!actValid(def.activity)) def.activity = other ? 'other' : 'none';
+    lock = {
+      timeId: pick.timeId && slots.some((s) => s.id === pick.timeId) ? pick.timeId : def.timeId,
+      activity: actValid(pick.activity) ? pick.activity : def.activity,
+      note: pick.note ?? def.note,
+    };
+
+    // One-line summary of what will be saved, updated as you pick.
+    const summary = h('p', { class: 'lockin-summary', 'aria-live': 'polite' });
+    const paintSummary = () => {
+      const s = slots.find((x) => x.id === lock.timeId);
+      const act = lock.activity === 'other' ? other
+        : lock.activity?.startsWith('o:') ? aq.options.find((o) => 'o:' + o.id === lock.activity)?.label : '';
+      summary.textContent = s ? [fmtSlot(t, lang, s), act].filter(Boolean).join(' · ') : t('c.pickTimeFirst');
+    };
+    const choose = (key, value) => () => { pick[key] = value; lock[key] = value; paintSummary(); };
 
     sec.append(h('fieldset', { class: 'pick' },
       h('legend', {}, t('c.pickTime')),
-      slots.map((s) => radioCard('lock-time', s.id, lock.timeId === s.id, () => { lock.timeId = s.id; },
+      slots.map((s) => radioCard('lock-time', s.id, lock.timeId === s.id, choose('timeId', s.id),
         h('span', { class: 'pick-main' }, fmtSlot(t, lang, s)), answerChip(t, ta[s.id])))));
 
     if (aq && (aq.options.length || other)) {
       const opts = [...aq.options].sort((x, y) => (sel.includes(y.id) - sel.includes(x.id)));
       sec.append(h('fieldset', { class: 'pick' },
         h('legend', {}, t('c.pickActivity')),
-        opts.map((o) => radioCard('lock-act', 'o:' + o.id, lock.activity === 'o:' + o.id, () => { lock.activity = 'o:' + o.id; },
+        opts.map((o) => radioCard('lock-act', 'o:' + o.id, lock.activity === 'o:' + o.id, choose('activity', 'o:' + o.id),
           h('span', { class: 'pick-main' }, o.label), sel.includes(o.id) ? answerChip(t, 'yes') : null)),
-        other && radioCard('lock-act', 'other', lock.activity === 'other', () => { lock.activity = 'other'; },
+        other && radioCard('lock-act', 'other', lock.activity === 'other', choose('activity', 'other'),
           h('span', { class: 'pick-main' }, t('c.ownIdea', { text: other })), answerChip(t, 'yes')),
-        radioCard('lock-act', 'none', lock.activity === 'none', () => { lock.activity = 'none'; },
+        radioCard('lock-act', 'none', lock.activity === 'none', choose('activity', 'none'),
           h('span', { class: 'pick-main muted' }, t('c.noActivity')))));
     }
 
     sec.append(h('div', { class: 'field' },
       h('label', { for: 'lock-note' }, t('c.note'), h('span', { class: 'opt-hint' }, ' · ', t('common.optional'))),
-      h('textarea', { id: 'lock-note', class: 'input', rows: 1, maxlength: 300, placeholder: t('c.notePh'), value: lock.note, oninput: (e) => { lock.note = e.target.value; autoGrow(e.target); } })));
+      h('textarea', { id: 'lock-note', class: 'input', rows: 1, maxlength: 300, placeholder: t('c.notePh'), value: lock.note, oninput: (e) => { pick.note = lock.note = e.target.value; autoGrow(e.target); } })));
+    paintSummary();
 
     const btn = h('button', { type: 'button', class: 'btn primary big', onclick: () => doConfirm(plan, btn) },
       rescheduling ? [icon('check'), t('c.saveNew')] : [icon('lock'), t('c.confirm')]);
-    sec.append(h('div', { class: 'lockin-actions' },
-      rescheduling && h('button', { type: 'button', class: 'btn ghost', onclick: () => { rescheduling = false; render(); } }, t('common.cancel')),
+    sec.append(summary, h('div', { class: 'lockin-actions' },
+      rescheduling && h('button', { type: 'button', class: 'btn ghost', onclick: () => { pick = {}; rescheduling = false; render(); } }, t('common.cancel')),
       btn));
     return sec;
   }
@@ -316,6 +340,7 @@ function creatorView(root, initial, t) {
       if (lock.activity?.startsWith('o:')) body.activityId = lock.activity.slice(2);
       else if (lock.activity === 'other') body.activityOther = true;
       const r = await api('POST', `/api/plans/${plan.id}/confirm`, body);
+      pick = {};
       rescheduling = false;
       data = { ...data, plan: r.plan, status: 'confirmed' };
       render();

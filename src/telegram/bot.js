@@ -58,14 +58,23 @@ export function planKeyboard(t, env, origin, plan, body, current, { answerable =
   return { inline_keyboard: rows };
 }
 
+/**
+ * Lock-in / reschedule / cancel DM. Heading is always the plan title; the status and the
+ * activity each get their own line. 🍻 marks the first lock-in only.
+ */
 export function dateDmText(t, plan, kind) {
   const c = plan.confirmed ? (typeof plan.confirmed === 'string' ? JSON.parse(plan.confirmed) : plan.confirmed) : null;
-  const head = `<b>${t('tg.' + kind, { title: escHtml(plan.title) })}</b>`;
-  if (kind === 'cancelled' || !c) return head;
-  const lines = [head, '', `<b>${escHtml(c.activity || plan.title)}</b>`, `🗓 ${escHtml(fmtSlot(t, t.lang, c, { long: true }))}`];
-  if (c.place) lines.push(`📍 ${escHtml(c.place)}`);
-  if (c.link) lines.push(`🔗 ${escHtml(c.link)}`);
-  for (const n of [c.note, c.slotNote, c.activityNote]) if (n) lines.push(`📝 ${escHtml(n)}`);
+  const lines = [`${kind === 'confirmed' ? '🍻 ' : ''}<b>${escHtml(plan.title)}</b>`, t('tg.' + kind)];
+  if (c) {
+    lines.push('');
+    if (c.activity) lines.push(t('tg.activity', { activity: escHtml(c.activity) }));
+    lines.push(`🗓 ${escHtml(fmtSlot(t, t.lang, c, { long: true }))}`);
+    if (kind !== 'cancelled') {
+      if (c.place) lines.push(`📍 ${escHtml(c.place)}`);
+      if (c.link) lines.push(`🔗 ${escHtml(c.link)}`);
+      for (const n of [c.note, c.slotNote, c.activityNote]) if (n) lines.push(`📝 ${escHtml(n)}`);
+    }
+  }
   return lines.join('\n');
 }
 

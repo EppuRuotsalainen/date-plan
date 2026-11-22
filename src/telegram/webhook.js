@@ -33,11 +33,8 @@ export async function handleWebhook(req, env, exec, url) {
   return json({ ok: true });
 }
 
-const pickLang = (member, from, env) => {
-  if (member?.lang) return member.lang;
-  const lc = (from?.language_code || '').toLowerCase();
-  return lc.startsWith('en') ? 'en' : lc.startsWith('fi') ? 'fi' : env.DEFAULT_LANG || 'fi';
-};
+// Language = the member's choice in the app, else DEFAULT_LANG. Telegram's language_code is ignored.
+const pickLang = (member, from, env) => member?.lang || env.DEFAULT_LANG || 'fi';
 
 async function whoIs(env, userId) {
   const members = await db.pairMembersByTg(env.DB, userId);

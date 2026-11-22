@@ -52,11 +52,11 @@ function finish(t, html, title, target) {
   return { html, text: plain(html), title, button: t('n.open'), ...target };
 }
 
-/** kind: 'sent' | 'updated' */
+/** kind: 'sent' (first Send) | 'resent' (repeat Send) | 'updated' (edits after Send, delayed) */
 export async function responseNotice(env, origin, { kind, plan, body, recipient, responder, answers }) {
   const lang = memberLang(env, recipient);
   const t = tFor(lang);
-  const head = t(kind === 'sent' ? 'n.sent' : 'n.updated', { name: escHtml(responder.name), title: escHtml(plan.title) });
+  const head = t({ sent: 'n.sent', resent: 'n.resent', updated: 'n.updated' }[kind], { name: escHtml(responder.name), title: escHtml(plan.title) });
   const html = `<b>${head}</b>\n\n${answerSummary(t, lang, body, answers)}`;
   return finish(t, html, plain(head), await openTarget(env, origin, recipient, plan.id));
 }

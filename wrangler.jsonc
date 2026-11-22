@@ -54,6 +54,9 @@
     "staging": {
       "name": "dates-staging",
       "workers_dev": true,
+      // Workers Logs (Free plan: 200k events/day, 3-day retention; over the limit logs are dropped, never billed).
+      // Dashboard → Workers → dates-staging → Logs, or `npx wrangler tail --env staging` for live logs.
+      "observability": { "enabled": true, "head_sampling_rate": 1 },
       "preview_urls": false,
       "assets": {
         "directory": "./public",

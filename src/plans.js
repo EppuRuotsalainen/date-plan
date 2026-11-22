@@ -204,6 +204,7 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
   const cur = rows.find((r) => r.member_id === me.id);
   const t = now();
   const wasSent = cur && (cur.status === 'final' || cur.status === 'updated');
+  const sentBefore = !!cur?.sent_at; // a repeat Send → "päivitti vastauksensa", not a second "vastasi"
 
   let status, notifyDueAt = null, notifyNow = false;
   if (sending) {
@@ -226,11 +227,12 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
     const creator = members.find((m) => m.id === plan.creator_id);
     exec.waitUntil((async () => {
       const msg = await responseNotice(env, origin, {
-        kind: 'sent', plan, body, recipient: creator, responder: me, answers,
+        kind: sentBefore ? 'resent' : 'sent', plan, body, recipient: creator, responder: me, answers,
       });
       if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
     })());
   }
+  console.log(JSON.stringify({ ev: sending ? 'send' : 'save', plan: plan.id, status, sentBefore, notify: notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' }));
   return { status, savedAt: t, answers };
 }
 
@@ -283,6 +285,7 @@ export async function confirm(ctx, req, id) {
   const seq = await db.confirmPlan(ctx.env.DB, {
     id: plan.id, confirmed: JSON.stringify(confirmed), start: slotRange(slot, ctx.tz).start, now: t,
   });
+  console.log(JSON.stringify({ ev: 'confirm', plan: plan.id, seq, rescheduled: plan.state === 'confirmed', timeId: slot.id, activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note }));
   const updated = { ...plan, state: 'confirmed', confirmed: JSON.stringify(confirmed), confirm_seq: seq, updated_at: t };
   ctx.exec.waitUntil(onConfirmed(ctx, updated, plan.state === 'confirmed'));
   return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id) });

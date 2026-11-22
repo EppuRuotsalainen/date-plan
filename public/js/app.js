@@ -20,6 +20,7 @@ async function loadMe() {
   app.tz = r.tz;
   app.scope = r.scope;
   app.telegramBot = r.telegramBot;
+  app.defaultLang = r.defaultLang;
   app.lang = r.me.lang || detectLang();
   document.documentElement.lang = app.lang;
   if (r.scope === '*' && app.token) lsSet('main', app.token);

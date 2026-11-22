@@ -26,7 +26,8 @@ export async function dueNotifications(env, now = Date.now()) {
     const creator = members.find((m) => m.id === plan.creator_id);
     const responder = members.find((m) => m.id === r.member_id);
     const msg = await responseNotice(env, null, {
-      kind: r.status === 'final' ? 'sent' : 'updated',
+      // final + already notified once = a repeat Send that was coalesced → "päivitti vastauksensa"
+      kind: r.status === 'final' ? (r.last_notified_at ? 'resent' : 'sent') : 'updated',
       plan, body: JSON.parse(plan.body), recipient: creator, responder, answers: JSON.parse(r.answers),
     });
     await notify(env, creator, msg);

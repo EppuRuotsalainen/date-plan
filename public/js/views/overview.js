@@ -5,7 +5,15 @@ import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
 import { fmtSlot, todayIn } from '../shared/fmt.js';
 import { sendPlans } from '../send.js';
 
-const ORDER = ['action', 'toAnswer', 'upcoming', 'open', 'drafts', 'past'];
+const ORDER = ['action', 'toAnswer', 'answered', 'upcoming', 'open', 'drafts', 'past'];
+
+// Finnish partitive for "odottaa Eppua": vowel → +a/ä, -s → +ta/tä, other consonant → +ia/iä.
+function partitive(name) {
+  const a = /[aou]/i.test(name) ? 'a' : 'ä';
+  if (/[aeiouyäö]$/i.test(name)) return name + a;
+  if (/s$/i.test(name)) return name + 't' + a;
+  return name + 'i' + a;
+}
 
 export async function renderOverview(root) {
   const t = await tFor(app.lang);
@@ -38,7 +46,7 @@ export async function renderOverview(root) {
     if (p.state === 'cancelled') return 'past';
     if (p.state === 'confirmed') return p.confirmed?.date >= today ? 'upcoming' : 'past';
     if (p.isCreator) return p.status === 'final' || p.status === 'updated' ? 'action' : 'open';
-    return p.status === 'final' || p.status === 'updated' ? 'open' : 'toAnswer';
+    return p.status === 'final' || p.status === 'updated' ? 'answered' : 'toAnswer';
   }
 
   function subtitle(p) {
@@ -112,9 +120,19 @@ export async function renderOverview(root) {
       app.me.canPropose && app.scope === '*' && h('a', { class: 'btn primary big new-btn', href: href({ p: 'new' }) }, icon('plus'), t('ov.new')),
       plans.length === 0 && h('p', { class: 'empty' }, app.me.canPropose ? t('ov.empty') : t('ov.emptyAnswerer')),
       ORDER.filter((g) => groups.has(g)).map((g) => h('section', { class: 'ov-group' },
-        h('h2', { class: 'ov-group-title' }, t('ov.group.' + g)),
+        h('h2', { class: 'ov-group-title' }, groupTitle(g)),
         g === 'drafts' && sendReadyButton(groups.get(g)),
         h('ul', { class: 'plan-list' }, groups.get(g).map(row)))));
+  }
+
+  // The answerer sees her own wording: "Vastattu – odottaa Eppua", "Sovitut".
+  function groupTitle(g) {
+    if (g === 'answered') {
+      const name = app.partner?.name || '';
+      return t('ov.group.answered', { name, namePart: partitive(name) });
+    }
+    if (g === 'upcoming' && !app.me.canPropose) return t('ov.group.upcomingAnswerer');
+    return t('ov.group.' + g);
   }
 
   function sendReadyButton(drafts) {
