@@ -140,6 +140,15 @@ export async function renderBuilder(root, existing, template = null) {
   function basics() {
     const title = text(draft.title, (v) => { draft.title = v; }, { ph: tp('b.headlinePh'), max: LIMITS.title, cls: 'input-title' });
     const note = text(draft.body.note, (v) => { draft.body.note = v; }, { ph: tp('b.notePh'), max: LIMITS.note, multiline: true });
+    return h('section', { class: 'card' },
+      field(t('b.headline'), title),
+      field(t('b.note'), note, t('common.optional')));
+  }
+
+  // Collapsed "Lisäasetukset": answer-by, plan language and (invites) "Voi ehdottaa muuta aikaa".
+  // Opens by itself when something in it is set; stays as the user left it across re-renders.
+  let advOpen = null;
+  function advanced() {
     const by = h('input', { id: nid('f'), type: 'date', class: 'input', value: draft.body.answerBy || '', min: todayIn(app.tz),
       onchange: (e) => { draft.body.answerBy = e.target.value; changed(); } });
     const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.lang') },
@@ -151,12 +160,17 @@ export async function renderBuilder(root, existing, template = null) {
           translatePresetReplies(before, presetsOf(tp));
           changed(); render();
         } }, t('lang.' + l))));
-    return h('section', { class: 'card' },
-      field(t('b.headline'), title),
-      field(t('b.note'), note, t('common.optional')),
-      h('div', { class: 'two-col' },
+    const invite = isInvite(draft.body);
+    const q0 = qs()[0];
+    if (advOpen === null) advOpen = !!(draft.body.answerBy || (invite && q0?.allowOther));
+    const det = h('details', { class: 'card adv', open: advOpen },
+      h('summary', {}, t('b.advanced')),
+      h('div', { class: 'adv-body' },
         field(t('b.answerBy'), by, t('common.optional')),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, t('b.lang')), langSeg)));
+        h('div', { class: 'field' }, h('span', { class: 'label' }, t('b.lang')), langSeg),
+        invite && q0 && toggle(t('b.allowOtherTime'), q0.allowOther, (v) => { q0.allowOther = v; })));
+    det.addEventListener('toggle', () => { advOpen = det.open; });
+    return det;
   }
 
   function timeCard(q, qi) {
@@ -258,8 +272,7 @@ export async function renderBuilder(root, existing, template = null) {
         h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
       h('div', { class: 'chips' }, chips),
       field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place }), t('common.optional')),
-      field(t('b.link'), linkField(o), t('common.optional')),
-      toggle(t('b.allowOtherTime'), q.allowOther, (v) => { q.allowOther = v; }));
+      field(t('b.link'), linkField(o), t('common.optional')));
   }
 
   function repliesCard(q) {
@@ -280,18 +293,26 @@ export async function renderBuilder(root, existing, template = null) {
       }, t('a.' + v)));
       paintCounter();
       return h('li', { class: 'b-item reply-item' },
-        h('div', { class: 'b-item-head' }, input,
+        input,
+        counter,
+        h('div', { class: 'reply-controls' },
+          h('div', { class: 'tri tri-tags', role: 'group', 'aria-label': t('b.replyTag') }, tagBtns),
           h('div', { class: 'row-tools' },
             iconBtn('up', t('common.moveUp'), () => move(rs, i, -1), i === 0 ? 'is-disabled' : ''),
             iconBtn('down', t('common.moveDown'), () => move(rs, i, 1), i === rs.length - 1 ? 'is-disabled' : ''),
-            iconBtn('trash', t('common.remove'), () => { if (rs.length <= LIMITS.minReplies) return; rs.splice(i, 1); changed(); render(); }, rs.length <= LIMITS.minReplies ? 'is-disabled' : ''))),
-        h('div', { class: 'tri tri-tags', role: 'group', 'aria-label': t('b.replyTag') }, tagBtns),
-        counter);
+            iconBtn('trash', t('common.remove'), () => { if (rs.length <= LIMITS.minReplies) return; rs.splice(i, 1); changed(); render(); }, rs.length <= LIMITS.minReplies ? 'is-disabled' : ''))));
     }));
     paintNeedYes();
+    // explains the switch only while it's on
+    const autoHint = h('p', { class: 'hint', hidden: !draft.body.autoConfirm }, t('b.autoConfirmHint', { name: app.partner?.name || '' }));
     return h('section', { class: 'card b-q' },
       h('div', { class: 'card-head' }, h('h2', {}, t('b.replies'))),
       h('p', { class: 'hint' }, t('b.repliesHint')),
+      h('div', { class: 'ideas' },
+        h('p', { class: 'label' }, t('b.replyPresets')),
+        h('div', { class: 'chips' }, presetsOf(tp).map((p) => h('button', { type: 'button', class: 'chip', onclick: () => {
+          q.replies = presetReplies(p); changed(); render();
+        } }, p.name)))),
       list,
       needYes,
       h('div', { class: 'chips' },
@@ -299,14 +320,9 @@ export async function renderBuilder(root, existing, template = null) {
           rs.push({ id: newId(), label: '', tag: rs.some((r) => r.tag === 'yes') ? 'maybe' : 'yes' });
           changed(); render({ focusQ: 1 });
         } }, icon('plus'), t('b.addReply'))),
-      h('div', { class: 'ideas' },
-        h('p', { class: 'label' }, t('b.replyPresets')),
-        h('div', { class: 'chips' }, presetsOf(tp).map((p) => h('button', { type: 'button', class: 'chip', onclick: () => {
-          q.replies = presetReplies(p); changed(); render();
-        } }, p.name)))),
       h('div', { class: 'toggles' },
-        toggle(t('b.autoConfirm'), draft.body.autoConfirm, (v) => { draft.body.autoConfirm = v; })),
-      h('p', { class: 'hint' }, t('b.autoConfirmHint', { name: app.partner?.name || '' })));
+        toggle(t('b.autoConfirm'), draft.body.autoConfirm, (v) => { draft.body.autoConfirm = v; autoHint.hidden = !v; })),
+      autoHint);
   }
 
   /** Language switch: buttons that are exactly a preset follow it into the new language. */
@@ -383,6 +399,7 @@ export async function renderBuilder(root, existing, template = null) {
       state === 'open' && h('p', { class: 'notice' }, t('c.editWarn')),
       basics(),
       cards,
+      advanced(),
       // an open invite can't turn into a poll (her answer is tied to the buttons)
       !(invite && state === 'open') && addCard,
       h('div', { class: 'actionbar' }, h('div', { class: 'actionbar-inner' },

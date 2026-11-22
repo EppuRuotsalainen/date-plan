@@ -165,6 +165,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .pill-updated { background: var(--primary); color: var(--primary-ink); }
 .pill-confirmed { background: var(--gold); color: var(--gold-ink); }
 .pill-cancelled { text-decoration: line-through; }
+.pill-new { background: var(--primary); color: var(--primary-ink); }
+.pill-tag-yes { background: var(--yes-soft); color: var(--yes-strong); }
+.pill-tag-maybe { background: var(--maybe-soft); color: var(--maybe-strong); }
+.pill-tag-no { background: var(--no-soft); color: var(--no-strong); }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 12px;
   border-radius: 999px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink);
@@ -509,3 +513,12 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .reply-long { color: var(--maybe-strong); font-size: .85rem; margin-top: 4px; }
 .reply-long[hidden] { display: none; }
 .notice.warn[hidden] { display: none; }
+
+/* builder: answer button = label row, then type + reorder/delete row */
+.reply-item > .input { width: 100%; }
+.reply-controls { display: flex; align-items: center; gap: 8px; }
+.reply-controls .tri { flex: 1; min-width: 0; margin-top: 0; }
+.reply-controls .row-tools { flex: none; }
+/* builder: collapsed "Lisäasetukset" */
+.card.adv > summary { cursor: pointer; font-weight: 750; list-style-position: inside; }
+.adv-body { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }

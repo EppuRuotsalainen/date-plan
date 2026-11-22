@@ -158,8 +158,11 @@ function creatorView(root, initial, t) {
     const more = iconBtn('more', t('common.more'), () => moreMenu(plan));
     const children = [topBar(t, '', true, more)];
 
+    const reply = plan.state === 'open' && resp && chosenReply(plan.body, resp.answers);
     children.push(h('div', { class: 'plan-head' },
-      h('span', { class: `pill pill-${status}` }, t('status.' + status)),
+      reply
+        ? h('span', { class: 'pill pill-tag-' + reply.tag }, t('a.' + reply.tag)) // invite: her answer's tag
+        : h('span', { class: `pill pill-${status}` }, t('status.' + status)),
       h('h1', { class: 'plan-title' }, plan.title)));
 
     if (plan.state === 'confirmed' || plan.state === 'cancelled') {
@@ -281,7 +284,7 @@ function creatorView(root, initial, t) {
     const answers = resp?.answers || {};
     const tq = body.questions.find((q) => q.kind === 'time' && q.options.length);
     const aq = body.questions.find((q) => q.role === 'activity');
-    const sec = h('section', { class: 'card lockin', 'aria-labelledby': 'lockin-h' }, h('h2', { id: 'lockin-h' }, t('c.lockin')));
+    const sec = h('section', { class: 'card lockin', 'aria-labelledby': 'lockin-h' }, h('h2', { id: 'lockin-h' }, t(rescheduling ? 'c.reschedule' : 'c.lockin')));
     if (!enabled) { sec.append(h('p', { class: 'muted' }, t('c.lockinWait', { name: partner }))); return sec; }
     if (!tq) { sec.append(h('p', { class: 'muted' }, t('c.noTimes'))); return sec; }
 

@@ -247,7 +247,9 @@ export function renderAnswer(opts) {
     }, h('span', { class: 'reply-dot', 'aria-hidden': 'true' }), h('span', { class: 'reply-label' }, r.label)));
     const paint = () => { for (const b of btns) b.setAttribute('aria-pressed', String(b.dataset.id === ans(q).reply)); };
     paint(); paintStatus();
-    const hasYes = replies.some((r) => r.tag === 'yes');
+    // "Jos valitset ”Tulen!” tai ”Tulen myöhemmin”, aika sovitaan saman tien."
+    const yes = replies.filter((r) => r.tag === 'yes').map((r) => t('a.quote', { text: r.label }));
+    const yesList = yes.length > 1 ? `${yes.slice(0, -1).join(', ')} ${t('a.or')} ${yes[yes.length - 1]}` : yes[0];
     return [
       h('section', { class: 'card invite-when' },
         h('p', { class: 'slot-when' }, icon('calendar'), fmtSlot(t, lang, slot, { long: true })),
@@ -255,7 +257,7 @@ export function renderAnswer(opts) {
       h('section', { class: 'card q', 'aria-label': t('a.inviteHint') },
         h('p', { class: 'hint' }, t('a.inviteHint')),
         h('div', { class: 'replies', role: 'group' }, btns),
-        body.autoConfirm && hasYes && h('p', { class: 'hint' }, t('a.autoHint')),
+        body.autoConfirm && yesList && h('p', { class: 'hint' }, t('a.autoHint', { labels: yesList })),
         q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
         h('div', { class: 'invite-status' }, status2, saved.el)),
     ];

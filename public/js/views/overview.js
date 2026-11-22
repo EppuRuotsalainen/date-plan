@@ -60,6 +60,13 @@ export async function renderOverview(root) {
     return '';
   }
 
+  /** Answered invite → her answer's tag (Kyllä / Ehkä / Ei); a plan she hasn't opened yet → "Uusi". */
+  function badge(p) {
+    if (p.state === 'open' && p.reply) return h('span', { class: 'pill pill-tag-' + p.reply.tag }, t('a.' + p.reply.tag));
+    if (!p.isCreator && p.state === 'open' && p.status === 'waiting') return h('span', { class: 'pill pill-new' }, t('status.new'));
+    return h('span', { class: `pill pill-${p.status}` }, t('status.' + p.status));
+  }
+
   function row(p) {
     const sub = subtitle(p);
     return h('li', { class: 'plan-row' },
@@ -67,7 +74,7 @@ export async function renderOverview(root) {
         h('span', { class: 'plan-row-text' },
           h('span', { class: 'plan-row-title' }, p.title || t('ov.untitled')),
           sub && h('span', { class: 'plan-row-sub' }, sub)),
-        h('span', { class: `pill pill-${p.status}` }, t('status.' + p.status))),
+        badge(p)),
       p.isCreator && iconBtn('more', t('common.more'), () => rowMenu(p)));
   }
 

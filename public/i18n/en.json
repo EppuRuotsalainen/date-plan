@@ -79,7 +79,7 @@
   "b.editTitle": "Edit plan",
   "b.headline": "Headline",
   "b.headlinePh": "Meet up this week?",
-  "b.note": "Message",
+  "b.note": "Description",
   "b.notePh": "A few words…",
   "b.answerBy": "Answer by",
   "b.lang": "Plan language",
@@ -157,7 +157,7 @@
   "c.note": "Note",
   "c.notePh": "e.g. I'll book a table",
   "c.confirm": "Lock it in",
-  "c.saveNew": "Save new time",
+  "c.saveNew": "Save",
   "c.pickTimeFirst": "Pick a time first",
   "c.noTimes": "Add a time to the plan to lock it in.",
   "c.shareAgain": "Share link",
@@ -380,10 +380,14 @@
     }
   ],
   "a.inviteHint": "Pick an answer – it's sent right away.",
-  "a.autoHint": "A Yes answer locks in the time right away.",
+  "a.autoHint": "If you pick {labels}, the time is confirmed right away.",
   "a.inviteSent": "Sent · you can change your answer until it's locked in",
   "a.inviteSending": "Sending…",
   "n.autoConfirmed": "🍻 It's on: “{title}”",
   "n.autoConfirmedBy": "{name} answered: {answer}",
-  "c.herAnswer": "Answer"
+  "c.herAnswer": "Answer",
+  "a.quote": "“{text}”",
+  "a.or": "or",
+  "status.new": "New",
+  "b.advanced": "More settings"
 }
