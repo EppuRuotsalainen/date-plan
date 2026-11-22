@@ -7,6 +7,8 @@ import { tFor } from '../i18n.js';
 import * as db from '../db.js';
 import { tg } from './api.js';
 import { applyAnswers } from '../plans.js';
+import { notify } from '../notify/index.js';
+import { telegramLinkedNotice } from '../messages.js';
 import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton } from './bot.js';
 
 const te = new TextEncoder();
@@ -48,11 +50,11 @@ async function handleUpdate(env, u, origin, exec) {
   // Cheap per-user limit before any DB access (binding only).
   try { await rateLimit(env, 'RL_MEMBER', 'tgw:' + from.id, { allowD1: false }); } catch { return; }
 
-  if (u.message?.text && u.message.chat?.type === 'private') return onMessage(env, u.message, origin);
+  if (u.message?.text && u.message.chat?.type === 'private') return onMessage(env, u.message, origin, exec);
   if (u.callback_query) return onCallback(env, u.callback_query, origin, exec);
 }
 
-async function onMessage(env, msg, origin) {
+async function onMessage(env, msg, origin, exec) {
   const text = msg.text.trim();
   const [cmdRaw, arg] = text.split(/\s+/, 2);
   const cmd = cmdRaw.split('@')[0].toLowerCase();
@@ -68,9 +70,17 @@ async function onMessage(env, msg, origin) {
     const memberId = await db.useInvite(env.DB, await sha256Hex(arg), Date.now());
     if (!memberId) return reply(t('tg.inviteInvalid'));
     await db.linkTelegram(env.DB, memberId, msg.from.id, chatId, Date.now());
-    const linked = (await db.pairMembersById(env.DB, memberId)).find((m) => m.id === memberId);
+    const pair = await db.pairMembersById(env.DB, memberId);
+    const linked = pair.find((m) => m.id === memberId);
     const t2 = tFor(pickLang(linked, msg.from, env));
     await setMenuButton(env, origin, chatId, t2);
+    // Tell the other member(s) – "time to send" – with the number of ready drafts they have.
+    for (const other of pair.filter((m) => m.id !== memberId)) {
+      exec.waitUntil((async () => {
+        const readyCount = await db.countReadyDrafts(env.DB, other.pair_id, other.id);
+        await notify(env, other, telegramLinkedNotice(env, origin, { recipient: other, linkedName: linked.name, readyCount }));
+      })());
+    }
     return reply(t2('tg.welcome', { name: linked.name.replace(/[<>&]/g, '') }), appKb(t2));
   }
   if (!me) return cmd === '/start' ? reply(t('tg.private')) : undefined;

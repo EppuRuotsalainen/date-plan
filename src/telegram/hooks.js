@@ -5,17 +5,23 @@ import { tFor } from '../i18n.js';
 import * as db from '../db.js';
 import { canDm, planDmText, planKeyboard, dateDmText, dateKeyboard, sendHtml } from './bot.js';
 
-const safe = (fn) => async (...args) => { try { await fn(...args); } catch (e) { console.error('telegram hook', e?.message); } };
+const safe = (fn) => async (...args) => { try { return await fn(...args); } catch (e) { console.error('telegram hook', e?.message); return 0; } };
 const creatorName = (ctx, plan) => ctx.members.find((m) => m.id === plan.creator_id)?.name || '';
 
+/** DM the plan to opted-in partners; returns how many DMs went out. */
 export const onPublished = safe(async (ctx, plan, body) => {
   const t = tFor(plan.lang);
+  let sent = 0;
   for (const m of ctx.partners) {
     if (!canDm(ctx.env, m)) continue;
     const r = await sendHtml(ctx.env, m.tg_chat_id, planDmText(t, plan, body, creatorName(ctx, plan)),
       planKeyboard(t, ctx.env, ctx.origin, plan, body));
-    if (r?.ok) await db.saveTgMessage(ctx.env.DB, { planId: plan.id, memberId: m.id, chatId: m.tg_chat_id, messageId: r.result.message_id, kind: 'plan' });
+    if (r?.ok) {
+      sent++;
+      await db.saveTgMessage(ctx.env.DB, { planId: plan.id, memberId: m.id, chatId: m.tg_chat_id, messageId: r.result.message_id, kind: 'plan' });
+    }
   }
+  return sent;
 });
 
 /** Remove the answer buttons from earlier plan DMs once the plan is locked in. */

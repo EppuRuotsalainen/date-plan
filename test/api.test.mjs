@@ -23,6 +23,7 @@ const d1 = (sql) => {
 };
 const members = d1('SELECT id, name, token_ver, can_propose FROM members ORDER BY is_admin DESC, created_at');
 const [eppu, sam] = members;
+d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0`); // Telegram tests may have linked them
 const tokens = {
   eppu: await signToken(SECRET, { memberId: eppu.id, ver: eppu.token_ver }),
   sam: await signToken(SECRET, { memberId: sam.id, ver: sam.token_ver }),
@@ -203,3 +204,41 @@ test('telegram webhook requires the secret header', async () => {
   assert.equal((await call('POST', '/tg/webhook', { body: update, headers: { 'x-telegram-bot-api-secret-token': vars.TG_WEBHOOK_SECRET } })).status, 200);
 });
 
+
+test('drafts: ready flag, cleaned on send, empty drafts refused, past-date details', async () => {
+  const draft = plan({ title: '' });
+  draft.body.questions[0].options.push({ id: 's9', date: '', start: '' });
+  draft.body.questions[1].options.push({ id: 'o9', label: '' });
+  const c = await call('POST', '/api/plans', { token: tokens.eppu, body: draft });
+  const id = c.data.plan.id;
+  assert.equal((await call('POST', `/api/plans/${id}/ready`, { token: tokens.sam, body: { ready: true } })).status, 404);
+  assert.deepEqual((await call('POST', `/api/plans/${id}/ready`, { token: tokens.eppu, body: { ready: true } })).data, { ready: true });
+  let item = (await call('GET', '/api/plans', { token: tokens.eppu })).data.plans.find((p) => p.id === id);
+  assert.equal(item.status, 'ready');
+  assert.equal(item.issues, null);
+
+  const pub = await call('POST', `/api/plans/${id}/publish`, { token: tokens.eppu, body: {} });
+  assert.equal(pub.status, 200);
+  assert.equal(pub.data.delivered, false, 'Sam has no Telegram linked');
+  assert.equal(pub.data.plan.ready, false);
+  assert.equal(pub.data.plan.title, 'Treffit tällä viikolla?', 'empty title gets the default');
+  assert.deepEqual(pub.data.plan.body.questions[0].options.map((o) => o.id), ['s1', 's2']);
+  assert.deepEqual(pub.data.plan.body.questions[1].options.map((o) => o.id), ['o1', 'o2']);
+  assert.equal((await call('POST', `/api/plans/${id}/ready`, { token: tokens.eppu, body: { ready: false } })).status, 409);
+
+  const empty = plan();
+  empty.body.questions = [{ id: 'q', kind: 'choice', options: [{ id: 'x', label: '' }] }];
+  const e = await call('POST', '/api/plans', { token: tokens.eppu, body: empty });
+  const r = await call('POST', `/api/plans/${e.data.plan.id}/publish`, { token: tokens.eppu, body: {} });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.field, 'questions');
+  assert.equal((await call('GET', `/api/plans/${e.data.plan.id}`, { token: tokens.eppu })).data.plan.state, 'draft');
+
+  const past = plan();
+  past.body.answerBy = '2020-01-01';
+  past.body.questions[0].options[0].date = '2020-01-03';
+  const pc = await call('POST', '/api/plans', { token: tokens.eppu, body: past });
+  item = (await call('GET', '/api/plans', { token: tokens.eppu })).data.plans.find((p) => p.id === pc.data.plan.id);
+  assert.equal(item.issues.answerBy, '2020-01-01');
+  assert.deepEqual(item.issues.pastSlots, [{ date: '2020-01-03', start: '18:00' }]);
+});

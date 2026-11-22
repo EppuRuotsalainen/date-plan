@@ -472,3 +472,9 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
   .page { padding-top: 24px; }
   .hero-title { font-size: 2.7rem; }
 }
+
+/* ---------- drafts & sending ---------- */
+.pill-ready { background: transparent; color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.hint-box { background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: .92rem; }
+.send-ready { align-self: stretch; }
+.issue-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time (re-runnable) Telegram setup for the deployed Worker. Run it yourself in a terminal:
 //
-//   node scripts/telegram-setup.mjs [--url https://dates.<you>.workers.dev]
+//   node scripts/telegram-setup.mjs [--env staging] [--url https://dates.<you>.workers.dev]
 //
 // What it does (the bot token is never written to disk):
 //   1. asks for the bot token (hidden input) unless TG_BOT_TOKEN is set in the environment
@@ -13,16 +13,18 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { readConfig } from './lib/config.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : null; };
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const CFG = readConfig(opt('env'));
+if (CFG.env) console.log(`Environment: ${CFG.env} (Worker ${CFG.workerName})`);
 
 function appUrl() {
   if (opt('url')) return opt('url').replace(/\/+$/, '');
-  const m = /"APP_URL"\s*:\s*"([^"]*)"/.exec(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
-  if (!m?.[1]?.startsWith('https://')) { console.error('Set vars.APP_URL (https://…) in wrangler.jsonc or pass --url'); process.exit(1); }
-  return m[1].replace(/\/+$/, '');
+  if (!CFG.appUrl.startsWith('https://')) { console.error('Set vars.APP_URL (https://…) in wrangler.jsonc or pass --url'); process.exit(1); }
+  return CFG.appUrl;
 }
 function ask(prompt, { hidden = false } = {}) {
   return new Promise((resolve) => {
@@ -32,7 +34,7 @@ function ask(prompt, { hidden = false } = {}) {
   });
 }
 const putSecret = (name, value) => {
-  execFileSync(npx, ['wrangler', 'secret', 'put', name], { input: value, stdio: ['pipe', 'ignore', 'inherit'] });
+  execFileSync(npx, ['wrangler', 'secret', 'put', name, ...CFG.envArgs], { input: value, stdio: ['pipe', 'ignore', 'inherit'] });
   console.log(`  ✓ secret ${name} stored`);
 };
 
@@ -86,5 +88,5 @@ await tg('setMyCommands', { language_code: 'en', commands: [{ command: 'start', 
 await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');
 console.log(`  ✓ webhook: ${info.url}`);
-console.log(`\nDone. Now set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc and run: npx wrangler deploy`);
+console.log(`\nDone. Optional: set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc${CFG.env ? ` (env.${CFG.env})` : ''} – the Worker can also look it up itself.`);
 console.log('Then create Telegram invites from the app (⚙ → Telegram invite).');

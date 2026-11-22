@@ -2,7 +2,8 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, LIMITS } from './validate.js';
-import { derivedStatus } from '../public/js/shared/plan.js';
+import { derivedStatus, cleanBody, pastIssues } from '../public/js/shared/plan.js';
+import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
 import { randomId } from './token.js';
 import { notify } from './notify/index.js';
@@ -30,7 +31,7 @@ const requireFullScope = (ctx) => { if (ctx.scope !== '*') throw new HttpError(4
 function planOut(p) {
   return {
     id: p.id, creatorId: p.creator_id, lang: p.lang, title: p.title, body: parse(p.body, {}),
-    rev: p.rev, state: p.state, confirmed: parse(p.confirmed), confirmSeq: p.confirm_seq,
+    rev: p.rev, state: p.state, ready: !!p.ready, confirmed: parse(p.confirmed), confirmSeq: p.confirm_seq,
     createdAt: p.created_at, updatedAt: p.updated_at,
   };
 }
@@ -57,7 +58,9 @@ export async function list(ctx) {
       lang: r.lang,
       isCreator: r.creator_id === ctx.me.id,
       state: r.state,
-      status: derivedStatus(r.state, r.r_status, !!r.r_has_answers),
+      status: derivedStatus(r.state, r.r_status, !!r.r_has_answers, !!r.ready),
+      ready: !!r.ready,
+      issues: r.draft_body && r.creator_id === ctx.me.id ? issueSummary(parse(r.draft_body, {}), ctx.tz) : undefined,
       answerBy: r.answer_by,
       confirmed: parse(r.confirmed),
       sentAt: r.r_sent_at,
@@ -78,7 +81,7 @@ export async function get(ctx, req, id) {
   if (isCreator) {
     out.responses = others.map((r) => responseOut(r, ctx.members));
     const r0 = others[0];
-    out.status = derivedStatus(plan.state, r0?.status, r0 && r0.answers !== '{}');
+    out.status = derivedStatus(plan.state, r0?.status, r0 && r0.answers !== '{}', !!plan.ready);
   } else {
     const mine = rows.find((r) => r.member_id === ctx.me.id);
     out.myResponse = mine ? responseOut(mine, ctx.members) : { answers: {}, status: 'in_progress' };
@@ -124,17 +127,45 @@ export async function remove(ctx, req, id) {
   return json({ ok: true });
 }
 
+/**
+ * Send a draft: clean incomplete rows, validate strictly, open it and DM the other member(s)
+ * on Telegram where they've opted in. Returns whether a Telegram DM went out and the web link.
+ */
 export async function publish(ctx, req, id) {
   const { plan, isCreator, body } = await loadPlan(ctx, id);
   requireCreator(isCreator);
+  let delivered = 0;
   if (plan.state === 'draft') {
-    // Re-validate strictly: a published plan must be complete.
-    validatePlan({ lang: plan.lang, title: plan.title, body }, { strict: true });
-    await db.publishPlan(ctx.env.DB, plan.id, ctx.partners.map((m) => m.id), now());
-    plan.state = 'open';
-    ctx.exec.waitUntil(onPublished(ctx, plan, body));
+    const clean = validatePlan({
+      lang: plan.lang,
+      title: plan.title || tFor(plan.lang)('b.headlinePh'),
+      body: cleanBody(body),
+    }, { strict: true });
+    const bodyJson = JSON.stringify(clean.body);
+    await db.publishPlan(ctx.env.DB, plan.id, ctx.partners.map((m) => m.id), now(), clean.title, bodyJson);
+    Object.assign(plan, { state: 'open', ready: 0, title: clean.title, body: bodyJson });
+    delivered = (await onPublished(ctx, plan, clean.body)) || 0;
   }
-  return json({ plan: planOut(plan), shareUrl: await shareUrl(ctx, plan.id) });
+  return json({ plan: planOut(plan), shareUrl: await shareUrl(ctx, plan.id), delivered: delivered > 0 });
+}
+
+export async function setReady(ctx, req, id) {
+  const { plan, isCreator } = await loadPlan(ctx, id);
+  requireCreator(isCreator);
+  const { ready } = await readJson(req, 256);
+  if (plan.state !== 'draft') throw new HttpError(409, 'not_draft');
+  const r = await db.setReady(ctx.env.DB, plan.id, ready === true);
+  return json({ ready: !!r });
+}
+
+/** Past answer-by date / time slots in a draft (shown as a warning before sending). */
+function issueSummary(body, tz) {
+  const { answerByPast, pastSlots } = pastIssues(body, tz);
+  if (!answerByPast && !pastSlots.length) return null;
+  return {
+    answerBy: answerByPast ? body.answerBy : null,
+    pastSlots: pastSlots.map(({ date, start, end }) => ({ date, start, end })),
+  };
 }
 
 /** The partner's plan-scoped link (what the Share button sends). */

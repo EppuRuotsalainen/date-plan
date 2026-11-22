@@ -15,11 +15,11 @@ export async function getMe(ctx) {
       ...pub(m), lang: m.lang, canPropose: !!m.can_propose, isAdmin: !!m.is_admin,
       telegram: { linked: !!m.tg_user_id, dm: !!m.tg_dm },
     },
-    partner: ctx.partners[0] ? { ...pub(ctx.partners[0]), telegram: { linked: !!ctx.partners[0].tg_user_id } } : null,
+    partner: ctx.partners[0] ? { ...pub(ctx.partners[0]), telegram: { linked: !!ctx.partners[0].tg_user_id, dm: !!ctx.partners[0].tg_dm } } : null,
     tz: ctx.tz,
     scope: ctx.scope,
     via: ctx.via,
-    botUsername: ctx.env.BOT_USERNAME || null,
+    telegramBot: !!ctx.env.TG_BOT_TOKEN,
   });
 }
 

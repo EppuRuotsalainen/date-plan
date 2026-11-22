@@ -66,3 +66,14 @@ export async function reminderNotice(env, origin, { plan, recipient, responderNa
   const head = t('n.reminder', { title: escHtml(plan.title), name: escHtml(responderName) });
   return finish(t, `<b>${head}</b>`, plain(head), await openTarget(env, origin, recipient, plan.id));
 }
+
+/** "Sam connected Telegram" + how many ready drafts are waiting to be sent. */
+export function telegramLinkedNotice(env, origin, { recipient, linkedName, readyCount }) {
+  const t = tFor(memberLang(env, recipient));
+  const head = t('n.tgLinked', { name: escHtml(linkedName) });
+  const sub = readyCount ? t('n.tgLinkedReady', { n: readyCount }) : t('n.tgLinkedNone');
+  const target = recipient.tg_chat_id && recipient.tg_dm
+    ? { webAppUrl: `${baseUrl(env, origin)}/?tg=1` }
+    : { url: `${baseUrl(env, origin)}/` }; // no token: the browser uses the link it already stored
+  return { html: `<b>${head}</b>\n${escHtml(sub)}`, text: `${plain(head)}\n${sub}`, title: plain(head), button: t('n.openApp'), ...target };
+}

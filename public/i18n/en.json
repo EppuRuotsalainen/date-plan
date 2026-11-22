@@ -103,8 +103,6 @@
   "b.ideas": "Ideas",
   "b.removeQuestion": "Remove question",
   "b.preview": "Preview",
-  "b.publish": "Share plan",
-  "b.publishShort": "Share",
   "b.needsContent": "Add at least one time or option first.",
   "b.previewBanner": "Preview – this is what {name} sees",
   "b.closePreview": "Close preview",
@@ -211,6 +209,51 @@
   "tg.help": "Date plans arrive here. /stop – stop messages · /start – turn them back on",
   "err.title": "Oops",
   "tg.menu": "Open",
+  "status.ready": "Ready",
+  "b.save": "Save",
+  "b.savedDraft": "Saved to drafts",
+  "c.send": "Send",
+  "c.markReady": "Mark as ready",
+  "c.unmarkReady": "Unmark ready",
+  "c.contents": "Contents",
+  "c.draftHint": "Draft – {name} won't see this until you send it.",
+  "c.readyHint": "Ready to send – {name} won't see this until you send it.",
+  "ov.sendReady": {
+    "one": "Send the ready plan",
+    "other": "Send all ready ({n})"
+  },
+  "send.noTgTitle": "{name} hasn't connected Telegram yet",
+  "send.dmOffTitle": "{name} has paused Telegram messages",
+  "send.noTgBody": "The plan will be sent, but no Telegram message goes out. You can share the web link yourself.",
+  "send.noTgBodyMany": {
+    "one": "The plan will be sent, but no Telegram message goes out. You can share the web link yourself.",
+    "other": "{n} plans will be sent, but no Telegram messages go out. You can share the web link yourself."
+  },
+  "send.withLink": "Send and share link",
+  "send.pastTitle": "Some dates are already in the past",
+  "send.pastAnswerBy": "answer-by date {date} has passed",
+  "send.pastSlots": {
+    "one": "1 time has passed: {list}",
+    "other": "{n} times have passed: {list}"
+  },
+  "send.anyway": "Send anyway",
+  "send.doneTg": {
+    "one": "Sent to Telegram",
+    "other": "{n} plans sent to Telegram"
+  },
+  "send.done": {
+    "one": "Sent",
+    "other": "{n} plans sent"
+  },
+  "send.failed": "Couldn't send: {title}",
+  "send.shareTitle": "Share link",
+  "n.tgLinked": "{name} connected Telegram",
+  "n.tgLinkedReady": {
+    "one": "You have 1 ready plan to send.",
+    "other": "You have {n} ready plans to send."
+  },
+  "n.tgLinkedNone": "You can send plans now.",
+  "n.openApp": "Open app",
   "starter.activities": [
     "Dinner out",
     "Movie night",

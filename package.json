@@ -12,7 +12,12 @@
     "setup:remote": "node scripts/setup.mjs init --remote",
     "test": "node --test --test-concurrency=1 test/",
     "telegram:setup": "node scripts/telegram-setup.mjs",
-    "mock:telegram": "node test/mock-telegram.mjs"
+    "mock:telegram": "node test/mock-telegram.mjs",
+    "staging:migrate": "wrangler d1 migrations apply dates-staging --remote --env staging",
+    "staging:deploy": "wrangler deploy --env staging",
+    "staging:setup": "node scripts/setup.mjs init --remote --env staging",
+    "staging:telegram": "node scripts/telegram-setup.mjs --env staging",
+    "staging:wipe": "node scripts/wipe-staging.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.166.0"

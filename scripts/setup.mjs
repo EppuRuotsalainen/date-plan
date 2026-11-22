@@ -5,6 +5,7 @@
 //   node scripts/setup.mjs links  --local|--remote [--url …]            print main links again
 //   node scripts/setup.mjs rotate --local|--remote --member Sam        invalidate one member's links
 //   node scripts/setup.mjs rotate-secret --remote                       new TOKEN_SECRET: ALL links change
+//   add --env staging to any command to target the staging Worker/database
 //
 // The first name is the admin who creates plans (can_propose=1, is_admin=1).
 // Local: TOKEN_SECRET lives in .dev.vars (generated if missing).
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { signToken, randomId } from '../src/token.js';
+import { readConfig } from './lib/config.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -25,13 +27,15 @@ if (!['init', 'links', 'rotate', 'rotate-secret'].includes(cmd) || remote === fl
   process.exit(1);
 }
 const where = remote ? '--remote' : '--local';
+const CFG = readConfig(opt('env'));
+if (CFG.env) console.log(`Environment: ${CFG.env} (Worker ${CFG.workerName}, database ${CFG.dbName})`);
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 function wrangler(argv, input) {
   return execFileSync(npx, ['wrangler', ...argv], { input, encoding: 'utf8', stdio: [input ? 'pipe' : 'inherit', 'pipe', 'inherit'] });
 }
 function sql(command) {
-  const out = wrangler(['d1', 'execute', 'dates', where, '--json', '--command', command]);
+  const out = wrangler(['d1', 'execute', CFG.dbName, where, ...CFG.envArgs, '--json', '--command', command]);
   const parsed = JSON.parse(out.slice(out.indexOf('[')));
   return parsed[0]?.results || [];
 }
@@ -41,10 +45,8 @@ function appUrl() {
   const u = opt('url');
   if (u) return u.replace(/\/+$/, '');
   if (!remote) return 'http://localhost:8787';
-  const cfg = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
-  const m = /"APP_URL"\s*:\s*"([^"]*)"/.exec(cfg);
-  if (!m || !m[1]) { console.error('Set vars.APP_URL in wrangler.jsonc or pass --url https://…'); process.exit(1); }
-  return m[1].replace(/\/+$/, '');
+  if (!CFG.appUrl) { console.error('Set vars.APP_URL in wrangler.jsonc or pass --url https://…'); process.exit(1); }
+  return CFG.appUrl;
 }
 
 const DEV_VARS = new URL('../.dev.vars', import.meta.url);
@@ -76,7 +78,7 @@ async function secret({ create = false } = {}) {
   if (process.env.TOKEN_SECRET) return process.env.TOKEN_SECRET;
   if (create) {
     const s = newSecret();
-    wrangler(['secret', 'put', 'TOKEN_SECRET'], s);
+    wrangler(['secret', 'put', 'TOKEN_SECRET', ...CFG.envArgs], s);
     console.log('Stored a new TOKEN_SECRET as a Worker secret.');
     return s;
   }
@@ -133,7 +135,7 @@ if (cmd === 'init') {
     await printLinks(s, allMembers());
   } else {
     const s = newSecret();
-    wrangler(['secret', 'put', 'TOKEN_SECRET'], s);
+    wrangler(['secret', 'put', 'TOKEN_SECRET', ...CFG.envArgs], s);
     console.log('Rotated TOKEN_SECRET. Every old link stopped working.');
     await printLinks(s, allMembers());
   }

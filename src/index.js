@@ -20,6 +20,7 @@ const ROUTES = [
   ['PUT', `/api/plans/${PID}`, plans.update],
   ['DELETE', `/api/plans/${PID}`, plans.remove],
   ['POST', `/api/plans/${PID}/publish`, plans.publish],
+  ['POST', `/api/plans/${PID}/ready`, plans.setReady],
   ['GET', `/api/plans/${PID}/share`, plans.share],
   ['PUT', `/api/plans/${PID}/response`, plans.saveResponse],
   ['POST', `/api/plans/${PID}/send`, plans.send],

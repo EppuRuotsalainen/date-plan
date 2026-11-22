@@ -40,9 +40,49 @@
     "DEFAULT_LANG": "fi",
     // "telegram" | "ntfy"
     "NOTIFIER": "telegram",
-    // Bot username without @ (v1.5 deep links)
+    // Bot username without @ (v1.5 deep links). Optional: if empty, the Worker asks Telegram (getMe).
     "BOT_USERNAME": "NEIPAlle_bot"
-  }
+  },
 
   // Secrets (wrangler secret put …): TOKEN_SECRET, TG_BOT_TOKEN, TG_WEBHOOK_SECRET, TG_CHAT_ID, [NTFY_TOPIC]
+
+  // ---------------------------------------------------------------------------------------------
+  // Staging: `npx wrangler deploy --env staging`. Separate Worker, D1 database, secrets
+  // (`wrangler secret put NAME --env staging`) and test bot. Shares the account's free daily limits
+  // with production. Bindings/vars/triggers are not inherited, so everything is repeated here.
+  "env": {
+    "staging": {
+      "name": "dates-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./public",
+        "not_found_handling": "none"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "dates-staging",
+          "database_id": "68731f5d-d74f-4adb-882c-fe74c7458d14",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "ratelimits": [
+        { "name": "RL_MEMBER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } },
+        { "name": "RL_IP", "namespace_id": "4212", "simple": { "limit": 20, "period": 60 } }
+      ],
+      // 2 crons here + 2 in production = 4 of the account's 5.
+      "triggers": {
+        "crons": ["*/2 * * * *", "0 5 * * *"]
+      },
+      "vars": {
+        "APP_URL": "https://dates-staging.eppuruotsalainen.workers.dev",
+        "TZ": "Europe/Helsinki",
+        "DEFAULT_LANG": "fi",
+        "NOTIFIER": "telegram",
+        // empty: the test bot's username is looked up via getMe
+        "BOT_USERNAME": ""
+      }
+    }
+  }
 }

@@ -3,7 +3,8 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink, downlo
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, cleanBody } from '../shared/plan.js';
+import { sendPlans } from '../send.js';
 import { buildIcs } from '../shared/ics.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 
@@ -128,7 +129,7 @@ function creatorView(root, initial, t) {
   root.replaceChildren(main);
 
   async function refresh(force = false) {
-    if (!force && document.visibilityState !== 'visible') return;
+    if (!force && (document.visibilityState !== 'visible' || data.plan.state === 'draft')) return;
     try {
       const d = await api('GET', `/api/plans/${data.plan.id}`);
       if (JSON.stringify(d) === JSON.stringify(data)) return;
@@ -164,6 +165,14 @@ function creatorView(root, initial, t) {
           plan.state === 'confirmed' && h('button', { type: 'button', class: 'btn ghost danger-text', onclick: () => cancelDate(plan) }, t('c.cancelDate')),
         ]),
       }));
+    } else if (plan.state === 'draft') {
+      children.push(
+        h('p', { class: 'hint-box' }, t(plan.ready ? 'c.readyHint' : 'c.draftHint', { name: partner })),
+        h('div', { class: 'row-actions' },
+          h('button', { type: 'button', class: 'btn primary', onclick: (e) => sendDraft(plan, e.currentTarget) }, icon('send'), t('c.send')),
+          h('button', { type: 'button', class: 'btn', onclick: () => go({ p: plan.id, v: 'edit' }) }, icon('edit'), t('common.edit')),
+          h('button', { type: 'button', class: 'btn ghost', onclick: () => previewDraft(plan) }, icon('eye'), t('b.preview'))),
+        readySwitch(plan));
     } else {
       children.push(h('div', { class: 'row-actions' },
         h('button', { type: 'button', class: 'btn', onclick: () => sharePlan(plan) }, icon('share'), t('c.shareAgain')),
@@ -178,16 +187,51 @@ function creatorView(root, initial, t) {
     main.querySelectorAll('textarea').forEach(autoGrow);
   }
 
+  function readySwitch(plan) {
+    const id = 'ready-' + plan.id;
+    return h('label', { class: 'switch', for: id },
+      h('input', { type: 'checkbox', role: 'switch', id, checked: plan.ready, onchange: async (e) => {
+        const want = e.target.checked;
+        try {
+          const r = await api('POST', `/api/plans/${plan.id}/ready`, { ready: want });
+          data = { ...data, plan: { ...data.plan, ready: r.ready }, status: r.ready ? 'ready' : 'draft' };
+          render();
+        } catch (err) { e.target.checked = !want; toast(errorText(t, err)); }
+      } }),
+      h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', {}, t('c.markReady')));
+  }
+
+  async function sendDraft(plan, btn) {
+    btn.disabled = true;
+    try {
+      if (await sendPlans(t, [{ id: plan.id, title: plan.title, body: plan.body }])) await refresh(true);
+    } finally { btn.disabled = false; }
+  }
+
+  async function previewDraft(plan) {
+    const tp = await tFor(plan.lang);
+    const v = renderAnswer({
+      t: tp, preview: true, creatorName: app.me.name, partnerName: partner, tz: app.tz,
+      plan: { ...plan, title: plan.title || tp('b.headlinePh'), body: cleanBody(plan.body) },
+      onClosePreview: () => { v.el.remove(); main.hidden = false; scrollTo(0, 0); },
+    });
+    main.hidden = true;
+    root.append(v.el);
+    scrollTo(0, 0);
+    v.el.querySelector('.preview-banner button')?.focus();
+  }
+
   function answersSection(plan, resp, status) {
     const answers = resp?.answers || {};
+    const isDraft = plan.state === 'draft';
     const statusText = {
       waiting: t('c.noAnswerYet'), in_progress: t('c.answering', { name: partner }),
       final: t('c.sentAt', { name: partner }), updated: t('c.updatedAt', { name: partner }),
     }[status];
     return h('section', { class: 'card answers' },
       h('div', { class: 'card-head' },
-        h('h2', {}, t('c.answers')),
-        h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
+        h('h2', {}, t(isDraft ? 'c.contents' : 'c.answers')),
+        !isDraft && h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
       statusText && h('p', { class: 'muted' }, statusText),
       answerableQuestions(plan.body).map((q) => {
         const a = answers[q.id] || {};
@@ -304,7 +348,7 @@ function creatorView(root, initial, t) {
     const choice = await dialog({
       title: plan.title,
       buttons: [
-        plan.state === 'open' && { label: t('c.edit'), value: 'edit', cls: 'ghost' },
+        (plan.state === 'open' || plan.state === 'draft') && { label: t('c.edit'), value: 'edit', cls: 'ghost' },
         { label: t('common.duplicate'), value: 'dup', cls: 'ghost' },
         { label: t('common.delete'), value: 'del', cls: 'ghost danger-text' },
         { label: t('common.close'), value: 'close', cls: '' },

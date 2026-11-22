@@ -22,7 +22,7 @@ createServer(async (req, res) => {
   if (ct.includes('application/json')) body = JSON.parse(raw.toString() || '{}');
   else body = { multipart: true, size: raw.length, text: raw.toString('utf8').slice(0, 4000) };
   calls.push({ method: m[2], token: m[1], body, at: Date.now() });
-  const result = ['sendMessage', 'sendDocument', 'editMessageText'].includes(m[2])
+  const result = m[2] === 'getMe' ? { id: 1, is_bot: true, username: 'mock_bot' } : ['sendMessage', 'sendDocument', 'editMessageText'].includes(m[2])
     ? { message_id: ++messageId, chat: { id: body.chat_id } }
     : true;
   send({ ok: true, result });

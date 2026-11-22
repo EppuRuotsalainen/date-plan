@@ -17,7 +17,7 @@ const d1 = (sql) => {
   return JSON.parse(out.slice(out.indexOf('[')))[0].results;
 };
 const [eppu, sam] = d1('SELECT id, name, token_ver FROM members ORDER BY is_admin DESC, created_at');
-d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0`); // clean slate
+d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0, lang = NULL`); // clean slate (Finnish default)
 const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: eppu.id, ver: eppu.token_ver });
 const SAM_TG = { id: 7001, first_name: 'Sam', language_code: 'fi' };
 const EPPU_TG = { id: 7002, first_name: 'Eppu', language_code: 'fi' };
@@ -61,9 +61,13 @@ test('opt-in: admin invite → /start <code> links her Telegram (one-time)', asy
   assert.match(inv.data.url, /^https:\/\/t\.me\/dates_test_bot\?start=[A-Za-z0-9]{32}$/);
   inviteCode = inv.data.url.split('start=')[1];
   assert.equal(d1(`SELECT COUNT(*) AS n FROM tg_invites WHERE code_hash = '${inviteCode}'`)[0].n, 0, 'only the hash is stored');
+  const ready = await call('POST', '/api/plans', { token: EPPU, body: quickPlan });
+  await call('POST', `/api/plans/${ready.data.plan.id}/ready`, { token: EPPU, body: { ready: true } });
   await reset();
   await msg(SAM_TG, '/start ' + inviteCode);
   const cs = await calls();
+  const linkedNotice = to(cs, vars.TG_CHAT_ID)[0];
+  assert.match(linkedNotice?.body.text || '', /<b>Sam yhdisti Telegramin<\/b>\nSinulla on \d+ valmi(s|sta) suunnitelma/);
   const welcome = to(cs, 7001)[0];
   assert.match(welcome.body.text, /Hei Sam/);
   assert.ok(welcome.body.reply_markup.inline_keyboard[0][0].web_app.url.includes('?tg=1'));
@@ -143,7 +147,10 @@ test('callback spoofing: unknown user and the creator cannot vote', async () => 
 
 test('multi-question plan → DM with Open (Mini App) only; answer via Mini App', async () => {
   await reset();
-  const id = await publish(bigPlan);
+  const c = await call('POST', '/api/plans', { token: EPPU, body: bigPlan });
+  const id = c.data.plan.id;
+  const pub = await call('POST', `/api/plans/${id}/publish`, { token: EPPU, body: {} });
+  assert.equal(pub.data.delivered, true, 'publish reports the Telegram DM');
   const dm = to(await calls(), 7001)[0];
   const kb = dm.body.reply_markup.inline_keyboard;
   assert.equal(kb.length, 1);
@@ -198,7 +205,10 @@ test('/stop stops DMs (web link still works); /start resumes', async () => {
   await msg(SAM_TG, '/stop');
   assert.match(to(await calls(), 7001)[0].body.text, /ei enempää viestejä/);
   await reset();
-  const id = await publish(quickPlan);
+  const c = await call('POST', '/api/plans', { token: EPPU, body: quickPlan });
+  const id = c.data.plan.id;
+  const pub = await call('POST', `/api/plans/${id}/publish`, { token: EPPU, body: {} });
+  assert.equal(pub.data.delivered, false, 'publish reports no Telegram delivery');
   assert.equal(to(await calls(), 7001).length, 0, 'no DM after /stop');
   const sam2 = await signToken(vars.TOKEN_SECRET, { memberId: sam.id, ver: sam.token_ver });
   assert.equal((await call('GET', `/api/plans/${id}`, { token: sam2 })).status, 200, 'web link works');

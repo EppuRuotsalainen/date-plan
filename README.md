@@ -96,7 +96,7 @@ You can always set or replace any secret by hand with `npx wrangler secret put N
    - asks you to message the bot, then reads your **chat id** from that message (`getUpdates`)
    - stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` with `wrangler secret put`
    - registers the webhook `APP_URL/tg/webhook`, the `/start` and `/stop` commands, and the chat menu button that opens the Mini App
-3. Put the bot username in `wrangler.jsonc` → `vars.BOT_USERNAME`, then run `npx wrangler deploy`.
+3. Optional: put the bot username in `wrangler.jsonc` → `vars.BOT_USERNAME` and deploy. If it's empty, the Worker looks it up once with `getMe`.
 
 You can re-run the script at any time, for example to rotate the webhook secret or after changing `APP_URL`.
 
@@ -106,7 +106,8 @@ You can re-run the script at any time, for example to rotate the webhook secret 
    1. In the app, open **⚙ Settings** and tap **Telegram invite** next to her name.
    2. Send her the `t.me/<bot>?start=<code>` link. The code works once and expires after 7 days.
    3. When she taps **Start** in Telegram, her Telegram account is linked to her member. That tap counts as her approval.
-2. **New plans** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
+   4. You then get a Telegram notice ("Sam yhdisti Telegramin") with the number of ready drafts waiting to be sent.
+2. **Plans you send** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
 3. **Single-question plans** (exactly one time slot, e.g. "Free Friday 18:00?") also get inline ✅ Yes / ❔ Maybe / ❌ No buttons.
    - Her first tap counts as Send.
    - Later taps count as edits, which give you one delayed "updated" notice.
@@ -115,6 +116,37 @@ You can re-run the script at any time, for example to rotate the webhook secret 
 4. **Lock-in:** she gets a DM with the date card and an **Add to calendar** button. The bot then sends the `.ics` file into the chat.
 5. **Stopping DMs:** `/stop` turns DMs off and `/start` turns them back on. Her web link always keeps working.
 6. **Same for you:** create an invite for yourself. From then on your notices arrive as DMs with an **Open** button (Mini App) instead of a link containing a token.
+
+## Drafts and sending
+
+- **Saving:** the builder only saves. **Tallenna** stores a draft, and nothing is shared or sent.
+- **Sending:** a draft is sent only when you tap **Lähetä**, either in the plan view or in the overview's ⋯ menu.
+- **Valmis drafts:** mark drafts **valmis** with the switch in the plan view or from the ⋯ menu. **Lähetä kaikki valmiit (N)** in the overview sends all of them at once.
+- **Before sending, the app warns you if:**
+  - an "answer by" date or any time slot is already in the past;
+  - her Telegram isn't connected or she has used `/stop`. You can still send, and the app then offers her web link to share yourself: the plan link for one plan, her main link for several.
+- **When sending:** the server drops incomplete rows (empty options, times without a date or start), fills an empty title with the default, and validates strictly. A draft with nothing answerable can't be sent.
+
+## Staging
+
+A separate copy for end-to-end testing: the `dates-staging` Worker, the `dates-staging` D1 database, its own secrets and a Telegram test bot. Same code, deployed with `--env staging`.
+
+```bash
+npm run staging:migrate      # wrangler d1 migrations apply dates-staging --remote --env staging
+npm run staging:deploy       # wrangler deploy --env staging
+npm run staging:setup        # node scripts/setup.mjs init --remote --env staging (pair + links)
+npm run staging:telegram     # node scripts/telegram-setup.mjs --env staging (test bot token, hidden prompt)
+npm run staging:wipe         # delete all staging data (asks you to type "wipe"; staging only)
+```
+
+- **Config:** everything for staging is under `env.staging` in `wrangler.jsonc`.
+- **Crons:** staging uses 2 cron triggers, so the account uses 4 of its 5.
+- **Limits:** staging and production share the account's free daily limits.
+- **Script flags:** `setup.mjs` and `telegram-setup.mjs` accept `--env staging`.
+
+**Playing both roles:** you link your own Telegram to the **Sam** member and use the Eppu web link as yourself. The full step-by-step test script is in [docs/STAGING.md](docs/STAGING.md).
+
+**Wiping:** `npm run staging:wipe` deletes every row in the staging database and keeps the schema. Then run `npm run staging:setup` for a fresh pair and new links. The wipe script refuses to run unless both the environment and the database names contain "staging".
 
 ## Local development
 

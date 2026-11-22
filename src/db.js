@@ -36,8 +36,8 @@ export async function getResponses(DB, planId) {
 
 export async function listPlans(DB, pairId, memberId) {
   const { results } = await DB.prepare(
-    `SELECT p.id, p.title, p.lang, p.state, p.creator_id, p.answer_by, p.confirmed, p.confirmed_start,
-            p.created_at, p.updated_at,
+    `SELECT p.id, p.title, p.lang, p.state, p.ready, p.creator_id, p.answer_by, p.confirmed, p.confirmed_start,
+            p.created_at, p.updated_at, CASE WHEN p.state = 'draft' THEN p.body END AS draft_body,
             r.status AS r_status, r.updated_at AS r_updated_at, r.sent_at AS r_sent_at,
             (r.answers IS NOT NULL AND r.answers != '{}') AS r_has_answers
      FROM plans p
@@ -68,15 +68,23 @@ export const updatePlanContent = (DB, p) =>
      RETURNING rev`,
   ).bind(p.id, p.rev, p.lang, p.title, p.body, p.answerBy || null, p.now).first('rev');
 
-export function publishPlan(DB, planId, responderIds, now) {
+/** draft → open with the cleaned content; creates the empty response rows. */
+export function publishPlan(DB, planId, responderIds, now, title, body) {
   return DB.batch([
-    DB.prepare(`UPDATE plans SET state = 'open', updated_at = ?2 WHERE id = ?1 AND state = 'draft'`).bind(planId, now),
+    DB.prepare(`UPDATE plans SET state = 'open', ready = 0, title = ?3, body = ?4, rev = rev + 1, updated_at = ?2 WHERE id = ?1 AND state = 'draft'`).bind(planId, now, title, body),
     ...responderIds.map((mid) =>
       DB.prepare(
         `INSERT OR IGNORE INTO responses (plan_id, member_id, answers, status, updated_at) VALUES (?1, ?2, '{}', 'in_progress', ?3)`,
       ).bind(planId, mid, now)),
   ]);
 }
+
+export const setReady = (DB, id, ready) =>
+  DB.prepare(`UPDATE plans SET ready = ?2 WHERE id = ?1 AND state = 'draft' RETURNING ready`).bind(id, ready ? 1 : 0).first('ready');
+
+export const countReadyDrafts = (DB, pairId, creatorId) =>
+  DB.prepare(`SELECT COUNT(*) AS n FROM plans WHERE pair_id = ?1 AND creator_id = ?2 AND state = 'draft' AND ready = 1`)
+    .bind(pairId, creatorId).first('n');
 
 export const deletePlan = (DB, id) =>
   DB.batch([

@@ -5,6 +5,14 @@ import { fmtSlot } from '../../public/js/shared/fmt.js';
 import { buildIcs } from '../../public/js/shared/ics.js';
 import { answerableQuestions } from '../../public/js/shared/plan.js';
 
+let cachedUsername = null;
+/** Bot username: the BOT_USERNAME var, else looked up once via getMe (so staging needs no config edit). */
+export async function botUsername(env) {
+  if (env.BOT_USERNAME) return env.BOT_USERNAME;
+  if (!cachedUsername && env.TG_BOT_TOKEN) cachedUsername = (await tg(env, 'getMe', {}))?.result?.username || null;
+  return cachedUsername;
+}
+
 export const canDm = (env, m) => !!(m?.tg_chat_id && m.tg_dm && env.TG_BOT_TOKEN);
 
 export const VOTE = { y: 'yes', m: 'maybe', n: 'no' };

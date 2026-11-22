@@ -19,7 +19,7 @@ async function loadMe() {
   app.partner = r.partner;
   app.tz = r.tz;
   app.scope = r.scope;
-  app.botUsername = r.botUsername;
+  app.telegramBot = r.telegramBot;
   app.lang = r.me.lang || detectLang();
   document.documentElement.lang = app.lang;
   if (r.scope === '*' && app.token) lsSet('main', app.token);
@@ -66,7 +66,7 @@ async function route() {
       const data = await api('GET', `/api/plans/${encodeURIComponent(p)}`);
       if (my !== routing) return;
       app.startPlan = null;
-      if (data.role === 'creator' && (data.plan.state === 'draft' || v === 'edit') && ['draft', 'open'].includes(data.plan.state)) {
+      if (data.role === 'creator' && v === 'edit' && ['draft', 'open'].includes(data.plan.state)) {
         return renderBuilder(root, data.plan);
       }
       return renderPlan(root, data);

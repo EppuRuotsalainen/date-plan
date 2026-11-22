@@ -1,5 +1,5 @@
 // Plan builder (mobile-first). Autosaves drafts; publishing validates strictly on the server.
-import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver, shareLink } from '../ui.js';
+import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver } from '../ui.js';
 import { api, errorText } from '../api.js';
 import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
@@ -230,16 +230,14 @@ export async function renderBuilder(root, existing, template = null) {
     v.el.querySelector('.preview-banner button')?.focus();
   }
 
-  async function publish(btn) {
-    const body = cleanBody(draft.body);
-    if (!body.questions.some((q) => q.options.length)) { toast(t('b.needsContent')); return; }
+  /** Save as a draft and go to the plan view (sending happens there, when I choose). */
+  async function saveDraft(btn) {
     btn.disabled = true;
     try {
       await saver.settle();
-      const d = { lang: draft.lang, title: draft.title.trim() || tp('b.headlinePh'), body };
-      await saveNow(d);
-      const r = await api('POST', `/api/plans/${planId}/publish`, {});
-      await shareLink(t, { title: t('app.title'), text: tp('b.shareText', { title: d.title }), url: r.shareUrl });
+      await saveNow(payload());
+      saved.set('saved');
+      toast(t('b.savedDraft'));
       go({ p: planId }, { replace: true });
     } catch (e) {
       toast(errorText(t, e));
@@ -255,12 +253,12 @@ export async function renderBuilder(root, existing, template = null) {
   // ---------- render ----------
   function render(focus = null) {
     const header = h('header', { class: 'topbar' },
-      iconBtn('back', t('common.back'), async () => { await saver.flush(); planId && state !== 'draft' ? go({ p: planId }) : go({}); }),
+      iconBtn('back', t('common.back'), async () => { await saver.flush(); planId ? go({ p: planId }) : go({}); }),
       h('span', { class: 'topbar-title' }, existing ? t('b.editTitle') : t('b.newTitle')),
       saved.el);
     const cards = qs().map((q, i) => (q.kind === 'time' ? timeCard(q, i) : choiceCard(q, i)));
-    const publishBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => (state === 'draft' ? publish(publishBtn) : done()) },
-      state === 'draft' ? [icon('share'), t('b.publish')] : [icon('check'), t('common.close')]);
+    const publishBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => (state === 'draft' ? saveDraft(publishBtn) : done()) },
+      state === 'draft' ? [icon('check'), t('b.save')] : [icon('check'), t('common.close')]);
     fill(main,
       header,
       state === 'open' && h('p', { class: 'notice' }, t('c.editWarn')),

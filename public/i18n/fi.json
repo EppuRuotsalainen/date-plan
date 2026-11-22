@@ -103,8 +103,6 @@
   "b.ideas": "Ideoita",
   "b.removeQuestion": "Poista kysymys",
   "b.preview": "Esikatsele",
-  "b.publish": "Jaa suunnitelma",
-  "b.publishShort": "Jaa",
   "b.needsContent": "Lisää ensin vähintään yksi aika tai vaihtoehto.",
   "b.previewBanner": "Esikatselu – tältä suunnitelma näyttää: {name}",
   "b.closePreview": "Sulje esikatselu",
@@ -211,6 +209,51 @@
   "tg.help": "Treffiehdotukset tulevat tänne. /stop – lopeta viestit · /start – viestit takaisin",
   "err.title": "Hups",
   "tg.menu": "Avaa",
+  "status.ready": "Valmis",
+  "b.save": "Tallenna",
+  "b.savedDraft": "Tallennettu luonnoksiin",
+  "c.send": "Lähetä",
+  "c.markReady": "Merkitse valmiiksi",
+  "c.unmarkReady": "Poista valmis-merkintä",
+  "c.contents": "Sisältö",
+  "c.draftHint": "Luonnos – {name} ei näe tätä ennen kuin lähetät sen.",
+  "c.readyHint": "Valmis lähetettäväksi – {name} ei näe tätä ennen kuin lähetät sen.",
+  "ov.sendReady": {
+    "one": "Lähetä valmis suunnitelma",
+    "other": "Lähetä kaikki valmiit ({n})"
+  },
+  "send.noTgTitle": "{name} ei ole vielä yhdistänyt Telegramia",
+  "send.dmOffTitle": "{name} on keskeyttänyt Telegram-viestit",
+  "send.noTgBody": "Suunnitelma lähetetään, mutta Telegram-viestiä ei mene. Voit jakaa verkkolinkin itse.",
+  "send.noTgBodyMany": {
+    "one": "Suunnitelma lähetetään, mutta Telegram-viestiä ei mene. Voit jakaa verkkolinkin itse.",
+    "other": "{n} suunnitelmaa lähetetään, mutta Telegram-viestejä ei mene. Voit jakaa verkkolinkin itse."
+  },
+  "send.withLink": "Lähetä ja jaa linkki",
+  "send.pastTitle": "Osa päivämääristä on jo mennyt",
+  "send.pastAnswerBy": "vastausaika {date} on mennyt",
+  "send.pastSlots": {
+    "one": "1 aika on mennyt: {list}",
+    "other": "{n} aikaa on mennyt: {list}"
+  },
+  "send.anyway": "Lähetä silti",
+  "send.doneTg": {
+    "one": "Lähetetty Telegramiin",
+    "other": "{n} suunnitelmaa lähetetty Telegramiin"
+  },
+  "send.done": {
+    "one": "Lähetetty",
+    "other": "{n} suunnitelmaa lähetetty"
+  },
+  "send.failed": "Lähetys epäonnistui: {title}",
+  "send.shareTitle": "Jaa linkki",
+  "n.tgLinked": "{name} yhdisti Telegramin",
+  "n.tgLinkedReady": {
+    "one": "Sinulla on 1 valmis suunnitelma lähetettävänä.",
+    "other": "Sinulla on {n} valmista suunnitelmaa lähetettävänä."
+  },
+  "n.tgLinkedNone": "Voit nyt lähettää suunnitelmia.",
+  "n.openApp": "Avaa sovellus",
   "starter.activities": [
     "Illallinen ulkona",
     "Leffailta",

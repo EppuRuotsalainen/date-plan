@@ -3,6 +3,7 @@ import { h, fill, icon, brandIcon, iconBtn, toast, confirmDialog, dialog, shareL
 import { api, errorText } from '../api.js';
 import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
 import { fmtSlot, todayIn } from '../shared/fmt.js';
+import { sendPlans } from '../send.js';
 
 const ORDER = ['action', 'toAnswer', 'upcoming', 'open', 'drafts', 'past'];
 
@@ -65,11 +66,22 @@ export async function renderOverview(root) {
     const choice = await dialog({
       title: p.title || t('ov.untitled'),
       buttons: [
+        p.state === 'draft' && { label: t('c.send'), value: 'send', cls: 'primary' },
+        p.state === 'draft' && { label: t(p.ready ? 'c.unmarkReady' : 'c.markReady'), value: 'ready', cls: 'ghost' },
         { label: t('common.duplicate'), value: 'dup', cls: 'ghost' },
         { label: t('common.delete'), value: 'del', cls: 'ghost danger-text' },
         { label: t('common.close'), value: 'close' },
-      ],
+      ].filter(Boolean),
     });
+    if (choice === 'send' && await sendPlans(t, [p])) load();
+    if (choice === 'ready') {
+      try {
+        const r = await api('POST', `/api/plans/${p.id}/ready`, { ready: !p.ready });
+        p.ready = r.ready; p.status = r.ready ? 'ready' : 'draft';
+        lsSet(cacheKey, plans);
+        render();
+      } catch (e) { toast(errorText(t, e)); }
+    }
     if (choice === 'dup') go({ p: 'new', from: p.id });
     if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm', { title: p.title || t('ov.untitled') }), ok: t('common.delete'), danger: true })) {
       try {
@@ -89,6 +101,7 @@ export async function renderOverview(root) {
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(p);
     }
+    if (groups.has('drafts')) groups.get('drafts').sort((a, b) => (b.ready - a.ready) || (b.updatedAt - a.updatedAt));
     if (groups.has('upcoming')) groups.get('upcoming').sort((a, b) => (a.confirmed.date + a.confirmed.start).localeCompare(b.confirmed.date + b.confirmed.start));
     fill(main,
       h('header', { class: 'ov-head' },
@@ -100,7 +113,17 @@ export async function renderOverview(root) {
       plans.length === 0 && h('p', { class: 'empty' }, app.me.canPropose ? t('ov.empty') : t('ov.emptyAnswerer')),
       ORDER.filter((g) => groups.has(g)).map((g) => h('section', { class: 'ov-group' },
         h('h2', { class: 'ov-group-title' }, t('ov.group.' + g)),
+        g === 'drafts' && sendReadyButton(groups.get(g)),
         h('ul', { class: 'plan-list' }, groups.get(g).map(row)))));
+  }
+
+  function sendReadyButton(drafts) {
+    const ready = drafts.filter((p) => p.ready && p.isCreator);
+    if (!ready.length || app.scope !== '*') return null;
+    return h('button', { type: 'button', class: 'btn primary send-ready', onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { if (await sendPlans(t, ready)) await load(); } finally { render(); }
+    } }, icon('send'), t('ov.sendReady', { n: ready.length }));
   }
 }
 
@@ -118,10 +141,10 @@ async function settings(t) {
 
   const linkRow = (label, member) => h('div', { class: 'link-row' },
     h('span', {}, label),
-    app.botUsername && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
+    app.telegramBot && h('span', { class: 'muted small-text' }, member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
     h('div', { class: 'link-row-btns' },
       !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
-      app.botUsername && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member) }, icon('send'), t('set.tgInvite')),
+      app.telegramBot && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member) }, icon('send'), t('set.tgInvite')),
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
 
   const body = h('div', { class: 'settings' },

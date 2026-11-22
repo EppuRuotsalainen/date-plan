@@ -1,4 +1,5 @@
 // Plan document helpers shared by the browser and the Worker.
+import { todayIn, zonedToUtc } from './fmt.js';
 
 export const LIMITS = {
   bodyBytes: 16384, questions: 10, options: 12, timeSlots: 14,
@@ -64,8 +65,18 @@ export function normalizeLink(s) {
 }
 
 /** Overview status derived from plan state + the answerer's response. */
-export function derivedStatus(state, responseStatus, hasAnswers) {
-  if (state === 'draft' || state === 'confirmed' || state === 'cancelled') return state;
+export function derivedStatus(state, responseStatus, hasAnswers, ready = false) {
+  if (state === 'draft') return ready ? 'ready' : 'draft';
+  if (state === 'confirmed' || state === 'cancelled') return state;
   if (responseStatus === 'final' || responseStatus === 'updated') return responseStatus;
   return hasAnswers ? 'in_progress' : 'waiting';
+}
+
+/** Things that are already in the past (warned about before sending). */
+export function pastIssues(body, tz, now = Date.now()) {
+  const today = todayIn(tz, now);
+  const answerByPast = !!(body?.answerBy && body.answerBy < today);
+  const tq = body?.questions?.find((q) => q.kind === 'time');
+  const pastSlots = (tq?.options || []).filter((o) => o.date && o.start && zonedToUtc(o.date, o.start, tz) < now);
+  return { answerByPast, pastSlots };
 }
