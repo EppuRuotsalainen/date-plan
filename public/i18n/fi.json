@@ -405,5 +405,8 @@
   "d.downloadIcs": "Lataa .ics-tiedosto",
   "d.calIcs": "Apple / Outlook (.ics)",
   "d.calGoogle": "Google-kalenteri",
-  "set.inviteValidNew": "Uusi kutsu voimassa {when} asti"
+  "set.inviteValidNew": "Uusi kutsu voimassa {when} asti",
+  "cal.hint": "Jos kalenteri ei auennut, napauta painiketta.",
+  "cal.invalid": "Linkki ei ole voimassa.",
+  "cal.back": "Avaa NEIPAlle?"
 }

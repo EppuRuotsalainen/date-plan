@@ -1,7 +1,8 @@
 // Calendar pieces that need no server: token domains, the bot button fallback, Google link format.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { registerHooks } from 'node:module';
 import { signIcsToken, verifyIcsToken, signCardToken, verifyCardToken, signToken, verifyToken } from '../src/token.js';
 
@@ -36,10 +37,26 @@ test('bot "Lisää kalenteriin": URL button with an https app URL, file callback
   const env = { TOKEN_SECRET: SECRET, APP_URL: 'https://dates.example.workers.dev' };
   const her = { id: 'member0002', token_ver: 3 };
   const kb = await dateKeyboard(t, env, null, plan, her);
-  assert.match(kb.inline_keyboard[0][0].url, /^https:\/\/dates\.example\.workers\.dev\/ics\/i1\.[^/]+\.ics$/);
-  assert.deepEqual(await verifyIcsToken(SECRET, kb.inline_keyboard[0][0].url.split('/ics/')[1].slice(0, -4)), { planId: plan.id, ver: 3, kind: 'a' }, "her copy, tied to her token version");
+  // via the static landing page; the token is in the fragment (never sent to the server by /cal)
+  const m = /^https:\/\/dates\.example\.workers\.dev\/cal#t=(i1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22})&l=fi$/.exec(kb.inline_keyboard[0][0].url);
+  assert.ok(m, kb.inline_keyboard[0][0].url);
+  assert.deepEqual(await verifyIcsToken(SECRET, m[1]), { planId: plan.id, ver: 3, kind: 'a' }, "her copy, tied to her token version");
   const local = await dateKeyboard(t, { ...env, APP_URL: 'http://localhost:8787' }, null, plan, her);
   assert.equal(local.inline_keyboard[0][0].callback_data, `ics:${plan.id}`, 'no https URL → send the file');
   const cancelled = await dateKeyboard(t, env, null, { ...plan, state: 'cancelled' }, her);
   assert.equal(cancelled.inline_keyboard.length, 1, 'no calendar button on a cancelled plan');
+});
+
+test('no subscription-calendar scheme links anywhere in the app or the Worker', () => {
+  const scheme = 'web' + 'cal'; // split so this test file doesn't match itself
+  const bad = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(js|mjs|html|json|css|md)$/.test(e.name) && readFileSync(p, 'utf8').toLowerCase().includes(scheme)) bad.push(p);
+    }
+  };
+  for (const d of ['src', 'public', 'scripts']) walk(new URL(`../${d}`, import.meta.url).pathname);
+  assert.deepEqual(bad, []);
 });

@@ -405,5 +405,8 @@
   "d.downloadIcs": "Download .ics file",
   "d.calIcs": "Apple / Outlook (.ics)",
   "d.calGoogle": "Google Calendar",
-  "set.inviteValidNew": "New invite valid until {when}"
+  "set.inviteValidNew": "New invite valid until {when}",
+  "cal.hint": "If your calendar didn't open, tap the button.",
+  "cal.invalid": "This link isn't valid.",
+  "cal.back": "Open NEIPAlle?"
 }

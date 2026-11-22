@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFF8EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1A0F15" media="(prefers-color-scheme: dark)">
+  <title>NEIPAlle?</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/js/cal.js" defer></script>
+</head>
+<body>
+  <!-- Calendar landing page: /cal#t=<calendar token>&l=fi|en[&b=<bot username>]. Static (no Worker
+       request); the token stays in the fragment until the browser itself opens /ics/<token>.ics.
+       Styles come only from /app.css (our CSP allows no inline styles). -->
+  <main class="page center cal-landing">
+    <img src="/icon.svg" alt="" width="72" height="72" class="cal-icon">
+    <h1>NEIPAlle?</h1>
+    <p id="cal-hint" class="muted">Jos kalenteri ei auennut, napauta painiketta.</p>
+    <a id="cal-add" class="btn primary" href="#" hidden>Lisää kalenteriin</a>
+    <a id="cal-back" class="cal-back" href="/">Avaa NEIPAlle?</a>
+  </main>
+</body>
+</html>

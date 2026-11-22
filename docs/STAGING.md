@@ -297,10 +297,10 @@ The button opens the calendar file served by the app (`/ics/…`), so phones sho
    ✔ The iOS "Add to Calendar" view opens with the event; tapping **Add** saves it. The app page stays where it was.
 2. **iPhone, Mini App** (Sam in the test bot): open the locked plan with **Avaa**, tap **Lisää kalenteriin**.
 
-   ✔ Safari opens (outside Telegram) with the add-event view.
-3. **iPhone, bot button**: in the "🍻 Sovittu!" message, tap **Lisää kalenteriin**.
+   ✔ Your browser opens a short NEIPAlle? page (`/cal`), which immediately shows the single-event "Add to Calendar" preview (not "Add Subscription Calendar"). If it doesn't, the page's **Lisää kalenteriin** button opens it.
+3. **iPhone, bot button**: in a new "🍻 Sovittu!" message, tap **Lisää kalenteriin**.
 
-   ✔ The link opens (Telegram may ask to open it) and shows the add-event view. Tapping an old message's button from before this update still sends the file into the chat.
+   ✔ Same as above: the `/cal` page, then the event preview. Tapping an old message's button from before the calendar update still sends the file into the chat.
 4. **Android** (if available), browser and Mini App: tap **Lisää kalenteriin**.
 
    ✔ Google Calendar's "new event" opens with title, time, place and the plan link in the description. **Lataa .ics-tiedosto** under it downloads the file.

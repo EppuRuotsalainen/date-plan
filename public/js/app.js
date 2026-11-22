@@ -23,6 +23,7 @@ async function loadMe() {
   app.tz = r.tz;
   app.scope = r.scope;
   app.telegramBot = r.telegramBot;
+  app.botUsername = r.botUsername || null;
   app.defaultLang = r.defaultLang;
   app.lang = r.me.lang || detectLang();
   document.documentElement.lang = app.lang;

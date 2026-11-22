@@ -220,3 +220,12 @@ test('"Uusi linkki" for a member revokes that member\'s calendar links only', as
     d1(`UPDATE members SET token_ver = 1 WHERE id = 'cardTestSam'`);
   }
 });
+
+test('calendar landing page /cal is a static page (token only in the fragment)', async () => {
+  const r = await fetch(BASE + '/cal');
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.ok(html.includes('/js/cal.js') && html.includes('noindex'));
+  const js = await (await fetch(BASE + '/js/cal.js')).text();
+  assert.ok(js.includes('location.hash') && js.includes('/ics/'), 'reads the token from the fragment and opens /ics/…');
+});

@@ -96,6 +96,9 @@ P.keikkaDraft = await make(INV('kd', 'Keikalle joulukuussa?', 'Liput myynnissä 
 // public card link for the locked invite; a current Telegram invite for Sam (Settings shows its expiry)
 const CARD_URL = (await api(EPPU, 'POST', `/api/plans/${P.sauna}/card-link`, {})).url;
 await api(EPPU, 'POST', '/api/invites', { memberId: 'samSample01', replace: true });
+// the calendar landing page for her copy of the locked invite, as the bot / Mini App link it
+const herIcs = new URL((await api(SAM, 'GET', `/api/plans/${P.sauna}`)).icsUrl);
+const CAL_URL = `${BASE}/cal#t=${herIcs.pathname.slice('/ics/'.length, -'.ics'.length)}&l=fi`;
 console.log('seeded', P);
 
 // ---------- screenshots ----------
@@ -210,6 +213,14 @@ for (const scheme of ['light', 'dark']) {
   await pp.waitForSelector('.datecard');
   await pp.waitForTimeout(350);
   await pp.screenshot({ path: `${OUT}21-public-card-${scheme}.png` });
+
+  // calendar landing page (/cal): the .ics request is answered with 204 so the page stays visible
+  await pp.route('**/ics/**', (route) => route.fulfill({ status: 204 }));
+  await pp.goto('about:blank');
+  await pp.goto(CAL_URL);
+  await pp.waitForSelector('#cal-add:not([hidden])');
+  await pp.waitForTimeout(500);
+  await pp.screenshot({ path: `${OUT}22-calendar-page-${scheme}.png` });
   await pctx.close();
 
   // Mini App (her, inside Telegram, Telegram theme)

@@ -44,6 +44,13 @@ for (const scheme of ['light', 'dark']) {
       await run('reschedule-form');
     }
   }
+  // calendar landing page (static /cal); the .ics navigation is answered with 204 so the page stays
+  await p.route('**/ics/**', (route) => route.fulfill({ status: 204 }));
+  const ics = new URL((await (await fetch(`${BASE}/api/plans/${id('Saunailta la?')}`, { headers: { authorization: 'Bearer ' + A } })).json()).icsUrl);
+  await p.goto('about:blank'); await p.goto(`${BASE}/cal#t=${ics.pathname.slice(5, -4)}&l=fi`);
+  await p.waitForSelector('#cal-add:not([hidden])'); await p.waitForTimeout(500);
+  await run('calendar-page');
+  await p.unroute('**/ics/**');
   await p.goto('about:blank'); await p.goto(`${BASE}/#k=${E}`); await p.waitForSelector('.plan-row');
   await p.locator('.ov-head .icon-btn').click(); await p.waitForSelector('dialog .settings'); await run('settings');
   await ctx.close();

@@ -28,6 +28,17 @@ export async function icsUrl(env, origin, plan, kind, member = null) {
   return `${baseUrl(env, origin)}/ics/${await signIcsToken(env.TOKEN_SECRET, { planId: plan.id, ver, kind })}.ics`;
 }
 
+/**
+ * The calendar landing page (static /cal) for a calendar file: the token rides in the fragment, so
+ * it reaches the server only with the browser's own /ics request. Used where another app hands the
+ * link to the browser (bot URL button, Mini App openLink): iOS then shows the single-event preview.
+ */
+export const calPageUrl = (icsLink, lang, bot = '') => {
+  const u = new URL(icsLink);
+  const token = ICS_PATH.exec(u.pathname)[1];
+  return `${u.origin}/cal#t=${token}&l=${lang === 'en' ? 'en' : 'fi'}${bot ? `&b=${bot}` : ''}`;
+};
+
 export async function icsFile(req, env, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed');
   const ip = req.headers.get('cf-connecting-ip') || 'local';

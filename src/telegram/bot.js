@@ -3,7 +3,7 @@ import { tg, tgUpload } from './api.js';
 import { escHtml, baseUrl, miniAppUrl } from '../messages.js';
 import { fmtSlot } from '../../public/js/shared/fmt.js';
 import { buildIcs, icsFileName } from '../../public/js/shared/ics.js';
-import { icsUrl } from '../ics.js';
+import { icsUrl, calPageUrl } from '../ics.js';
 import { answerableQuestions, inviteParts, slotPlace, slotLink } from '../../public/js/shared/plan.js';
 
 let cachedUsername = null;
@@ -117,7 +117,7 @@ export async function dateKeyboard(t, env, origin, plan, member) {
   const rows = [];
   if (plan.state === 'confirmed') {
     rows.push([/^https:\/\//.test(baseUrl(env, origin))
-      ? { text: t('tg.addToCal'), url: await icsUrl(env, origin, plan, 'a', member) }
+      ? { text: t('tg.addToCal'), url: calPageUrl(await icsUrl(env, origin, plan, 'a', member), plan.lang, await botUsername(env)) } // via the /cal landing page
       : { text: t('tg.addToCal'), callback_data: `ics:${plan.id}` }]);
   }
   rows.push([openButton(t, env, origin, plan.id)]);

@@ -4,7 +4,7 @@ import { signToken } from './token.js';
 import { baseUrl } from './messages.js';
 import * as db from './db.js';
 import { tFor, memberLang } from './i18n.js';
-import { setMenuButton } from './telegram/bot.js';
+import { setMenuButton, botUsername } from './telegram/bot.js';
 
 const pub = (m) => ({ id: m.id, name: m.name });
 
@@ -25,6 +25,7 @@ export async function getMe(ctx) {
     scope: ctx.scope,
     via: ctx.via,
     telegramBot: !!ctx.env.TG_BOT_TOKEN,
+    botUsername: ctx.env.TG_BOT_TOKEN ? await botUsername(ctx.env).catch(() => null) : null, // for "back to the bot" links
     defaultLang: ctx.env.DEFAULT_LANG || 'fi',
   });
 }
