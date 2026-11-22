@@ -21,6 +21,12 @@ const d1 = (sql) => {
   const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'dates', '--local', '--json', '--command', sql], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   return JSON.parse(out.slice(out.indexOf('[')))[0].results;
 };
+// Every run adds plans to the local test pair; keep it well under the 300-plans-per-pair cap
+// (local test database only): above 200, drop all but the newest 100.
+d1(`DELETE FROM plans WHERE pair_id IN (SELECT pair_id FROM plans GROUP BY pair_id HAVING COUNT(*) > 200)
+      AND id NOT IN (SELECT id FROM plans p2 WHERE p2.pair_id = plans.pair_id ORDER BY created_at DESC LIMIT 100);
+    DELETE FROM responses WHERE plan_id NOT IN (SELECT id FROM plans);
+    DELETE FROM tg_messages WHERE plan_id NOT IN (SELECT id FROM plans);`);
 const members = d1('SELECT id, name, token_ver, can_propose FROM members ORDER BY is_admin DESC, created_at');
 const [eppu, sam] = members;
 d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0`); // Telegram tests may have linked them
