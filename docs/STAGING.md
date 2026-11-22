@@ -267,6 +267,27 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ "Uusi aika:" shows 📍 Meillä, the shared 🔗 link and 📝 the note.
 6. An invite: its Paikka / Linkki work as before (they're the plan's shared place and link).
 
+## K. Public card link (locked plans)
+
+1. As Eppu, open a locked plan and tap **Jaa** on the gold card.
+
+   ✔ The share text is "NEIPAlle? · {title}" with the time on the next line. The link ends in `#c=c1.…` (no `k=`).
+2. Open the link in a private window (or send it to yourself and open it on another device).
+
+   ✔ Only the "Sovittu!" card: title, time, place, link, the activity on its own line (if it was locked with one) and **Lisää kalenteriin**. No names ("Seurana …"), no description, notes or answers, no other plans, no buttons to change anything.
+
+   ✔ **Lisää kalenteriin** downloads `{title}.ics`; opening it updates the same calendar event as Sam's.
+3. Open the link in the browser where your own link is saved, then go back to your app.
+
+   ✔ The card shows; your own app still opens normally afterwards.
+4. **⋯ → Jaa linkki**: this is still Sam's personal plan link (`#k=…&p=…`).
+5. **⋯ → Uusi jakolinkki**, confirm.
+
+   ✔ "Uusi jakolinkki luotu" and the share sheet opens with a new link. The old link now shows "Linkki ei ole voimassa".
+6. **Peru suunnitelma**, then open the current card link.
+
+   ✔ A grey "Peruttu" card with the title and time only: no place, no link, no calendar button.
+
 ## Wipe staging and start over
 
 ```bash

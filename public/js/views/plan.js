@@ -46,7 +46,8 @@ function topBar(t, title, showBack = true, extra = null) {
 
 // ---------------- date card ----------------
 
-export function dateCard({ t, plan, partnerName, actions }) {
+/** activityLine: plan title as the heading and the activity on its own line (public card). */
+export function dateCard({ t, plan, partnerName, actions, activityLine = false }) {
   const c = plan.confirmed;
   const cancelled = plan.state === 'cancelled';
   const lang = t.lang;
@@ -55,7 +56,8 @@ export function dateCard({ t, plan, partnerName, actions }) {
     bubblesSvg(),
     h('div', { class: 'dc-body' },
       h('p', { class: 'dc-eyebrow' }, cancelled ? t('d.cancelledTitle') : t('d.title')),
-      h('h1', { class: 'dc-what' }, c.activity || plan.title),
+      h('h1', { class: 'dc-what' }, activityLine ? plan.title : c.activity || plan.title),
+      activityLine && c.activity && h('p', { class: 'dc-activity' }, c.activity),
       h('p', { class: 'dc-when' }, icon('calendar'), fmtSlot(t, lang, c, { long: true })),
       c.place && h('p', { class: 'dc-line' }, icon('pin'), c.place),
       c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
@@ -110,10 +112,12 @@ async function addToCalendar(t, plan, partnerName) {
   downloadFile(icsFileName(t, plan.title), ics, 'text/calendar;charset=utf-8');
 }
 
-async function shareConfirmed(t, plan) {
+/** Locked card "Jaa": the public read-only card link (no member identity). rotate = revoke + new. */
+async function shareConfirmed(t, plan, { rotate = false } = {}) {
   try {
-    const { shareUrl } = await api('GET', `/api/plans/${plan.id}/share`);
-    await shareLink(t, { title: t('app.title'), text: t('d.shareText', { title: plan.title, when: fmtSlot(t, t.lang, plan.confirmed) }), url: shareUrl });
+    const { url } = await api('POST', `/api/plans/${plan.id}/card-link`, { rotate });
+    if (rotate) toast(t('c.newCardLinkDone'));
+    await shareLink(t, { title: t('app.title'), text: t('d.shareText', { title: plan.title, when: fmtSlot(t, t.lang, plan.confirmed) }), url });
   } catch (e) { toast(errorText(t, e)); }
 }
 
@@ -417,16 +421,21 @@ function creatorView(root, initial, t) {
   }
 
   async function moreMenu(plan) {
+    const locked = plan.state === 'confirmed' || plan.state === 'cancelled';
     const choice = await dialog({
       title: plan.title,
       buttons: [
         (plan.state === 'open' || plan.state === 'draft') && { label: t('c.edit'), value: 'edit', cls: 'ghost' },
+        locked && { label: t('c.shareAgain'), value: 'personal', cls: 'ghost' }, // her personal plan link
+        locked && { label: t('c.newCardLink'), value: 'newCard', cls: 'ghost' },
         { label: t('common.duplicate'), value: 'dup', cls: 'ghost' },
         { label: t('common.delete'), value: 'del', cls: 'ghost danger-text' },
         { label: t('common.close'), value: 'close', cls: '' },
       ].filter(Boolean),
     });
     if (choice === 'edit') go({ p: plan.id, v: 'edit' });
+    if (choice === 'personal') sharePlan(plan);
+    if (choice === 'newCard' && await confirmDialog(t, { title: t('c.newCardLinkConfirm'), ok: t('c.newCardLink') })) shareConfirmed(t, plan, { rotate: true });
     if (choice === 'dup') go({ p: 'new', from: plan.id });
     if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm', { title: plan.title }), ok: t('common.delete'), danger: true })) {
       try { await api('DELETE', `/api/plans/${plan.id}`); toast(t('ov.deleted')); go({}); } catch (e) { toast(errorText(t, e)); }

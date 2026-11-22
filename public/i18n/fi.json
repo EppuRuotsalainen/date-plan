@@ -172,7 +172,7 @@
   "d.cancelledTitle": "Peruttu",
   "d.addToCal": "Lisää kalenteriin",
   "d.share": "Jaa",
-  "d.shareText": "NEIPAlle? · Sovittu: {title}, {when}",
+  "d.shareText": "NEIPAlle? · {title}\n{when}",
   "d.with": "Seurana {name}",
   "d.answers": "Näytä vastaukset",
   "ics.with": "Seurana {name}",
@@ -391,5 +391,10 @@
   "status.new": "Uusi",
   "b.advanced": "Lisäasetukset",
   "b.onlyThisTime": "Vain tälle ajalle",
-  "b.sharedHint": "Paikka ja linkki koskevat kaikkia aikoja. Poikkeukset kunkin ajan kohdassa ”Vain tälle ajalle”."
+  "b.sharedHint": "Paikka ja linkki koskevat kaikkia aikoja. Poikkeukset kunkin ajan kohdassa ”Vain tälle ajalle”.",
+  "c.newCardLink": "Uusi jakolinkki",
+  "c.newCardLinkConfirm": "Luodaanko uusi jakolinkki? Vanha jakolinkki lakkaa toimimasta heti.",
+  "c.newCardLinkDone": "Uusi jakolinkki luotu",
+  "pub.invalidTitle": "Linkki ei ole voimassa",
+  "pub.invalidBody": "Linkki on vanhentunut tai virheellinen."
 }

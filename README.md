@@ -44,6 +44,7 @@ test/                   API, security and Telegram tests (node:test, no dependen
 - **Scope:**
   - Main links have scope `*`.
   - **Share** links that the app sends are scoped to a single plan, so a forwarded link exposes only that plan.
+  - **Public card links** (the **Jaa** button on a locked plan, `#c=…`) carry no member identity: a separately signed token (`c1.…`, its own HMAC domain) that opens only that plan's "Sovittu!" card (title, time, place, link, the locked activity, calendar file) via `GET /api/card`, never answers, notes or names. The endpoint is per-IP rate limited and checks the signature before any database read. **⋯ → Uusi jakolinkki** revokes it (the plan's `shareVer` goes up). A cancelled plan's card shows only "Peruttu". Her personal plan link is under **⋯ → Jaa linkki**.
 - **Roles are not built into the data model.** Who is the creator and who answers is decided per plan. `members.can_propose` controls who may create plans: in v1 you can and she can't, and v2 can simply turn it on for her.
 - **Inside the Telegram Mini App** there is no token at all. Identity comes from Telegram's signed `initData`, which the Worker verifies with HMAC using the bot token and rejects when older than 24 h.
 

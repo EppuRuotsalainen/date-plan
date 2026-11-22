@@ -538,3 +538,6 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 
 /* programmatically focused headings/containers (tabindex=-1): focus for screen readers, no ring */
 [tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
+
+/* public card: the locked activity on its own line under the title */
+.dc-activity { font-weight: 750; font-size: 1.15rem; margin-top: -4px; }

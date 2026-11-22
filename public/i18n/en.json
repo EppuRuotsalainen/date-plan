@@ -172,7 +172,7 @@
   "d.cancelledTitle": "Cancelled",
   "d.addToCal": "Add to calendar",
   "d.share": "Share",
-  "d.shareText": "NEIPAlle? · It's on: {title}, {when}",
+  "d.shareText": "NEIPAlle? · {title}\n{when}",
   "d.with": "With {name}",
   "d.answers": "See answers",
   "ics.with": "With {name}",
@@ -391,5 +391,10 @@
   "status.new": "New",
   "b.advanced": "More settings",
   "b.onlyThisTime": "Only for this time",
-  "b.sharedHint": "Place and link apply to all times. Exceptions go under “Only for this time” on each time."
+  "b.sharedHint": "Place and link apply to all times. Exceptions go under “Only for this time” on each time.",
+  "c.newCardLink": "New share link",
+  "c.newCardLinkConfirm": "Create a new share link? The old share link stops working right away.",
+  "c.newCardLinkDone": "New share link created",
+  "pub.invalidTitle": "This link isn't valid",
+  "pub.invalidBody": "It has expired or been replaced."
 }

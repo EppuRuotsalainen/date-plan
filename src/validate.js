@@ -119,6 +119,8 @@ export function validatePlan(input, { strict }) {
   if (place) out.body.place = place;
   const sharedLink = link(b.link, 'link');
   if (sharedLink) out.body.link = sharedLink;
+  // public card link version: kept through edits/reschedules so a revoked link stays revoked
+  if (Number.isInteger(b.shareVer) && b.shareVer > 1 && b.shareVer < 1e6) out.body.shareVer = b.shareVer;
   if (invite) { out.body.type = 'invite'; out.body.autoConfirm = b.autoConfirm === true; }
   return out;
 }

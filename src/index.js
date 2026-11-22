@@ -7,6 +7,7 @@ import * as me from './me.js';
 import { runCron } from './cron.js';
 import { handleWebhook } from './telegram/webhook.js';
 import * as tgRoutes from './telegram/routes.js';
+import * as card from './card.js';
 
 const PID = '([A-Za-z0-9]{12})';
 const MID = '([A-Za-z0-9]{8,24})';
@@ -22,6 +23,7 @@ const ROUTES = [
   ['POST', `/api/plans/${PID}/publish`, plans.publish],
   ['POST', `/api/plans/${PID}/ready`, plans.setReady],
   ['GET', `/api/plans/${PID}/share`, plans.share],
+  ['POST', `/api/plans/${PID}/card-link`, card.cardLink],
   ['PUT', `/api/plans/${PID}/response`, plans.saveResponse],
   ['POST', `/api/plans/${PID}/send`, plans.send],
   ['POST', `/api/plans/${PID}/confirm`, plans.confirm],
@@ -51,6 +53,7 @@ export default {
     try {
       if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, exec, url);
       if (!url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
+      if (url.pathname === '/api/card') return await card.publicCard(req, env); // public, no member auth
       const { handler, params } = match(req.method, url.pathname);
       const ctx = await authenticate(req, env);
       ctx.exec = exec;

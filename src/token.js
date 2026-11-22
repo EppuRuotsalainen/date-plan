@@ -93,3 +93,35 @@ export function randomId(len = 12) {
   }
   return s;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Public card links: read-only, no member identity.
+// Format:  c1.<base64url("planId:shareVer")>.<base64url(HMAC-SHA256(secret, "card.v1."+payload)[0..16])>
+// A different prefix and MAC domain ("card.v1.") than member tokens ("tok.v1."), so neither kind
+// can ever be accepted as the other. Revoke by bumping the plan's shareVer.
+const CARD_RE = /^c1\.([A-Za-z0-9_-]{8,60})\.([A-Za-z0-9_-]{22})$/;
+const CARD_PAYLOAD_RE = /^([A-Za-z0-9]{12}):(\d{1,6})$/;
+
+export async function signCardToken(secret, { planId, ver }) {
+  checkSecret(secret);
+  if (!/^[A-Za-z0-9]{12}$/.test(planId) || !(ver >= 1)) throw new Error('bad card claim');
+  const p = b64url(enc.encode(`${planId}:${ver | 0}`));
+  const mac = (await hmac(secret, 'card.v1.' + p)).slice(0, 16);
+  return `c1.${p}.${b64url(mac)}`;
+}
+
+/** Returns { planId, ver } or null. Never touches storage. */
+export async function verifyCardToken(secret, token) {
+  checkSecret(secret);
+  if (typeof token !== 'string' || token.length > 120) return null;
+  const m = CARD_RE.exec(token);
+  if (!m) return null;
+  let given;
+  try { given = b64urlDecode(m[2]); } catch { return null; }
+  const expected = (await hmac(secret, 'card.v1.' + m[1])).slice(0, 16);
+  if (!safeEqual(given, expected)) return null;
+  let payload;
+  try { payload = dec.decode(b64urlDecode(m[1])); } catch { return null; }
+  const p = CARD_PAYLOAD_RE.exec(payload);
+  return p ? { planId: p[1], ver: +p[2] } : null;
+}

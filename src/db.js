@@ -106,6 +106,13 @@ export const confirmPlan = (DB, p) =>
 export const setPlanBody = (DB, id, body, now) =>
   DB.prepare(`UPDATE plans SET body = ?2, rev = rev + 1, updated_at = ?3 WHERE id = ?1`).bind(id, body, now).run();
 
+/** Revoke the public card link: shareVer + 1 inside the plan's JSON (no column, no migration). */
+export const bumpShareVer = (DB, id, now) =>
+  DB.prepare(
+    `UPDATE plans SET body = json_set(body, '$.shareVer', COALESCE(json_extract(body, '$.shareVer'), 1) + 1), updated_at = ?2
+     WHERE id = ?1 RETURNING json_extract(body, '$.shareVer') AS v`,
+  ).bind(id, now).first('v');
+
 export const cancelPlan = (DB, id, now) =>
   DB.prepare(
     `UPDATE plans SET state = 'cancelled', confirm_seq = confirm_seq + 1, updated_at = ?2

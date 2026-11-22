@@ -83,6 +83,7 @@ export function cleanBody(body) {
   };
   if (body.place) out.place = body.place;
   if (body.link) out.link = body.link;
+  if (body.shareVer) out.shareVer = body.shareVer;
   if (isInvite(body)) { out.type = 'invite'; out.autoConfirm = !!body.autoConfirm; }
   return out;
 }

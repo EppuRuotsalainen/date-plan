@@ -3,6 +3,7 @@
 //   #k=<token>&p=<planId>    plan (answer form / live answers / date card)
 //   #k=…&p=new[&from=<id>]   builder (new / duplicate)
 //   #k=…&p=<id>&v=edit       builder (edit)
+//   #c=<card token>          public read-only "Sovittu!" card (no member identity)
 // Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
 import { api, setAuth, errorText } from './api.js';
 import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go } from './state.js';
@@ -11,6 +12,7 @@ import { renderOverview } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
 import { renderPlan } from './views/plan.js';
 import { initKeyboard } from './keyboard.js';
+import { renderPublicCard } from './views/card.js';
 
 const root = document.getElementById('app');
 
@@ -41,6 +43,8 @@ async function route() {
   const my = ++routing;
   runCleanup();
   const hp = hashParams();
+  // Public card link (#c=…): read-only, no member identity; never touches stored member links.
+  if (hp.get('c')) return renderPublicCard(root, hp.get('c'));
   const k = hp.get('k');
   const p = hp.get('p') || app.startPlan;
   const v = hp.get('v');
