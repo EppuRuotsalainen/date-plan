@@ -87,7 +87,7 @@ async function secret({ create = false } = {}) {
 
 async function printLinks(s, members) {
   const base = appUrl();
-  console.log('\nPersonal links (keep them private – anyone with a link can act as that person):\n');
+  console.log('\nPersonal links (keep them private: anyone with a link can act as that person):\n');
   for (const m of members) {
     const tok = await signToken(s, { memberId: m.id, ver: m.token_ver, scope: '*' });
     console.log(`  ${m.name}${m.is_admin ? ' (admin)' : ''}:\n  ${base}/#k=${tok}\n`);

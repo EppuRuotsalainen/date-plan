@@ -281,7 +281,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .sendbar {
   position: sticky; bottom: 0; z-index: 5; margin: 4px -16px 0;
   padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, transparent, var(--bg) 22%);
+  background: var(--bg); /* opaque: the status line never sits on top of content */
 }
 .sendbar-inner { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .send-btn { width: 100%; }
@@ -420,7 +420,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .actionbar {
   position: sticky; bottom: 0; z-index: 5; margin: 0 -16px;
   padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, transparent, var(--bg) 25%);
+  background: var(--bg);
 }
 .actionbar-inner { display: flex; gap: 8px; }
 .actionbar-inner .btn { flex: 1; }
@@ -526,3 +526,15 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 /* shared place/link: builder (top of the time card) and her view (top of the times card) */
 .shared-where { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .shared-meta { margin: 2px 0 10px; }
+
+/* bottom bars: opaque, with a short fade drawn above them (outside the bar) */
+.sendbar::before, .actionbar::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -18px; height: 18px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+}
+/* while the on-screen keyboard is up (a text field has focus), the bars join the page flow */
+.kb-open .sendbar, .kb-open .actionbar { position: static; }
+.kb-open .sendbar::before, .kb-open .actionbar::before { display: none; }
+
+/* programmatically focused headings/containers (tabindex=-1): focus for screen readers, no ring */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }

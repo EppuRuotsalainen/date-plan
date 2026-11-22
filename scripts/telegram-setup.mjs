@@ -88,5 +88,5 @@ await tg('setMyCommands', { language_code: 'en', commands: [{ command: 'start', 
 await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');
 console.log(`  ✓ webhook: ${info.url}`);
-console.log(`\nDone. Optional: set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc${CFG.env ? ` (env.${CFG.env})` : ''} – the Worker can also look it up itself.`);
+console.log(`\nDone. Optional: set "BOT_USERNAME": "${bot.username}" in wrangler.jsonc${CFG.env ? ` (env.${CFG.env})` : ''}. The Worker can also look it up itself.`);
 console.log('Then create Telegram invites from the app (⚙ → Telegram invite).');

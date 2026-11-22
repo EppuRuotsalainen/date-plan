@@ -72,7 +72,7 @@ export async function sendPlans(t, plans) {
   }
   if (failed.length) {
     const [p, e] = failed[0];
-    toast(`${t('send.failed', { title: p.title || t('ov.untitled') })} – ${sendErrorText(t, e)}`, 5000);
+    toast(`${t('send.failed', { title: p.title || t('ov.untitled') })}. ${sendErrorText(t, e)}`, 5000);
   }
   if (!sent) return 0;
 

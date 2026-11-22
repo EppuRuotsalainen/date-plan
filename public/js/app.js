@@ -10,6 +10,7 @@ import { h, brandIcon } from './ui.js';
 import { renderOverview } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
 import { renderPlan } from './views/plan.js';
+import { initKeyboard } from './keyboard.js';
 
 const root = document.getElementById('app');
 
@@ -95,6 +96,7 @@ async function boot() {
     const { initTelegram } = await import('./telegram.js');
     await initTelegram(qs);
   }
+  initKeyboard();
   addEventListener('hashchange', route);
   route();
 }

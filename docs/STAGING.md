@@ -79,7 +79,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ The bot replies "Hei Sam! Yhdistetty…". The chat's menu button says **Avaa**.
 3. In the same chat, Eppu's notice arrives.
 
-   ✔ **"Sam yhdisti Telegramin"** — "Sinulla on 3 valmista suunnitelmaa lähetettävänä."
+   ✔ **"Sam yhdisti Telegramin"**, then "Sinulla on 3 valmista suunnitelmaa lähetettävänä."
 4. Reopen **⚙ Asetukset**.
 
    ✔ It shows "✓ Telegram yhdistetty" for Sam.
@@ -131,7 +131,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 
 1. In the Mini App, tap **Muuta vastauksia** and change one answer.
 
-   ✔ The status line says "Muutokset tallennettu – Eppu saa tiedon pian".
+   ✔ The status line says "Muutokset tallennettu. Eppu saa tiedon pian.".
 2. Make a second change within a minute.
 
    ✔ Eppu's view shows **Päivitetty**. After 2–4 minutes **one** "Sam muutti vastauksiaan…" notice arrives, not two.
@@ -228,7 +228,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ The popup says it can't be changed anymore.
 7. **Mini App path:** send another invite (auto-confirm on), open it with **Avaa** in Telegram.
 
-   ✔ Time card, the buttons in a column, "Valitse vastaus – se lähtee heti." and "Kyllä-vastaus lukitsee ajan saman tien."
+   ✔ Time card, the buttons in a column, "Valitse vastaus. Se lähtee heti." and "Jos valitset ”…”, aika sovitaan saman tien."
 
    ✔ Tap Ehkä: "Lähetetty · voit vaihtaa vastausta…". Tap Kyllä: the view switches to the gold "Sovittu!" card.
 8. As Eppu, open a locked invite.

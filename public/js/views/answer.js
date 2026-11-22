@@ -278,7 +278,7 @@ export function renderAnswer(opts) {
     sentTitle,
     h('p', {}, t('a.sentBody', { name })),
     h('button', { type: 'button', class: 'btn', onclick: () => { sentView.hidden = true; form.hidden = false; scrollTo(0, 0); } }, icon('edit'), t('a.edit')));
-  function showSent() { form.hidden = true; sentView.hidden = false; scrollTo(0, 0); sentTitle.focus(); }
+  function showSent() { form.hidden = true; sentView.hidden = false; scrollTo(0, 0); sentTitle.focus({ focusVisible: false }); }
 
   const el = h('main', { class: 'page answer' + (preview ? ' is-preview' : ''), lang },
     preview && h('div', { class: 'preview-banner' },
