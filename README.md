@@ -1,6 +1,6 @@
 # NEIPAlle?
 
-A tiny, free, self-hosted date planner for two. One person proposes times, activities and custom questions. The other answers with a few taps; every tap saves instantly. Send makes the answer final and notifies the proposer, who then locks in the date. Both see an "it's a date" card with an **Add to calendar** button. Telegram handles notifications and, optionally, the whole answering flow (bot DMs, inline buttons, Mini App).
+A tiny, free, self-hosted planner for two. By default a plan is an **invite**: one time (with place and link) and the proposer's own answer buttons ("Kyllä, tulen mukaan!", …), each tagged yes / maybe / no. With auto-confirm on, a yes-tagged answer locks the plan in at once. **+ Lisää kysymys** turns a plan into a poll with several times, activities and custom questions; the other person answers with a few taps (every tap saves instantly), Send makes the answer final and notifies the proposer, who then locks it in. Both see a "Sovittu!" card with an **Add to calendar** button. Telegram handles notifications and, optionally, the whole answering flow (bot DMs, inline buttons, Mini App).
 
 - **Stack:** one Cloudflare Worker (static assets + JSON API + Telegram webhook + cron), Cloudflare D1 (SQLite), and vanilla HTML/CSS/JS with no framework and no build step.
 - **Cost:** designed for the Workers **Free** plan with no payment method. Limits fail closed and nothing is ever billed (see [Free-tier limits](#free-tier-limits)).
@@ -108,7 +108,7 @@ You can re-run the script at any time, for example to rotate the webhook secret 
    3. When she taps **Start** in Telegram, her Telegram account is linked to her member. That tap counts as her approval.
    4. You then get a Telegram notice ("Sam yhdisti Telegramin") with the number of ready drafts waiting to be sent.
 2. **Plans you send** arrive as a DM with an **Open plan** button. It launches the page as a Telegram Mini App, with no browser switch and no token in the link.
-3. **Single-question plans** (exactly one time slot, e.g. "Free Friday 18:00?") also get inline ✅ Yes / ❔ Maybe / ❌ No buttons.
+3. **Invites** get the proposer's own answer buttons in the chat, one per row (no emoji, so labels keep their width; labels are max 40 characters and shown in full after answering). Older one-time polls (exactly one time slot) keep inline ✅ Yes / ❔ Maybe / ❌ No buttons.
    - Her first tap counts as Send.
    - Later taps count as edits, which give you one delayed "updated" notice.
    - The message updates to show her choice.

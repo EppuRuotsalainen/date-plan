@@ -39,6 +39,8 @@ export async function listPlans(DB, pairId, memberId) {
     `SELECT p.id, p.title, p.lang, p.state, p.ready, p.creator_id, p.answer_by, p.confirmed, p.confirmed_start,
             p.created_at, p.updated_at, CASE WHEN p.state = 'draft' THEN p.body END AS draft_body,
             r.status AS r_status, r.updated_at AS r_updated_at, r.sent_at AS r_sent_at,
+            CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN p.body END AS invite_body,
+            CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN r.answers END AS r_answers,
             (r.answers IS NOT NULL AND r.answers != '{}') AS r_has_answers
      FROM plans p
      LEFT JOIN responses r ON r.plan_id = p.id AND r.member_id != p.creator_id
@@ -97,8 +99,12 @@ export const confirmPlan = (DB, p) =>
   DB.prepare(
     `UPDATE plans SET state = 'confirmed', confirmed = ?2, confirmed_start = ?3,
             confirm_seq = confirm_seq + 1, confirmed_at = ?4, updated_at = ?4
-     WHERE id = ?1 RETURNING confirm_seq`,
-  ).bind(p.id, p.confirmed, p.start, p.now).first('confirm_seq');
+     WHERE id = ?1 AND (?5 = 0 OR state = 'open') RETURNING confirm_seq`,
+  ).bind(p.id, p.confirmed, p.start, p.now, p.onlyIfOpen ? 1 : 0).first('confirm_seq');
+
+/** Invite reschedule: the plan's single time moves with the lock-in. */
+export const setPlanBody = (DB, id, body, now) =>
+  DB.prepare(`UPDATE plans SET body = ?2, rev = rev + 1, updated_at = ?3 WHERE id = ?1`).bind(id, body, now).run();
 
 export const cancelPlan = (DB, id, now) =>
   DB.prepare(

@@ -1,7 +1,7 @@
 // Builds notification messages (Telegram HTML + plain text) in the recipient's language.
 import { tFor, memberLang } from './i18n.js';
 import { fmtSlot } from '../public/js/shared/fmt.js';
-import { questionLabel } from '../public/js/shared/plan.js';
+import { questionLabel, isInvite, chosenReply } from '../public/js/shared/plan.js';
 import { signToken } from './token.js';
 
 export const escHtml = (s) =>
@@ -32,6 +32,14 @@ export async function openTarget(env, origin, member, planId) {
 
 export function answerSummary(t, lang, body, answers) {
   const lines = [];
+  if (isInvite(body)) {
+    // Invite: her button with its tag icon (the tag must be visible in my notices).
+    const r = chosenReply(body, answers);
+    lines.push(r ? `${ICON[r.tag]} ${escHtml(r.label)}` : '▫️');
+    const other = answers?.[body.questions[0]?.id]?.other;
+    if (other) lines.push(`<i>${t('n.own')}:</i> ${escHtml(other)}`);
+    return lines.join('\n');
+  }
   for (const q of body.questions) {
     if (!q.options.length && !q.allowOther) continue;
     const a = answers?.[q.id];
@@ -58,6 +66,20 @@ export async function responseNotice(env, origin, { kind, plan, body, recipient,
   const t = tFor(lang);
   const head = t({ sent: 'n.sent', resent: 'n.resent', updated: 'n.updated' }[kind], { name: escHtml(responder.name), title: escHtml(plan.title) });
   const html = `<b>${head}</b>\n\n${answerSummary(t, lang, body, answers)}`;
+  return finish(t, html, plain(head), await openTarget(env, origin, recipient, plan.id));
+}
+
+/** Invite auto-confirmed by her yes-tagged button: one combined notice instead of "vastasi" + lock-in. */
+export async function autoConfirmedNotice(env, origin, { plan, recipient, responder, reply }) {
+  const lang = memberLang(env, recipient);
+  const t = tFor(lang);
+  const c = typeof plan.confirmed === 'string' ? JSON.parse(plan.confirmed) : plan.confirmed;
+  const head = t('n.autoConfirmed', { title: escHtml(plan.title) });
+  const html = [
+    `<b>${head}</b>`,
+    t('n.autoConfirmedBy', { name: escHtml(responder.name), answer: `${ICON[reply.tag]} ${escHtml(reply.label)}` }),
+    `🗓 ${escHtml(fmtSlot(t, lang, c))}`,
+  ].join('\n');
   return finish(t, html, plain(head), await openTarget(env, origin, recipient, plan.id));
 }
 

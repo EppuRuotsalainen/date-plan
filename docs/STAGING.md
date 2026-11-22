@@ -18,8 +18,8 @@ Both run on the same Cloudflare account, so they share the Free plan's daily lim
 - **You as Eppu:** use the **Eppu staging link** in a browser. Don't connect Eppu's Telegram in staging.
 - **You as Sam:** connect **your own Telegram** to the **Sam** member with an invite. In Telegram you're then Sam: the bot DMs and the Mini App identify you as her.
 - **Eppu's notifications** go to `TG_CHAT_ID`, which `telegram-setup` sets to your chat with the test bot. Both roles' bot messages therefore land **in the same chat**:
-  - **Sam's side:** messages starting with "🍺 Eppu ehdottaa…" or "🍻 Treffit sovittu!", the ✅ ❔ ❌ buttons, and **Avaa** buttons that open the Mini App.
-  - **Eppu's side:** "Sam vastasi…", "Sam muutti vastauksiaan…" and "Sam yhdisti Telegramin". Their **Avaa suunnitelma** buttons open Eppu's web view in the browser.
+  - **Sam's side:** messages starting with "🍺 Eppu ehdottaa:", "🍻 Sovittu!", "Uusi aika:" or "Peruttu:", the answer buttons, and **Avaa** buttons that open the Mini App.
+  - **Eppu's side:** "Sam vastasi…", "Sam muutti vastauksiaan…", "🍻 Sovittu: …" and "Sam yhdisti Telegramin". Their **Avaa suunnitelma** buttons open Eppu's web view in the browser.
 - **One Telegram account can belong to only one member.** If you also connected yourself as Eppu, Sam would be disconnected.
 
 ## 0. One-time setup
@@ -47,20 +47,23 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 
 ## A. Draft several plans (as Eppu, browser)
 
-1. **Uusi suunnitelma**, then fill in "Perjantai-ilta?":
-   - 2–3 times (use the quick-add chips)
-   - two activities from the ideas
-   - one custom question from "Kysymysideoita"
+1. **Uusi suunnitelma**. It opens as an **invite**: Aika, Vastausnapit and "Sovi automaattisesti Kyllä-vastauksesta". Fill in "Perjantai-ilta?", then turn it into a poll:
+   - tap **+ Lisää kysymys** and confirm ("Suunnitelmasta tulee kysely…")
+
+     ✔ The answer buttons disappear; you now have the time card and an empty question.
+   - add 1–2 more times (use the quick-add chips)
+   - tap **+ Tekeminen** and add two activities from the ideas
+   - fill the empty question from "Kysymysideoita" (or delete it)
    - **Tallenna**
 
    ✔ You land on the plan view with a **Luonnos** badge and the note "Sam ei näe tätä…". Nothing arrives in Telegram.
-2. **Uusi suunnitelma**, "Vapaa pe 18.00?":
-   - keep exactly **one** time
-   - remove the "Tekeminen" question (trash icon)
+2. **Uusi suunnitelma**, "Vapaa pe 18.00?", kept as an invite:
+   - keep the default buttons
+   - turn **off** "Sovi automaattisesti Kyllä-vastauksesta" (you'll lock this one in yourself in F)
    - **Tallenna**, then turn on **Merkitse valmiiksi**
 
    ✔ The badge changes to **Valmis**.
-3. A third plan, "Vanha aika": one time with **yesterday's date**. **Tallenna**, then go back to the overview, open its **⋯** menu and choose **Merkitse valmiiksi**.
+3. A third plan (an invite is fine), "Vanha aika": a time with **yesterday's date**. **Tallenna**, then go back to the overview, open its **⋯** menu and choose **Merkitse valmiiksi**.
 4. Mark "Perjantai-ilta?" ready too, from the ⋯ menu or the switch.
 
    ✔ The overview shows three **Valmis** drafts and a **Lähetä kaikki valmiit (3)** button.
@@ -90,21 +93,21 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ A toast says "3 suunnitelmaa lähetetty Telegramiin". No link dialog appears, because she's reachable.
 2. Check Telegram.
 
-   ✔ Three DMs start with "🍺 Eppu ehdottaa treffejä:".
+   ✔ Three DMs start with "🍺 Eppu ehdottaa:" and the plan title in bold on the next line.
 
-   ✔ "Vapaa pe 18.00?" has ✅ Kyllä / ❔ Ehkä / ❌ Ei buttons plus **Avaa**. The others have only **Avaa**.
+   ✔ "Vapaa pe 18.00?" shows 🗓 the time, then three buttons, one per row and without emoji: "Kyllä, tulen mukaan!", "Ehkä, kerron myöhemmin", "En pääse, mulla on muuta", and **Avaa suunnitelma**. "Perjantai-ilta?" has only **Avaa**.
 3. Check the overview.
 
    ✔ The three plans are under "Odottaa vastausta".
 
 ## D. Answer as Sam
 
-1. **Chat buttons:** on "Vapaa pe 18.00?", tap **✅ Kyllä**.
+1. **Chat buttons:** on "Vapaa pe 18.00?", tap **Kyllä, tulen mukaan!**.
 
-   ✔ A small popup says "Tallennettu ✓". The message gains "Vastauksesi: ✅ Kyllä", and the chosen button is marked ●.
+   ✔ A small popup says "Tallennettu ✓". The message gains "Vastauksesi: Kyllä, tulen mukaan!", and the chosen button is marked ●.
 
-   ✔ Within seconds Eppu's notice arrives: **"Sam vastasi: ”Vapaa pe 18.00?”"** with the summary.
-2. Tap **❔ Ehkä**.
+   ✔ Within seconds Eppu's notice arrives: **"Sam vastasi: ”Vapaa pe 18.00?”"** with "✅ Kyllä, tulen mukaan!". The plan is **not** locked (auto-confirm is off for this one).
+2. Tap **Ehkä, kerron myöhemmin**.
 
    ✔ The message updates. No notice comes immediately; **after 2–4 minutes** "Sam muutti vastauksiaan…" arrives.
 3. **Mini App:** on "Perjantai-ilta?", tap **Avaa**.
@@ -135,37 +138,37 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 
 ## F. Lock in and .ics (as Eppu)
 
-1. Open "Perjantai-ilta?" in the browser and go to **Lukitse treffit**. Pick a time, an activity and a note, then tap **Lukitse treffit**.
+1. Open "Perjantai-ilta?" in the browser and go to **Lukitse**. Pick a time, an activity and a note, then tap **Lukitse**.
 
-   ✔ The gold "Treffit sovittu!" card appears.
+   ✔ The gold "Sovittu!" card appears.
 2. Check Telegram (Sam).
 
-   ✔ "🍻 Treffit sovittu!" arrives with 🗓 time, 📍 place, 🔗 link and 📝 note, plus **Lisää kalenteriin** and **Avaa** buttons.
+   ✔ "🍻 Sovittu!" arrives, then **Perjantai-ilta?** in bold, "Tekeminen: …", 🗓 time, 📍 place, 🔗 link and 📝 note, plus **Lisää kalenteriin** and **Avaa** buttons.
 3. Tap **Lisää kalenteriin**.
 
-   ✔ The bot sends `treffit.ics`. Open it: the time is correct (Helsinki), the title is "Treffit: …", and there are reminders 1 day and 2 h before.
+   ✔ The bot sends `perjantai-ilta.ics`. Open it: the time is correct (Helsinki), the title is "Perjantai-ilta?", the activity is in the description, and there are reminders 1 day and 2 h before.
 4. In the Mini App, open the plan and tap **Lisää kalenteriin** on the card.
 
    ✔ It says "Lähetetty Telegram-keskusteluusi", and the file appears in the chat.
 5. In Eppu's browser, tap **Lisää kalenteriin**.
 
-   ✔ It downloads `treffit.ics`.
-6. Lock in "Vapaa pe 18.00?" too.
+   ✔ It downloads `perjantai-ilta.ics`.
+6. Lock in "Vapaa pe 18.00?" too. The lock-in has no time picker (an invite has one time): add a note and tap **Lukitse**.
 
-   ✔ Its original DM loses the ✅ ❔ ❌ buttons; only **Avaa** remains.
+   ✔ Its original DM loses the answer buttons; only **Avaa suunnitelma** remains. Sam gets "🍻 Sovittu!".
 
 ## G. Reschedule and cancel (as Eppu)
 
-1. On the date card, tap **Vaihda aikaa**, pick another time, then **Tallenna uusi aika**.
+1. On "Perjantai-ilta?"'s card, tap **Vaihda aikaa**, pick another time, then **Tallenna uusi aika**. (Invites are rescheduled by editing their one time: see I.9.)
 
-   ✔ Sam gets "Treffeille uusi aika".
+   ✔ Sam gets "Uusi aika:", then **Perjantai-ilta?** in bold, with the new time, the same activity and the note.
 
    ✔ Opening the new `.ics` updates the same calendar event, because it has the same UID and a higher SEQUENCE. Behaviour varies by calendar app.
-2. Tap **Peru treffit** and confirm.
+2. Tap **Peru suunnitelma** and confirm ("Perutaanko ”Perjantai-ilta?”?").
 
-   ✔ The card turns grey with strikethrough ("Treffit peruttiin").
+   ✔ The card turns grey with strikethrough ("Peruttu").
 
-   ✔ Sam gets "Treffit peruttiin: …".
+   ✔ Sam gets "Peruttu:", then **Perjantai-ilta?** in bold.
 
 ## H. Optional: /stop and the web link fallback
 
@@ -181,6 +184,70 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
 4. Send `/start`.
 
    ✔ It replies "Viestit ovat taas päällä." and the menu button stays **Avaa**.
+
+## I. Invites (one time, your own answer buttons)
+
+1. As Eppu: **Uusi suunnitelma**, "Leffaan perjantaina?", description "Dune 3 Tennarissa".
+   - Aika: tap a quick chip, then set an end time.
+   - Paikka "Tennispalatsi", Linkki `finnkino.fi` (it becomes `https://finnkino.fi/` when you leave the field).
+   - Vastausnapit: tap each preset under **Pohjat** and see the buttons change. Finish with **Perus**.
+   - Change a button's type (Kyllä / Ehkä / Ei): its color follows.
+   - Set every button to Ehkä or Ei.
+
+     ✔ "Ainakin yhden napin pitää olla Kyllä-tyyppiä." appears. Set one back to Kyllä.
+   - Type a label over 30 characters.
+
+     ✔ "Voi lyhentyä Telegramissa (31/40)" appears; you can't type past 40.
+   - Switch the plan language to EN and back.
+
+     ✔ Preset buttons follow the language; buttons you've edited stay as typed.
+   - **+ Lisää nappi** (max 4); trash is disabled at 2 buttons.
+   - Keep **Sovi automaattisesti Kyllä-vastauksesta** on.
+   - **Esikatsele**: the time card and the buttons, tapping says it's only a preview.
+   - **Tallenna**, then **Lähetä**.
+2. Check Telegram (Sam).
+
+   ✔ One message: "🍺 Eppu ehdottaa:", **Leffaan perjantaina?**, the description, 📍 Tennispalatsi, 🔗 link, 🗓 time, then one button per row with no emoji, then **Avaa suunnitelma**. A long label is cut with "…" but shows in full after you pick it.
+3. Tap **Ehkä, kerron myöhemmin**.
+
+   ✔ "Vastauksesi: Ehkä, kerron myöhemmin", ● on that button. Eppu gets "Sam vastasi…" with "❔ Ehkä, kerron myöhemmin".
+
+   ✔ Eppu's overview shows the row under "Sinun vuorosi" with her answer as the subtitle (yellow dot).
+4. Tap **En pääse, mulla on muuta** within 2 minutes.
+
+   ✔ Nothing immediately; Eppu's view shows **Päivitetty**.
+5. Before the 2 minutes are up, tap **Kyllä, tulen mukaan!**.
+
+   ✔ The message's buttons disappear except **Avaa suunnitelma**, and it shows "Vastauksesi: Kyllä, tulen mukaan!".
+
+   ✔ Sam gets "🍻 Sovittu!", **Leffaan perjantaina?**, 🗓 📍 🔗, plus **Lisää kalenteriin**. The .ics is `leffaan-perjantaina.ics` with the title "Leffaan perjantaina?".
+
+   ✔ Eppu gets exactly **one** notice: "🍻 Sovittu: ”Leffaan perjantaina?”", "Sam vastasi: ✅ Kyllä, tulen mukaan!" and the time. No "muutti" notice arrives later.
+6. Tap any old button again.
+
+   ✔ The popup says it can't be changed anymore.
+7. **Mini App path:** send another invite (auto-confirm on), open it with **Avaa** in Telegram.
+
+   ✔ Time card, the buttons in a column, "Valitse vastaus – se lähtee heti." and "Kyllä-vastaus lukitsee ajan saman tien."
+
+   ✔ Tap Ehkä: "Lähetetty · voit vaihtaa vastausta…". Tap Kyllä: the view switches to the gold "Sovittu!" card.
+8. As Eppu, open a locked invite.
+
+   ✔ The answers card shows the time and her button label in the tag color. The date card has **Lisää kalenteriin**, **Jaa**, **Vaihda aikaa** and **Peru suunnitelma**.
+9. **Reschedule the invite** ("Leffaan perjantaina?"): tap **Vaihda aikaa**.
+
+   ✔ The form shows the current date, start, end, place and link, plus the note. There's no time picker list.
+   - Change the date and start, change the place, and enter a link without `https://` (it's completed when you leave the field).
+
+     ✔ The summary line above the button follows your edits.
+   - **Tallenna uusi aika**.
+
+   ✔ The card shows the new time, place and link; the plan's own time changed too (Muokkaa is not needed).
+
+   ✔ Sam gets "Uusi aika:", **Leffaan perjantaina?** in bold, 🗓 the new time, 📍 📝, and **Lisää kalenteriin**.
+
+   ✔ Opening the new `leffaan-perjantaina.ics` moves the existing calendar event instead of adding a second one (same UID, higher SEQUENCE; behaviour varies by calendar app).
+   - Tap **Vaihda aikaa** again, then **Peruuta**: nothing changes and no message is sent.
 
 ## Wipe staging and start over
 

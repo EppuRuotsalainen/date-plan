@@ -221,7 +221,7 @@ test('drafts: ready flag, cleaned on send, empty drafts refused, past-date detai
   assert.equal(pub.status, 200);
   assert.equal(pub.data.delivered, false, 'Sam has no Telegram linked');
   assert.equal(pub.data.plan.ready, false);
-  assert.equal(pub.data.plan.title, 'Treffit tällä viikolla?', 'empty title gets the default');
+  assert.equal(pub.data.plan.title, 'Nähdäänkö tällä viikolla?', 'empty title gets the default');
   assert.deepEqual(pub.data.plan.body.questions[0].options.map((o) => o.id), ['s1', 's2']);
   assert.deepEqual(pub.data.plan.body.questions[1].options.map((o) => o.id), ['o1', 'o2']);
   assert.equal((await call('POST', `/api/plans/${id}/ready`, { token: tokens.eppu, body: { ready: false } })).status, 409);

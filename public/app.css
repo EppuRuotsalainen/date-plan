@@ -479,3 +479,33 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .send-ready { align-self: stretch; }
 .issue-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
 .lockin-summary { font-weight: 700; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+
+/* ---------- invites: the creator's own answer buttons, colored by tag ---------- */
+.replies { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.reply-btn {
+  display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
+  min-height: 56px; padding: 12px 14px; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+  font: inherit; font-weight: 650; font-size: 1.05rem; touch-action: manipulation;
+  transition: transform .1s ease, border-color .12s ease, background-color .12s ease;
+}
+.reply-btn:active { transform: scale(0.98); }
+.reply-label { overflow-wrap: anywhere; }
+.reply-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; opacity: .55; }
+.tag-yes .reply-dot { color: var(--yes); }
+.tag-maybe .reply-dot { color: var(--maybe); }
+.tag-no .reply-dot { color: var(--no); }
+.reply-btn[aria-pressed="true"] .reply-dot { background: currentColor; opacity: 1; }
+.reply-btn.tag-yes[aria-pressed="true"] { border-color: var(--yes); background: var(--yes-soft); }
+.reply-btn.tag-maybe[aria-pressed="true"] { border-color: var(--maybe); background: var(--maybe-soft); }
+.reply-btn.tag-no[aria-pressed="true"] { border-color: var(--no); background: var(--no-soft); }
+.invite-when { display: flex; flex-direction: column; gap: 6px; }
+.invite-when .slot-when { display: flex; align-items: center; gap: 8px; }
+.invite-status { display: flex; justify-content: center; gap: 10px; align-items: center; min-height: 24px; margin-top: 10px; }
+.reply-sub { display: inline-flex; align-items: center; gap: 6px; }
+.reply-sub .reply-dot { width: 10px; height: 10px; background: currentColor; opacity: 1; }
+.tri-tags { margin-top: 6px; }
+.tri-btn.small { min-height: 36px; font-size: .88rem; }
+.reply-long { color: var(--maybe-strong); font-size: .85rem; margin-top: 4px; }
+.reply-long[hidden] { display: none; }
+.notice.warn[hidden] { display: none; }

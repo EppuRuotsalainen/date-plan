@@ -1,6 +1,6 @@
 // Server-side validation and hard caps. Everything stored passes through here.
 import { parseDate } from '../public/js/shared/fmt.js';
-import { LIMITS } from '../public/js/shared/plan.js';
+import { LIMITS, TAGS } from '../public/js/shared/plan.js';
 import { HttpError } from './http.js';
 
 export { LIMITS };
@@ -49,6 +49,9 @@ export function validatePlan(input, { strict }) {
     answerBy = b.answerBy;
   }
   if (!Array.isArray(b.questions) || b.questions.length > LIMITS.questions) bad('questions');
+  if (b.type != null && b.type !== 'invite') bad('type');
+  const invite = b.type === 'invite';
+  if (invite && (b.questions.length !== 1 || b.questions[0]?.kind !== 'time' || !Array.isArray(b.questions[0].options) || b.questions[0].options.length !== 1)) bad('invite');
 
   const ids = new Set();
   const uid = (id, f) => {
@@ -102,6 +105,7 @@ export function validatePlan(input, { strict }) {
       if (n) opt.note = n;
       return opt;
     });
+    if (invite) oq.replies = replies(q.replies, f, strict, uid);
     return oq;
   });
 
@@ -110,6 +114,22 @@ export function validatePlan(input, { strict }) {
     if (!questions.some((q) => q.options.length)) bad('questions');
   }
   out.body = { note, answerBy, questions };
+  if (invite) { out.body.type = 'invite'; out.body.autoConfirm = b.autoConfirm === true; }
+  return out;
+}
+
+/** Invite answer buttons: 2–4 (drafts: up to 4), short labels, each tagged yes / maybe / no; at least one yes. */
+function replies(list, f, strict, uid) {
+  if (!Array.isArray(list) || list.length > LIMITS.replies || (strict && list.length < LIMITS.minReplies)) bad(f + '.replies');
+  const out = list.map((r, j) => {
+    const fr = `${f}.r${j}`;
+    if (!isObj(r)) bad(fr);
+    const label = str(r.label, LIMITS.replyLabel, fr + '.label');
+    if (strict && !label) bad(fr + '.label');
+    if (!TAGS.includes(r.tag)) bad(fr + '.tag');
+    return { id: uid(r.id, fr + '.id'), label, tag: r.tag };
+  });
+  if (strict && !out.some((r) => r.tag === 'yes')) bad(f + '.replies');
   return out;
 }
 
@@ -124,7 +144,17 @@ export function validateAnswers(body, input) {
     if (a == null) continue;
     if (!isObj(a)) bad(f);
     const ans = {};
-    if (q.kind === 'time') {
+    if (q.kind === 'time' && q.replies) {
+      // Invite: the chosen button decides the slot answer (its tag); client-sent slots are ignored.
+      if (a.reply != null) {
+        if (typeof a.reply !== 'string') bad(f);
+        const r = q.replies.find((x) => x.id === a.reply); // a deleted button → answer dropped
+        if (r) {
+          ans.reply = r.id;
+          if (q.options[0]) ans.slots = { [q.options[0].id]: r.tag };
+        }
+      }
+    } else if (q.kind === 'time') {
       if (a.slots != null) {
         if (!isObj(a.slots)) bad(f);
         const slots = {};

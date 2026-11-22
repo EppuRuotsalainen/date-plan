@@ -2,8 +2,8 @@
 import { tg, tgUpload } from './api.js';
 import { escHtml, baseUrl, miniAppUrl } from '../messages.js';
 import { fmtSlot } from '../../public/js/shared/fmt.js';
-import { buildIcs } from '../../public/js/shared/ics.js';
-import { answerableQuestions } from '../../public/js/shared/plan.js';
+import { buildIcs, icsFileName } from '../../public/js/shared/ics.js';
+import { answerableQuestions, inviteParts } from '../../public/js/shared/plan.js';
 
 let cachedUsername = null;
 /** Bot username: the BOT_USERNAME var, else looked up once via getMe (so staging needs no config edit). */
@@ -29,10 +29,26 @@ export function quickSlot(body) {
   return { q: qs[0], slot: qs[0].options[0] };
 }
 
+/**
+ * New-plan DM. current: her answer — a yes/maybe/no value (one-time plan) or a reply id (invite).
+ * Invite layout: title, description, 📍 place, 🔗 link, 🗓 time, then one button per answer.
+ */
 export function planDmText(t, plan, body, creatorName, current) {
   const lang = t.lang;
   const lines = [t('tg.newPlan', { name: escHtml(creatorName) }), `<b>${escHtml(plan.title)}</b>`];
   if (body.note) lines.push('', escHtml(body.note));
+  const inv = inviteParts(body);
+  if (inv) {
+    const s = inv.slot;
+    lines.push('');
+    if (s.place) lines.push(`📍 ${escHtml(s.place)}`);
+    if (s.link) lines.push(`🔗 ${escHtml(s.link)}`);
+    lines.push(`🗓 ${escHtml(fmtSlot(t, lang, s))}`);
+    if (body.answerBy) lines.push('', t('tg.answerBy', { date: escHtml(fmtSlot(t, lang, { date: body.answerBy })) }));
+    const r = current && inv.replies.find((x) => x.id === current);
+    if (r) lines.push('', t('tg.yourAnswer', { answer: escHtml(r.label) })); // full label, even if the button is cut off
+    return lines.join('\n');
+  }
   const quick = quickSlot(body);
   if (quick) {
     const s = quick.slot;
@@ -48,7 +64,11 @@ export const openButton = (t, env, origin, planId) =>
 
 export function planKeyboard(t, env, origin, plan, body, current, { answerable = true } = {}) {
   const rows = [];
-  if (answerable && quickSlot(body)) {
+  const inv = inviteParts(body);
+  if (answerable && inv) {
+    // One full-width row per answer; no tag emoji (it would eat button width). ● marks her pick.
+    for (const r of inv.replies) rows.push([{ text: `${current === r.id ? '● ' : ''}${r.label}`, callback_data: `r:${plan.id}:${r.id}` }]);
+  } else if (answerable && quickSlot(body)) {
     rows.push(Object.entries(VOTE).map(([k, v]) => ({
       text: `${current === v ? '● ' : ''}${EMO[v]} ${t('a.' + v)}`,
       callback_data: `v:${plan.id}:${k}`,
@@ -59,12 +79,12 @@ export function planKeyboard(t, env, origin, plan, body, current, { answerable =
 }
 
 /**
- * Lock-in / reschedule / cancel DM. Heading is always the plan title; the status and the
- * activity each get their own line. 🍻 marks the first lock-in only.
+ * Lock-in / reschedule / cancel DM: status line ("🍻 Sovittu!", "Uusi aika:", "Peruttu:"),
+ * then the plan title in bold, then the activity and details on their own lines.
  */
 export function dateDmText(t, plan, kind) {
   const c = plan.confirmed ? (typeof plan.confirmed === 'string' ? JSON.parse(plan.confirmed) : plan.confirmed) : null;
-  const lines = [`${kind === 'confirmed' ? '🍻 ' : ''}<b>${escHtml(plan.title)}</b>`, t('tg.' + kind)];
+  const lines = [t('tg.' + kind), `<b>${escHtml(plan.title)}</b>`];
   if (c) {
     lines.push('');
     if (c.activity) lines.push(t('tg.activity', { activity: escHtml(c.activity) }));
@@ -88,8 +108,8 @@ export function dateKeyboard(t, env, origin, plan) {
 /** Send the .ics as a document; tapping it in Telegram opens the calendar import. */
 export function sendIcs(env, chatId, t, plan, partnerName, tz) {
   const confirmed = typeof plan.confirmed === 'string' ? JSON.parse(plan.confirmed) : plan.confirmed;
-  const ics = buildIcs({ t, planId: plan.id, confirmed, seq: plan.confirm_seq ?? plan.confirmSeq, tz, partnerName });
-  return tgUpload(env, 'sendDocument', { chat_id: String(chatId), caption: t('tg.icsCaption') }, 'document', `${t('ics.file')}.ics`, ics, 'text/calendar');
+  const ics = buildIcs({ t, planId: plan.id, title: plan.title, confirmed, seq: plan.confirm_seq ?? plan.confirmSeq, tz, partnerName });
+  return tgUpload(env, 'sendDocument', { chat_id: String(chatId), caption: t('tg.icsCaption') }, 'document', icsFileName(t, plan.title), ics, 'text/calendar');
 }
 
 /** Per-chat menu button that opens the Mini App, labelled in the member's language ("Avaa" / "Open"). */

@@ -2,12 +2,12 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, LIMITS } from './validate.js';
-import { derivedStatus, cleanBody, pastIssues } from '../public/js/shared/plan.js';
+import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
 import { randomId } from './token.js';
 import { notify } from './notify/index.js';
-import { responseNotice, planLink } from './messages.js';
+import { responseNotice, autoConfirmedNotice, planLink } from './messages.js';
 import * as db from './db.js';
 import { onPublished, onConfirmed, onCancelled } from './telegram/hooks.js';
 
@@ -46,6 +46,11 @@ function responseOut(r, members) {
   };
 }
 
+const replyOut = (body, answers) => {
+  const r = chosenReply(body, answers);
+  return r ? { label: r.label, tag: r.tag } : null;
+};
+
 // ---------- read ----------
 
 export async function list(ctx) {
@@ -65,6 +70,7 @@ export async function list(ctx) {
       confirmed: parse(r.confirmed),
       sentAt: r.r_sent_at,
       updatedAt: Math.max(r.updated_at, r.r_updated_at || 0),
+      reply: r.invite_body ? replyOut(parse(r.invite_body, {}), parse(r.r_answers, {})) : undefined,
     }));
   return json({ plans: items });
 }
@@ -205,6 +211,9 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
   const t = now();
   const wasSent = cur && (cur.status === 'final' || cur.status === 'updated');
   const sentBefore = !!cur?.sent_at; // a repeat Send → "päivitti vastauksensa", not a second "vastasi"
+  // Invite with auto-confirm: a yes-tagged button locks the plan in right away.
+  const reply = chosenReply(body, answers);
+  const autoConfirm = !!(isInvite(body) && body.autoConfirm && reply?.tag === 'yes' && (sending || wasSent));
 
   let status, notifyDueAt = null, notifyNow = false;
   if (sending) {
@@ -217,14 +226,24 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
   } else {
     status = 'in_progress';
   }
+  if (autoConfirm) { notifyNow = false; notifyDueAt = null; } // one combined "Sovittu" notice instead
 
   await db.upsertResponse(env.DB, {
     planId: plan.id, memberId: me.id, answers: JSON.stringify(answers), status,
     sentAt: sending ? t : cur?.sent_at, notifyDueAt, now: t,
   });
 
-  if (notifyNow) {
-    const creator = members.find((m) => m.id === plan.creator_id);
+  const creator = members.find((m) => m.id === plan.creator_id);
+  let confirmed = null;
+  if (autoConfirm) {
+    const { slot } = inviteParts(body);
+    const c = { ...slotSnapshot(slot), reply: reply.label, auto: true };
+    confirmed = await lockIn(env, origin, exec, { plan, members, confirmed: c, slot, tz: me.tz || env.TZ, onlyIfOpen: true });
+    if (confirmed) exec.waitUntil((async () => {
+      const msg = await autoConfirmedNotice(env, origin, { plan: confirmed, recipient: creator, responder: me, reply });
+      if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
+    })());
+  } else if (notifyNow) {
     exec.waitUntil((async () => {
       const msg = await responseNotice(env, origin, {
         kind: sentBefore ? 'resent' : 'sent', plan, body, recipient: creator, responder: me, answers,
@@ -232,8 +251,8 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
       if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
     })());
   }
-  console.log(JSON.stringify({ ev: sending ? 'send' : 'save', plan: plan.id, status, sentBefore, notify: notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' }));
-  return { status, savedAt: t, answers };
+  console.log(JSON.stringify({ ev: sending ? 'send' : 'save', plan: plan.id, status, sentBefore, autoConfirm, notify: autoConfirm ? 'confirmed' : notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' }));
+  return { status, savedAt: t, answers, confirmed: !!confirmed };
 }
 
 export const saveResponse = (ctx, req, id) => writeResponse(ctx, req, id, false);
@@ -254,8 +273,21 @@ export async function confirm(ctx, req, id) {
   const answers = parse(resp?.answers, {});
 
   const tq = body.questions.find((q) => q.kind === 'time');
-  const slot = tq?.options.find((o) => o.id === input.timeId);
+  let slot = tq?.options.find((o) => o.id === input.timeId);
   if (!slot) throw new HttpError(400, 'invalid', { field: 'timeId' });
+
+  // Rescheduling an invite: it has one time, so the time itself (and place/link) is edited.
+  // Same rules as other reschedules: only once locked in (or cancelled); the plan keeps the new time.
+  let movedBody = null;
+  if (input.slot != null) {
+    if (!isInvite(body) || typeof input.slot !== 'object') throw new HttpError(400, 'invalid', { field: 'slot' });
+    if (plan.state === 'open') throw new HttpError(409, 'not_confirmed');
+    const moved = { id: slot.id, note: slot.note };
+    for (const k of ['date', 'start', 'end', 'place', 'link']) moved[k] = input.slot[k] ?? '';
+    const v = validatePlan({ lang: plan.lang, title: plan.title, body: { ...body, questions: [{ ...tq, options: [moved] }] } }, { strict: true });
+    movedBody = v.body;
+    slot = v.body.questions[0].options[0];
+  }
 
   const aq = body.questions.find((q) => q.role === 'activity');
   let activity = null;
@@ -269,26 +301,50 @@ export async function confirm(ctx, req, id) {
     activity = { label: other };
   }
 
+  const reply = chosenReply(body, answers);
   const confirmed = {
-    timeId: slot.id,
+    ...slotSnapshot(slot),
     activityId: input.activityId || null,
     activityOther: !!input.activityOther,
-    date: slot.date, start: slot.start, end: slot.end || null,
     activity: activity?.label || '',
     place: activity?.place || slot.place || '',
     link: activity?.link || slot.link || '',
-    slotNote: slot.note || '',
     activityNote: activity?.note || '',
     note: str(input.note, LIMITS.optNote, 'note', { multiline: true }),
+    ...(reply ? { reply: reply.label } : {}),
   };
-  const t = now();
-  const seq = await db.confirmPlan(ctx.env.DB, {
-    id: plan.id, confirmed: JSON.stringify(confirmed), start: slotRange(slot, ctx.tz).start, now: t,
-  });
-  console.log(JSON.stringify({ ev: 'confirm', plan: plan.id, seq, rescheduled: plan.state === 'confirmed', timeId: slot.id, activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note }));
-  const updated = { ...plan, state: 'confirmed', confirmed: JSON.stringify(confirmed), confirm_seq: seq, updated_at: t };
-  ctx.exec.waitUntil(onConfirmed(ctx, updated, plan.state === 'confirmed'));
+  let target = plan;
+  if (movedBody) {
+    const bodyJson = JSON.stringify(movedBody);
+    await db.setPlanBody(ctx.env.DB, plan.id, bodyJson, now());
+    target = { ...plan, body: bodyJson };
+  }
+  const updated = await lockIn(ctx.env, ctx.origin, ctx.exec, { plan: target, members: ctx.members, confirmed, slot, tz: ctx.tz });
+  console.log(JSON.stringify({ ev: 'confirm', plan: plan.id, seq: updated.confirm_seq, rescheduled: plan.state === 'confirmed', timeId: slot.id, activity: input.activityId ? 'option' : input.activityOther ? 'other' : 'none', note: !!confirmed.note }));
   return json({ plan: planOut(updated), shareUrl: await shareUrl(ctx, plan.id) });
+}
+
+/** The lock-in snapshot of a time slot (activity fields empty). */
+function slotSnapshot(slot) {
+  return {
+    timeId: slot.id, activityId: null, activityOther: false,
+    date: slot.date, start: slot.start, end: slot.end || null,
+    activity: '', place: slot.place || '', link: slot.link || '',
+    slotNote: slot.note || '', activityNote: '', note: '',
+  };
+}
+
+/** Store a lock-in and DM the other member(s). Used by manual lock-in and invite auto-confirm. */
+async function lockIn(env, origin, exec, { plan, members, confirmed, slot, tz, onlyIfOpen = false }) {
+  const t = now();
+  const seq = await db.confirmPlan(env.DB, {
+    id: plan.id, confirmed: JSON.stringify(confirmed), start: slotRange(slot, tz || 'Europe/Helsinki').start, now: t, onlyIfOpen,
+  });
+  if (seq == null) return null; // auto-confirm lost a race: already locked in
+  const updated = { ...plan, state: 'confirmed', confirmed: JSON.stringify(confirmed), confirm_seq: seq, updated_at: t };
+  const hookCtx = { env, origin, members, partners: members.filter((m) => m.id !== plan.creator_id) };
+  exec.waitUntil(onConfirmed(hookCtx, updated, plan.state === 'confirmed'));
+  return updated;
 }
 
 export async function cancel(ctx, req, id) {

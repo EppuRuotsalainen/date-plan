@@ -43,18 +43,18 @@
   "err.too_large": "Tekstiä on liikaa.",
   "err.invalid": "Tarkista kentät.",
   "err.conflict": "Suunnitelmaa muutettiin toisaalla. Uusin versio ladattiin.",
-  "err.locked": "Treffit on jo lukittu.",
+  "err.locked": "Suunnitelma on jo lukittu.",
   "err.not_answered": "Odota, että vastaus on lähetetty.",
   "welcome.title": "Hei!",
   "welcome.body": "Avaa tämä sivu omalla henkilökohtaisella linkilläsi.",
   "ov.title": "Suunnitelmat",
   "ov.new": "Uusi suunnitelma",
-  "ov.empty": "Ei vielä suunnitelmia. Ehdota treffejä!",
+  "ov.empty": "Ei vielä suunnitelmia. Ehdota jotain!",
   "ov.emptyAnswerer": "Täällä ei ole vielä mitään. Sinulle lähetetyt suunnitelmat näkyvät tässä.",
   "ov.group.action": "Sinun vuorosi",
   "ov.group.open": "Odottaa vastausta",
   "ov.group.toAnswer": "Vastattavana",
-  "ov.group.upcoming": "Tulevat treffit",
+  "ov.group.upcoming": "Tulevat",
   "ov.group.answered": "Vastattu – odottaa {namePart}",
   "ov.group.upcomingAnswerer": "Sovitut",
   "ov.group.drafts": "Luonnokset",
@@ -78,7 +78,7 @@
   "b.newTitle": "Uusi suunnitelma",
   "b.editTitle": "Muokkaa suunnitelmaa",
   "b.headline": "Otsikko",
-  "b.headlinePh": "Treffit tällä viikolla?",
+  "b.headlinePh": "Nähdäänkö tällä viikolla?",
   "b.note": "Viesti",
   "b.notePh": "Muutama sana…",
   "b.answerBy": "Vastaus viimeistään",
@@ -148,38 +148,36 @@
   "c.answering": "{name} vastaa parhaillaan…",
   "c.sentAt": "{name} lähetti vastauksen",
   "c.updatedAt": "{name} muutti vastausta lähettämisen jälkeen",
-  "c.lockin": "Lukitse treffit",
-  "c.lockinWait": "Voit lukita treffit, kun {name} on lähettänyt vastauksensa.",
+  "c.lockin": "Lukitse",
+  "c.lockinWait": "Voit lukita suunnitelman, kun {name} on vastannut.",
   "c.pickTime": "Aika",
   "c.pickActivity": "Tekeminen",
   "c.noActivity": "Ei tekemistä",
   "c.ownIdea": "Oma ehdotus: {text}",
-  "c.note": "Lisätieto treffeille",
+  "c.note": "Lisätieto",
   "c.notePh": "esim. varaan pöydän",
-  "c.confirm": "Lukitse treffit",
+  "c.confirm": "Lukitse",
   "c.saveNew": "Tallenna uusi aika",
   "c.pickTimeFirst": "Valitse ensin aika",
-  "c.noTimes": "Lisää suunnitelmaan aikoja, jotta voit lukita treffit.",
+  "c.noTimes": "Lisää suunnitelmaan aika, jotta voit lukita sen.",
   "c.shareAgain": "Jaa linkki",
   "c.reschedule": "Vaihda aikaa",
-  "c.cancelDate": "Peru treffit",
-  "c.cancelConfirm": "Perutaanko treffit?",
-  "c.cancelled": "Treffit peruttu",
-  "c.confirmed": "Treffit sovittu!",
+  "c.cancelDate": "Peru suunnitelma",
+  "c.cancelConfirm": "Perutaanko ”{title}”?",
+  "c.cancelled": "Peruttu",
+  "c.confirmed": "Sovittu!",
   "c.edit": "Muokkaa suunnitelmaa",
   "c.editWarn": "Vastaukset säilyvät, mutta poistettujen vaihtoehtojen vastaukset häviävät.",
-  "d.title": "Treffit sovittu!",
-  "d.cancelledTitle": "Treffit peruttiin",
+  "d.title": "Sovittu!",
+  "d.cancelledTitle": "Peruttu",
   "d.addToCal": "Lisää kalenteriin",
   "d.share": "Jaa",
-  "d.shareText": "NEIPAlle? · Treffit sovittu: {when}",
+  "d.shareText": "NEIPAlle? · Sovittu: {title}, {when}",
   "d.with": "Seurana {name}",
   "d.answers": "Näytä vastaukset",
-  "ics.summary": "Treffit: {activity}",
-  "ics.summaryPlain": "Treffit",
   "ics.with": "Seurana {name}",
-  "ics.alarm": "Treffit kahden tunnin päästä",
-  "ics.alarmDay": "Treffit huomenna",
+  "ics.alarm": "Alkaa kahden tunnin päästä",
+  "ics.alarmDay": "Huomenna",
   "n.sent": "{name} vastasi: ”{title}”",
   "n.updated": "{name} muutti vastauksiaan: ”{title}”",
   "n.reminder": "Vastausaika umpeutui: ”{title}” – {name} ei ole vielä vastannut.",
@@ -188,27 +186,27 @@
   "err.bot_not_configured": "Telegram-bottia ei ole vielä asetettu.",
   "err.telegram_not_linked": "Yhdistä ensin Telegram.",
   "err.telegram_failed": "Telegram ei vastannut. Yritä uudelleen.",
-  "err.not_confirmed": "Treffejä ei ole lukittu.",
+  "err.not_confirmed": "Suunnitelmaa ei ole lukittu.",
   "set.tgInviteHint": "Lähetä tämä linkki. Start-napin painallus Telegramissa yhdistää tilin (voimassa 7 päivää, kerran).",
   "set.tgNotLinked": "Telegram ei yhdistetty",
-  "ics.file": "treffit",
+  "ics.file": "suunnitelma",
   "a.calSent": "Lähetetty Telegram-keskusteluusi",
-  "tg.newPlan": "🍺 {name} ehdottaa treffejä:",
+  "tg.newPlan": "🍺 {name} ehdottaa:",
   "tg.answerBy": "Vastaathan viimeistään {date}",
   "tg.yourAnswer": "Vastauksesi: {answer}",
   "tg.saved": "Tallennettu ✓",
   "tg.locked": "Tähän ei voi enää vastata.",
-  "tg.confirmed": "Treffit sovittu!",
-  "tg.rescheduled": "Treffeille uusi aika",
-  "tg.cancelled": "Treffit peruttiin",
+  "tg.confirmed": "🍻 Sovittu!",
+  "tg.rescheduled": "Uusi aika:",
+  "tg.cancelled": "Peruttu:",
   "tg.addToCal": "Lisää kalenteriin",
-  "tg.icsCaption": "Avaa tiedosto, niin treffit lisätään kalenteriisi.",
-  "tg.welcome": "Hei {name}! Yhdistetty. Uudet treffiehdotukset tulevat jatkossa tänne.\n\nViestit saa pois milloin vain komennolla /stop – verkkolinkkisi toimii silti.",
+  "tg.icsCaption": "Avaa tiedosto, niin se lisätään kalenteriisi.",
+  "tg.welcome": "Hei {name}! Yhdistetty. Uudet ehdotukset tulevat jatkossa tänne.\n\nViestit saa pois milloin vain komennolla /stop – verkkolinkkisi toimii silti.",
   "tg.resumed": "Viestit ovat taas päällä.",
   "tg.stopped": "Selvä, ei enempää viestejä. Verkkolinkkisi toimii edelleen. Viestit takaisin: /start.",
   "tg.private": "Hei! Tämä on yksityinen botti.",
   "tg.inviteInvalid": "Kutsulinkki ei kelpaa, se on jo käytetty tai vanhentunut. Pyydä uusi.",
-  "tg.help": "Treffiehdotukset tulevat tänne. /stop – lopeta viestit · /start – viestit takaisin",
+  "tg.help": "Ehdotukset tulevat tänne. /stop – lopeta viestit · /start – viestit takaisin",
   "err.title": "Hups",
   "tg.menu": "Avaa",
   "status.ready": "Valmis",
@@ -297,5 +295,95 @@
         "Jossain muualla"
       ]
     }
-  ]
+  ],
+  "b.time": "Aika",
+  "b.replies": "Vastausnapit",
+  "b.repliesHint": "Napin tyyppi (Kyllä / Ehkä / Ei) määrää värin ja sen, lukitaanko aika.",
+  "b.replyPh": "Napin teksti",
+  "b.replyTag": "Tyyppi",
+  "b.addReply": "Lisää nappi",
+  "b.replyPresets": "Pohjat",
+  "b.replyLong": "Voi lyhentyä Telegramissa ({n}/40)",
+  "b.replyNeedYes": "Ainakin yhden napin pitää olla Kyllä-tyyppiä.",
+  "b.autoConfirm": "Sovi automaattisesti Kyllä-vastauksesta",
+  "b.autoConfirmHint": "Aika lukitaan heti, kun {name} valitsee Kyllä-napin, ja {name} saa kalenterinapin.",
+  "b.toPollTitle": "Lisätäänkö kysymys?",
+  "b.toPollBody": "Suunnitelmasta tulee kysely. Omat vastausnapit ja automaattinen sopiminen poistuvat.",
+  "b.replyPresetList": [
+    {
+      "name": "Perus",
+      "replies": [
+        [
+          "Kyllä, tulen mukaan!",
+          "yes"
+        ],
+        [
+          "Ehkä, kerron myöhemmin",
+          "maybe"
+        ],
+        [
+          "En pääse, mulla on muuta",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Kyllä / Ehkä / Ei",
+      "replies": [
+        [
+          "Kyllä!",
+          "yes"
+        ],
+        [
+          "Ehkä",
+          "maybe"
+        ],
+        [
+          "Ei käy",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Lähdetkö?",
+      "replies": [
+        [
+          "Lähden!",
+          "yes"
+        ],
+        [
+          "Lähden, jos ehdin",
+          "maybe"
+        ],
+        [
+          "En tällä kertaa",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Tulen, myöhässäkin",
+      "replies": [
+        [
+          "Tulen!",
+          "yes"
+        ],
+        [
+          "Tulen myöhemmin",
+          "yes"
+        ],
+        [
+          "En pääse",
+          "no"
+        ]
+      ]
+    }
+  ],
+  "a.inviteHint": "Valitse vastaus – se lähtee heti.",
+  "a.autoHint": "Kyllä-vastaus lukitsee ajan saman tien.",
+  "a.inviteSent": "Lähetetty · voit vaihtaa vastausta, kunnes asia on sovittu",
+  "a.inviteSending": "Lähetetään…",
+  "n.autoConfirmed": "🍻 Sovittu: ”{title}”",
+  "n.autoConfirmedBy": "{name} vastasi: {answer}",
+  "c.herAnswer": "Vastaus"
 }

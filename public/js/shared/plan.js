@@ -4,8 +4,29 @@ import { todayIn, zonedToUtc } from './fmt.js';
 export const LIMITS = {
   bodyBytes: 16384, questions: 10, options: 12, timeSlots: 14,
   title: 80, note: 500, label: 80, qLabel: 120, place: 120, link: 300, optNote: 300, text: 300,
-  plansPerPair: 300,
+  plansPerPair: 300, replies: 4, minReplies: 2, replyLabel: 40, replyLabelSoft: 30,
 };
+
+export const TAGS = ['yes', 'maybe', 'no'];
+
+/**
+ * Invite = a plan with one time (date + start, optional end, place, link) and the creator's own
+ * answer buttons, each tagged yes / maybe / no. The tag drives colors, summaries and lock-in;
+ * the answer is stored as { reply: id, slots: { slotId: tag } } so slot-based code keeps working.
+ */
+export const isInvite = (body) => body?.type === 'invite';
+export function inviteParts(body) {
+  if (!isInvite(body)) return null;
+  const q = body.questions?.[0];
+  if (!q || q.kind !== 'time') return null;
+  return { q, slot: q.options[0] || null, replies: q.replies || [] };
+}
+/** Her chosen reply on an invite ({ id, label, tag }) or null. */
+export function chosenReply(body, answers) {
+  const inv = inviteParts(body);
+  const id = inv && answers?.[inv.q.id]?.reply;
+  return (id && inv.replies.find((r) => r.id === id)) || null;
+}
 
 export function newId() {
   const a = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -29,6 +50,7 @@ export const answerableQuestions = (body) =>
 export function isAnswered(q, a) {
   if (!a) return false;
   if (a.other && a.other.trim()) return true;
+  if (q.kind === 'time' && q.replies) return !!a.reply;
   if (q.kind === 'time') return q.options.length > 0 && q.options.every((o) => a.slots?.[o.id]);
   return (a.sel?.length || 0) > 0;
 }
@@ -37,11 +59,12 @@ export const unansweredCount = (body, answers) =>
 
 /** Drop incomplete rows so a published plan only contains valid content. */
 export function cleanBody(body) {
-  return {
+  const out = {
     note: body.note || '',
     answerBy: body.answerBy || '',
     questions: body.questions.map((q) => ({
       ...q,
+      ...(q.replies ? { replies: q.replies.map((r) => ({ ...r, label: (r.label || '').trim() })).filter((r) => r.label) } : {}),
       options: q.options
         .filter((o) => (q.kind === 'time' ? o.date && o.start : (o.label || '').trim()))
         .map((o) => {
@@ -51,6 +74,8 @@ export function cleanBody(body) {
         }),
     })).filter((q) => q.options.length || (q.allowOther && q.kind !== 'time')),
   };
+  if (isInvite(body)) { out.type = 'invite'; out.autoConfirm = !!body.autoConfirm; }
+  return out;
 }
 
 /** Normalise "www.foo.fi" → "https://www.foo.fi"; returns '' if unusable. */

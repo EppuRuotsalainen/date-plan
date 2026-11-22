@@ -112,7 +112,7 @@ test('single-question plan → DM with yes/maybe/no buttons; taps answer + notif
   let cs = await calls();
   const dm = to(cs, 7001)[0];
   assert.ok(dm, 'plan DM sent to her');
-  assert.match(dm.body.text, /^🍺 Eppu ehdottaa/);
+  assert.match(dm.body.text, /^🍺 Eppu ehdottaa:\n<b>Vapaa pe 18\.00\?<\/b>/);
   assert.ok(dm.body.reply_markup.inline_keyboard[0].some((b) => b.text.includes('❔')), 'maybe uses ❔');
   assert.ok(!/[💛💌💔🔁⏰🤔]/u.test(dm.body.text));
   const kb = dm.body.reply_markup.inline_keyboard;
@@ -170,7 +170,7 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   assert.equal(c.status, 200);
   let cs = await calls();
   const dm = to(cs, 7001)[0];
-  assert.match(dm.body.text, /^🍻 <b>Vapaa pe 18\.00\?<\/b>\nTreffit sovittu!\n/, 'heading = plan title, status on its own line');
+  assert.match(dm.body.text, /^🍻 Sovittu!\n<b>Vapaa pe 18\.00\?<\/b>\n/, 'status line, then the plan title');
   assert.match(dm.body.text, /📝 Varaan pöydän/, 'note is in the DM');
   assert.match(dm.body.text, /perjantai 4\. joulukuuta klo 18\.00/);
   assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${quickId}`);
@@ -182,7 +182,8 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   cs = await calls();
   const doc = cs.find((x) => x.method === 'sendDocument');
   assert.ok(doc && doc.body.text.includes('BEGIN:VCALENDAR') && doc.body.text.includes('BEGIN:VALARM'));
-  assert.ok(doc.body.text.includes('treffit.ics'));
+  assert.ok(doc.body.text.includes('vapaa-pe-18-00.ics'), 'file named after the plan');
+  assert.ok(doc.body.text.includes('SUMMARY:Vapaa pe 18.00?'), '.ics title = plan title');
 
   await reset();
   const r = await call('POST', `/api/plans/${quickId}/ics-to-chat`, { init: await initData(SAM_TG), body: {} });
@@ -228,13 +229,13 @@ test('lock-in → reschedule → cancel DMs: plan title heading, activity line, 
   await reset();
   await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's1', activityId: 'o1', note: 'Pyyhkeet mukaan' } });
   let dm = to(await calls(), 7001)[0].body.text;
-  assert.match(dm, /^🍻 <b>Viikonloppu<\/b>\nTreffit sovittu!\n\nTekeminen: Sauna\n🗓 lauantai 5\. joulukuuta klo 12\.00\n📝 Pyyhkeet mukaan$/);
+  assert.match(dm, /^🍻 Sovittu!\n<b>Viikonloppu<\/b>\n\nTekeminen: Sauna\n🗓 lauantai 5\. joulukuuta klo 12\.00\n📝 Pyyhkeet mukaan$/);
   await reset();
   const r = await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's2', activityId: 'o1', note: 'Pyyhkeet mukaan' } });
   assert.equal(r.data.plan.confirmed.timeId, 's2');
   assert.equal(r.data.plan.confirmSeq, 2);
   dm = to(await calls(), 7001)[0].body.text;
-  assert.match(dm, /^<b>Viikonloppu<\/b>\nTreffeille uusi aika\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00\n📝 Pyyhkeet mukaan$/);
+  assert.match(dm, /^Uusi aika:\n<b>Viikonloppu<\/b>\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00\n📝 Pyyhkeet mukaan$/);
   await reset();
   await tap(SAM_TG, `ics:${id}`);
   const doc = (await calls()).find((x) => x.method === 'sendDocument');
@@ -242,16 +243,16 @@ test('lock-in → reschedule → cancel DMs: plan title heading, activity line, 
   await reset();
   await call('POST', `/api/plans/${id}/cancel`, { token: EPPU, body: {} });
   dm = to(await calls(), 7001)[0].body.text;
-  assert.match(dm, /^<b>Viikonloppu<\/b>\nTreffit peruttiin\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00$/);
+  assert.match(dm, /^Peruttu:\n<b>Viikonloppu<\/b>\n\nTekeminen: Sauna\n🗓 sunnuntai 6\. joulukuuta klo 14\.00$/);
 });
 
 test('reschedule and cancel DMs', async () => {
   await reset();
   await call('POST', `/api/plans/${quickId}/confirm`, { token: EPPU, body: { timeId: 's1' } });
-  assert.match(to(await calls(), 7001)[0].body.text, /uusi aika/);
+  assert.match(to(await calls(), 7001)[0].body.text, /^Uusi aika:\n<b>Vapaa pe 18\.00\?<\/b>/);
   await reset();
   await call('POST', `/api/plans/${quickId}/cancel`, { token: EPPU, body: {} });
-  assert.match(to(await calls(), 7001)[0].body.text, /peruttiin/);
+  assert.match(to(await calls(), 7001)[0].body.text, /^Peruttu:\n<b>Vapaa pe 18\.00\?<\/b>/);
 });
 
 test('/stop stops DMs (web link still works); /start resumes', async () => {
@@ -289,4 +290,208 @@ test('my side: once linked, my notices arrive as DMs with an Open (Mini App) but
 test('non-admins cannot create invites', async () => {
   const r = await call('POST', '/api/invites', { init: await initData(SAM_TG), body: { memberId: sam.id } });
   assert.equal(r.status, 403);
+});
+
+// ---------------- invites: one time + my own answer buttons ----------------
+// (both members are linked by now: her chat 7001, mine 7002)
+const LONG = 'Kyllä, tulen mukaan ja tuon eväät kaikil'; // exactly 40 characters
+const invitePlan = (over = {}) => ({ lang: 'fi', title: 'Leffaan perjantaina?', body: {
+  type: 'invite', note: 'Dune 3 Tennarissa.', answerBy: '', autoConfirm: true,
+  questions: [{ id: 'q1', kind: 'time', options: [{ id: 's1', date: '2026-12-04', start: '18:00', end: '21:00', place: 'Tennispalatsi', link: 'https://example.com/leffa' }],
+    replies: [
+      { id: 'r1', label: 'Kyllä, tulen mukaan!', tag: 'yes' },
+      { id: 'r2', label: 'Ehkä, kerron myöhemmin', tag: 'maybe' },
+      { id: 'r3', label: 'En pääse, mulla on muuta', tag: 'no' },
+    ] }],
+  ...over } });
+const withReplies = (replies, over) => { const p = invitePlan(over); p.body.questions[0].replies = replies; return p; };
+const toMe = (cs) => to(cs, 7002);
+
+test('invite validation: 2–4 buttons, labels ≤ 40, valid tags, at least one yes, exactly one time', async () => {
+  assert.equal(LONG.length, 40);
+  const create = (p) => call('POST', '/api/plans', { token: EPPU, body: p });
+  const publishStatus = async (p) => {
+    const c = await create(p);
+    if (c.status !== 201) return c.status;
+    return (await call('POST', `/api/plans/${c.data.plan.id}/publish`, { token: EPPU, body: {} })).status;
+  };
+  const r = (id, label, tag) => ({ id, label, tag });
+  assert.equal(await publishStatus(withReplies([r('r1', 'Joo', 'yes')])), 400, 'one button is not enough');
+  assert.equal(await publishStatus(withReplies([r('r1', 'Ehkä', 'maybe'), r('r2', 'Ei', 'no')])), 400, 'needs a yes');
+  assert.equal((await create(withReplies([1, 2, 3, 4, 5].map((i) => r('r' + i, 'x' + i, 'yes'))))).status, 400, 'max 4');
+  assert.equal((await create(withReplies([r('r1', LONG + 'x', 'yes'), r('r2', 'Ei', 'no')]))).status, 400, '41 characters');
+  assert.equal((await create(withReplies([r('r1', 'Joo', 'kyllä'), r('r2', 'Ei', 'no')]))).status, 400, 'unknown tag');
+  const two = invitePlan(); two.body.questions[0].options.push({ id: 's2', date: '2026-12-05', start: '18:00' });
+  assert.equal((await create(two)).status, 400, 'an invite has exactly one time');
+  const extra = invitePlan(); extra.body.questions.push({ id: 'c1', kind: 'choice', options: [{ id: 'o1', label: 'A' }] });
+  assert.equal((await create(extra)).status, 400, 'an invite has no other questions');
+  assert.equal(await publishStatus(withReplies([r('r1', LONG, 'yes'), r('r2', 'Ei', 'no')])), 200, '40 characters is fine');
+});
+
+let inviteId;
+test('invite DM: title, description, place, link, time, one row per button (no emoji), Open', async () => {
+  await reset();
+  inviteId = await publish(invitePlan());
+  const dm = to(await calls(), 7001)[0];
+  assert.match(dm.body.text, /^🍺 Eppu ehdottaa:\n<b>Leffaan perjantaina\?<\/b>\n\nDune 3 Tennarissa\.\n\n📍 Tennispalatsi\n🔗 https:\/\/example\.com\/leffa\n🗓 pe 4\.12\. klo 18\.00–21\.00$/);
+  const kb = dm.body.reply_markup.inline_keyboard;
+  assert.deepEqual(kb.slice(0, 3).map((row) => row.map((b) => [b.text, b.callback_data])), [
+    [['Kyllä, tulen mukaan!', `r:${inviteId}:r1`]],
+    [['Ehkä, kerron myöhemmin', `r:${inviteId}:r2`]],
+    [['En pääse, mulla on muuta', `r:${inviteId}:r3`]],
+  ]);
+  assert.equal(kb.length, 4);
+  assert.ok(kb[3][0].web_app, 'last row opens the plan');
+});
+
+test('invite buttons: answer saves + edits the message; maybe/no never lock in; my notice shows the tag', async () => {
+  await reset();
+  await tap(SAM_TG, `r:${inviteId}:r2`);
+  let cs = await calls();
+  assert.ok(cs.find((c) => c.method === 'answerCallbackQuery' && /Tallennettu/.test(c.body.text)));
+  const edited = cs.find((c) => c.method === 'editMessageText');
+  assert.match(edited.body.text, /\n\nVastauksesi: Ehkä, kerron myöhemmin$/, 'full label, no emoji');
+  const kb = edited.body.reply_markup.inline_keyboard;
+  assert.deepEqual(kb.slice(0, 3).map((row) => row[0].text), ['Kyllä, tulen mukaan!', '● Ehkä, kerron myöhemmin', 'En pääse, mulla on muuta']);
+  const notice = toMe(cs)[0];
+  assert.match(notice.body.text, /^<b>Sam vastasi: ”Leffaan perjantaina\?”<\/b>\n\n❔ Ehkä, kerron myöhemmin$/);
+  let g = await call('GET', `/api/plans/${inviteId}`, { token: EPPU });
+  assert.equal(g.data.plan.state, 'open');
+  assert.deepEqual(g.data.responses[0].answers, { q1: { reply: 'r2', slots: { s1: 'maybe' } } }, 'tag drives the slot answer');
+  const list = await call('GET', '/api/plans', { token: EPPU });
+  assert.deepEqual(list.data.plans.find((p) => p.id === inviteId).reply, { label: 'Ehkä, kerron myöhemmin', tag: 'maybe' });
+
+  await reset();
+  await tap(SAM_TG, `r:${inviteId}:r3`);
+  cs = await calls();
+  assert.equal(toMe(cs).length, 0, 'a change → one delayed "muutti" notice, not now');
+  g = await call('GET', `/api/plans/${inviteId}`, { token: EPPU });
+  assert.equal(g.data.status, 'updated');
+  assert.equal(g.data.plan.state, 'open', 'no never locks in');
+  assert.ok(d1(`SELECT notify_due_at FROM responses WHERE plan_id = '${inviteId}'`)[0].notify_due_at, 'delayed notice pending');
+});
+
+test('invite auto-confirm: her yes locks it in, she gets 🍻 + calendar, I get one combined notice', async () => {
+  await reset();
+  await tap(SAM_TG, `r:${inviteId}:r1`);
+  const cs = await calls();
+  const edited = cs.find((c) => c.method === 'editMessageText');
+  assert.match(edited.body.text, /Vastauksesi: Kyllä, tulen mukaan!$/);
+  assert.equal(edited.body.reply_markup.inline_keyboard.length, 1, 'answer buttons gone, only Open');
+  const her = to(cs, 7001)[0];
+  assert.match(her.body.text, /^🍻 Sovittu!\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 perjantai 4\. joulukuuta klo 18\.00–21\.00\n📍 Tennispalatsi\n🔗 https:\/\/example\.com\/leffa$/);
+  assert.equal(her.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${inviteId}`);
+  const mine = toMe(cs);
+  assert.equal(mine.length, 1, 'one notice for me, not "vastasi" + "sovittu"');
+  assert.match(mine[0].body.text, /^<b>🍻 Sovittu: ”Leffaan perjantaina\?”<\/b>\nSam vastasi: ✅ Kyllä, tulen mukaan!\n🗓 pe 4\.12\. klo 18\.00–21\.00$/);
+  const g = await call('GET', `/api/plans/${inviteId}`, { token: EPPU });
+  assert.equal(g.data.plan.state, 'confirmed');
+  assert.equal(g.data.plan.confirmSeq, 1);
+  assert.equal(g.data.plan.confirmed.reply, 'Kyllä, tulen mukaan!');
+  assert.equal(g.data.plan.confirmed.auto, true);
+  assert.equal(g.data.plan.confirmed.place, 'Tennispalatsi');
+  assert.equal(d1(`SELECT notify_due_at FROM responses WHERE plan_id = '${inviteId}'`)[0].notify_due_at, null, 'pending "muutti" cleared');
+
+  // locked: no more changes from buttons or the app
+  await reset();
+  await tap(SAM_TG, `r:${inviteId}:r3`);
+  assert.match((await calls()).find((x) => x.method === 'answerCallbackQuery').body.text, /ei voi enää/);
+  const s = await call('POST', `/api/plans/${inviteId}/send`, { init: await initData(SAM_TG), body: { answers: { q1: { reply: 'r3' } } } });
+  assert.equal(s.status, 409);
+  // .ics: plan title, file named after it
+  await reset();
+  await tap(SAM_TG, `ics:${inviteId}`);
+  const doc = (await calls()).find((x) => x.method === 'sendDocument');
+  assert.ok(doc.body.text.includes('leffaan-perjantaina.ics') && doc.body.text.includes('SUMMARY:Leffaan perjantaina?'));
+});
+
+test('invite with auto-confirm off: a yes is just an answer; I lock it in myself', async () => {
+  await reset();
+  const id = await publish(invitePlan({ autoConfirm: false }));
+  const init = await initData(SAM_TG);
+  // stale / unknown button ids are dropped, not stored
+  let s = await call('PUT', `/api/plans/${id}/response`, { init, body: { answers: { q1: { reply: 'zz', slots: { s1: 'yes' } } } } });
+  assert.equal(s.status, 200);
+  assert.deepEqual(s.data.answers, {}, 'unknown button dropped; client-sent slots ignored');
+  await reset();
+  s = await call('POST', `/api/plans/${id}/send`, { init, body: { answers: { q1: { reply: 'r1' } } } });
+  assert.equal(s.data.status, 'final');
+  assert.equal(s.data.confirmed, false);
+  const cs = await calls();
+  assert.match(toMe(cs)[0].body.text, /Sam vastasi: ”Leffaan perjantaina\?”<\/b>\n\n✅ Kyllä, tulen mukaan!$/);
+  assert.equal(to(cs, 7001).length, 0, 'no lock-in DM');
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.plan.state, 'open');
+  await reset();
+  const c = await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's1', note: 'Liput hoidettu' } });
+  assert.equal(c.status, 200);
+  assert.equal(c.data.plan.confirmed.reply, 'Kyllä, tulen mukaan!');
+  assert.match(to(await calls(), 7001)[0].body.text, /^🍻 Sovittu!\n<b>Leffaan perjantaina\?<\/b>\n[\s\S]*📝 Liput hoidettu$/);
+});
+
+test('invite buttons: spoofing and mismatches are ignored', async () => {
+  const id = await publish(invitePlan());
+  await reset();
+  await tap(EPPU_TG, `r:${id}:r1`);                 // the creator can't answer
+  await tap(SAM_TG, `r:${id}:nope`);              // unknown button
+  await tap(SAM_TG, `v:${id}:y`);                 // one-time vote on an invite
+  await tap({ id: 9996, first_name: 'Z' }, `r:${id}:r1`);
+  const cs = await calls();
+  assert.equal(cs.filter((c) => c.method === 'editMessageText').length, 0);
+  assert.equal(toMe(cs).length, 0);
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.plan.state, 'open');
+  // r: on a plan that isn't an invite
+  await tap(SAM_TG, `r:${quickId}:r1`);
+  assert.equal((await calls()).filter((c) => c.method === 'editMessageText').length, 0);
+});
+
+test('invite via the app: Send with a yes auto-confirms (Mini App path)', async () => {
+  const id = await publish(invitePlan());
+  await reset();
+  const s = await call('POST', `/api/plans/${id}/send`, { init: await initData(SAM_TG), body: { answers: { q1: { reply: 'r1' } } } });
+  assert.equal(s.status, 200);
+  assert.equal(s.data.confirmed, true);
+  const cs = await calls();
+  assert.match(to(cs, 7001)[0].body.text, /^🍻 Sovittu!/);
+  assert.match(toMe(cs)[0].body.text, /^<b>🍻 Sovittu:/);
+  assert.ok(cs.some((c) => c.method === 'editMessageReplyMarkup'), 'buttons removed from the invite DM');
+});
+
+test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, same .ics event with higher SEQUENCE', async () => {
+  // inviteId was auto-confirmed above (seq 1): pe 4.12. 18.00–21.00, Tennispalatsi
+  const moved = { date: '2026-12-11', start: '19:00', end: '22:00', place: 'Maxim', link: 'https://example.com/uusi' };
+  const open = await publish(invitePlan());
+  assert.equal((await call('POST', `/api/plans/${open}/confirm`, { token: EPPU, body: { timeId: 's1', slot: moved } })).status, 409, 'not before it is locked in');
+  assert.equal((await call('POST', `/api/plans/${quickId}/confirm`, { token: EPPU, body: { timeId: 's1', slot: moved } })).status, 400, 'only invites take a new time');
+  for (const bad of [{ ...moved, date: '2026-13-40' }, { ...moved, start: '' }, { ...moved, link: 'http://example.com' }]) {
+    assert.equal((await call('POST', `/api/plans/${inviteId}/confirm`, { token: EPPU, body: { timeId: 's1', slot: bad } })).status, 400);
+  }
+  const herInit = await initData(SAM_TG);
+  assert.equal((await call('POST', `/api/plans/${inviteId}/confirm`, { init: herInit, body: { timeId: 's1', slot: moved } })).status, 403, 'only the creator');
+
+  await reset();
+  const r = await call('POST', `/api/plans/${inviteId}/confirm`, { token: EPPU, body: { timeId: 's1', slot: moved, note: 'Uudet liput' } });
+  assert.equal(r.status, 200);
+  const c = r.data.plan.confirmed;
+  assert.equal(r.data.plan.confirmSeq, 2);
+  assert.deepEqual([c.date, c.start, c.end, c.place, c.link, c.reply], ['2026-12-11', '19:00', '22:00', 'Maxim', 'https://example.com/uusi', 'Kyllä, tulen mukaan!']);
+  assert.deepEqual(r.data.plan.body.questions[0].options[0], { id: 's1', date: '2026-12-11', start: '19:00', end: '22:00', place: 'Maxim', link: 'https://example.com/uusi' }, 'the invite itself moved too');
+  assert.equal(r.data.plan.body.questions[0].replies.length, 3, 'buttons kept');
+  const dm = to(await calls(), 7001)[0];
+  assert.match(dm.body.text, /^Uusi aika:\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 perjantai 11\. joulukuuta klo 19\.00–22\.00\n📍 Maxim\n🔗 https:\/\/example\.com\/uusi\n📝 Uudet liput$/);
+  assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${inviteId}`, 'calendar button');
+
+  await reset();
+  await tap(SAM_TG, `ics:${inviteId}`);
+  const ics = (await calls()).find((x) => x.method === 'sendDocument').body.text;
+  assert.ok(ics.includes(`UID:${inviteId}@dates`), 'same event');
+  assert.ok(ics.includes('SEQUENCE:2'), 'higher SEQUENCE');
+  assert.ok(ics.includes('DTSTART:20261211T170000Z') && ics.includes('DTEND:20261211T200000Z'), 'new time (Helsinki → UTC)');
+  assert.ok(ics.includes('LOCATION:Maxim'));
+
+  // without place/link: they're cleared, not kept
+  await reset();
+  const r2 = await call('POST', `/api/plans/${inviteId}/confirm`, { token: EPPU, body: { timeId: 's1', slot: { date: '2026-12-12', start: '18:00' } } });
+  assert.equal(r2.data.plan.confirmSeq, 3);
+  assert.equal(r2.data.plan.confirmed.place, '');
+  assert.match(to(await calls(), 7001)[0].body.text, /^Uusi aika:\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 lauantai 12\. joulukuuta klo 18\.00$/);
 });

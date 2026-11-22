@@ -2,7 +2,7 @@
 import { h, icon, brandIcon, savedIndicator, makeSaver, toast } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, unansweredCount } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, unansweredCount, inviteParts } from '../shared/plan.js';
 
 const VALS = [['yes', 'check'], ['maybe', 'maybe'], ['no', 'x']];
 
@@ -213,10 +213,60 @@ export function renderAnswer(opts) {
     }
   }
 
+  // ---- invite: the time card + the creator's own answer buttons; one tap sends ----
+  const inv = inviteParts(body);
+  function inviteSection() {
+    const { q, slot, replies } = inv;
+    const status2 = h('p', { class: 'send-status', 'aria-live': 'polite' });
+    const paintStatus = () => {
+      const sent = status === 'final' || status === 'updated';
+      status2.replaceChildren(...(sent ? [icon('check'), t('a.inviteSent')] : []));
+    };
+    let busy = false;
+    const btns = replies.map((r) => h('button', {
+      type: 'button', class: `reply-btn tag-${r.tag}`, 'aria-pressed': 'false', 'data-id': r.id,
+      onclick: async () => {
+        if (preview) { toast(t('a.previewOnly')); return; }
+        if (busy) return;
+        busy = true;
+        const before = ans(q).reply;
+        ans(q).reply = r.id;
+        paint();
+        status2.replaceChildren(t('a.inviteSending'));
+        try {
+          await saver.settle();
+          const res = await opts.onSend(structuredClone(answers));
+          status = res.status;
+          if (res.confirmed) { opts.onConfirmed?.(); return; } // auto-confirmed → show the "Sovittu!" card
+        } catch (e) {
+          if (before) ans(q).reply = before; else delete ans(q).reply;
+          paint();
+          toast(errorText(t, e));
+        } finally { busy = false; paintStatus(); }
+      },
+    }, h('span', { class: 'reply-dot', 'aria-hidden': 'true' }), h('span', { class: 'reply-label' }, r.label)));
+    const paint = () => { for (const b of btns) b.setAttribute('aria-pressed', String(b.dataset.id === ans(q).reply)); };
+    paint(); paintStatus();
+    const hasYes = replies.some((r) => r.tag === 'yes');
+    return [
+      h('section', { class: 'card invite-when' },
+        h('p', { class: 'slot-when' }, icon('calendar'), fmtSlot(t, lang, slot, { long: true })),
+        meta(slot)),
+      h('section', { class: 'card q', 'aria-label': t('a.inviteHint') },
+        h('p', { class: 'hint' }, t('a.inviteHint')),
+        h('div', { class: 'replies', role: 'group' }, btns),
+        body.autoConfirm && hasYes && h('p', { class: 'hint' }, t('a.autoHint')),
+        q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
+        h('div', { class: 'invite-status' }, status2, saved.el)),
+    ];
+  }
+
   const form = h('div', { class: 'answer-form' },
     header,
-    qs.map((q, i) => (q.kind === 'time' ? timeSection(q, i) : choiceSection(q, i))),
-    h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' }, statusLine, saved.el, sendBtn)));
+    inv?.slot
+      ? inviteSection()
+      : [qs.map((q, i) => (q.kind === 'time' ? timeSection(q, i) : choiceSection(q, i))),
+        h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' }, statusLine, saved.el, sendBtn))]);
 
   const sentTitle = h('h2', { tabindex: '-1' }, t('a.sentTitle'));
   const sentView = h('section', { class: 'sent-screen', hidden: true },

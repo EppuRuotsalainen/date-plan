@@ -3,7 +3,7 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver
 import { api, errorText } from '../api.js';
 import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
-import { newId, cleanBody, normalizeLink, LIMITS } from '../shared/plan.js';
+import { newId, cleanBody, normalizeLink, LIMITS, isInvite } from '../shared/plan.js';
 import { renderAnswer, autoGrow } from './answer.js';
 
 function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
@@ -11,15 +11,20 @@ function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
   return addDays(from, d);
 }
 
-function defaultDraft(lang, tz) {
+/** Answer buttons from a preset ([[label, tag], …]) with fresh ids. */
+const presetReplies = (preset) => preset.replies.map(([label, tag]) => ({ id: newId(), label, tag }));
+const presetsOf = (tp) => { const p = tp('b.replyPresetList'); return Array.isArray(p) ? p : []; };
+
+/** New plans start as an invite: one time, my own answer buttons, auto-confirm on. */
+function defaultDraft(lang, tz, tp) {
   const fri = nextWeekday(todayIn(tz), 4);
   return {
     lang, title: '',
     body: {
-      note: '', answerBy: '',
+      type: 'invite', note: '', answerBy: '', autoConfirm: true,
       questions: [
-        { id: newId(), kind: 'time', label: '', multi: false, allowOther: true, options: [{ id: newId(), date: fri, start: '18:00' }] },
-        { id: newId(), kind: 'choice', role: 'activity', label: '', multi: false, allowOther: true, options: [] },
+        { id: newId(), kind: 'time', label: '', multi: false, allowOther: false, options: [{ id: newId(), date: fri, start: '18:00' }],
+          replies: presetReplies(presetsOf(tp)[0] || { replies: [] }) },
       ],
     },
   };
@@ -37,7 +42,7 @@ export async function renderBuilder(root, existing, template = null) {
     ? { lang: existing.lang, title: existing.title, body: structuredClone(existing.body) }
     : template
       ? { lang: template.lang, title: template.title, body: { ...structuredClone(template.body), answerBy: '' } }
-      : defaultDraft(app.lang, app.tz);
+      : defaultDraft(app.lang, app.tz, tp);
 
   const saved = savedIndicator(t);
   const payload = () => {
@@ -96,8 +101,7 @@ export async function renderBuilder(root, existing, template = null) {
       iconBtn('down', t('common.moveDown'), () => move(arr, i, 1), i === arr.length - 1 ? 'is-disabled' : ''),
       iconBtn('trash', t('common.remove'), onRemove));
   }
-  function details(o) {
-    const open = !!(o.place || o.link || o.note);
+  function linkField(o) {
     const linkInput = text(o.link, (v) => { o.link = v; }, { ph: 'https://…', max: LIMITS.link });
     linkInput.type = 'url'; linkInput.inputMode = 'url';
     linkInput.addEventListener('blur', () => {
@@ -107,6 +111,11 @@ export async function renderBuilder(root, existing, template = null) {
       o.link = n; if (n) linkInput.value = n;
       changed();
     });
+    return linkInput;
+  }
+  function details(o) {
+    const open = !!(o.place || o.link || o.note);
+    const linkInput = linkField(o);
     return h('details', { class: 'opt-details', open },
       h('summary', {}, t('common.details')),
       h('div', { class: 'details-grid' },
@@ -135,7 +144,13 @@ export async function renderBuilder(root, existing, template = null) {
       onchange: (e) => { draft.body.answerBy = e.target.value; changed(); } });
     const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.lang') },
       ['fi', 'en'].map((l) => h('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(draft.lang === l),
-        onclick: async () => { if (draft.lang === l) return; draft.lang = l; tp = await tFor(l); changed(); render(); } }, t('lang.' + l))));
+        onclick: async () => {
+          if (draft.lang === l) return;
+          const before = presetsOf(tp);
+          draft.lang = l; tp = await tFor(l);
+          translatePresetReplies(before, presetsOf(tp));
+          changed(); render();
+        } }, t('lang.' + l))));
     return h('section', { class: 'card' },
       field(t('b.headline'), title),
       field(t('b.note'), note, t('common.optional')),
@@ -217,6 +232,103 @@ export async function renderBuilder(root, existing, template = null) {
           .map((tq) => h('button', { type: 'button', class: 'chip', onclick: () => add({ label: tq.label, multi: !!tq.multi, options: tq.options.map((l) => ({ id: newId(), label: l })) }) }, '+ ', tq.label)))));
   }
 
+  // ---------- invite (default plan type) ----------
+  const quickTimes = () => {
+    const today = todayIn(app.tz);
+    return [[4, '18:00'], [5, '12:00'], [5, '18:00'], [6, '14:00']].map(([wd, time]) => ({ date: nextWeekday(addDays(today, 1), wd), start: time }));
+  };
+
+  function inviteTimeCard(q) {
+    const o = q.options[0];
+    const caption = h('div', { class: 'slot-caption' });
+    const paint = () => { caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o) : '—'; };
+    const upd = () => { paint(); changed(); };
+    paint();
+    const date = h('input', { type: 'date', class: 'input', value: o.date, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
+    const start = h('input', { type: 'time', class: 'input', value: o.start, step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => { o.start = e.target.value; upd(); } });
+    const end = h('input', { type: 'time', class: 'input', value: o.end || '', step: 300, 'aria-label': t('b.end'), onchange: (e) => { o.end = e.target.value; upd(); } });
+    const chips = quickTimes().filter((x) => !(x.date === o.date && x.start === o.start))
+      .map((x) => h('button', { type: 'button', class: 'chip', onclick: () => { o.date = x.date; o.start = x.start; changed(); render(); } }, fmtSlot(t, t.lang, x)));
+    return h('section', { class: 'card b-q' },
+      h('div', { class: 'card-head' }, h('h2', {}, icon('calendar'), t('b.time'))),
+      caption,
+      h('div', { class: 'time-grid' },
+        h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
+        h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
+        h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
+      h('div', { class: 'chips' }, chips),
+      field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place }), t('common.optional')),
+      field(t('b.link'), linkField(o), t('common.optional')),
+      toggle(t('b.allowOtherTime'), q.allowOther, (v) => { q.allowOther = v; }));
+  }
+
+  function repliesCard(q) {
+    const rs = q.replies;
+    const needYes = h('p', { class: 'notice warn', role: 'status' }, t('b.replyNeedYes'));
+    const paintNeedYes = () => { needYes.hidden = rs.some((r) => r.tag === 'yes'); };
+    const list = h('ol', { class: 'b-list' }, rs.map((r, i) => {
+      const counter = h('p', { class: 'reply-long' });
+      const paintCounter = () => {
+        const n = (r.label || '').length;
+        counter.hidden = n <= LIMITS.replyLabelSoft;
+        counter.textContent = t('b.replyLong', { n });
+      };
+      const input = text(r.label, (v) => { r.label = v; paintCounter(); }, { ph: tp('b.replyPh'), max: LIMITS.replyLabel, label: t('b.replyPh') });
+      const tagBtns = ['yes', 'maybe', 'no'].map((v) => h('button', {
+        type: 'button', class: `tri-btn small tri-${v}`, 'aria-pressed': String(r.tag === v), 'data-v': v,
+        onclick: () => { r.tag = v; for (const b of tagBtns) b.setAttribute('aria-pressed', String(b.dataset.v === v)); paintNeedYes(); changed(); },
+      }, t('a.' + v)));
+      paintCounter();
+      return h('li', { class: 'b-item reply-item' },
+        h('div', { class: 'b-item-head' }, input,
+          h('div', { class: 'row-tools' },
+            iconBtn('up', t('common.moveUp'), () => move(rs, i, -1), i === 0 ? 'is-disabled' : ''),
+            iconBtn('down', t('common.moveDown'), () => move(rs, i, 1), i === rs.length - 1 ? 'is-disabled' : ''),
+            iconBtn('trash', t('common.remove'), () => { if (rs.length <= LIMITS.minReplies) return; rs.splice(i, 1); changed(); render(); }, rs.length <= LIMITS.minReplies ? 'is-disabled' : ''))),
+        h('div', { class: 'tri tri-tags', role: 'group', 'aria-label': t('b.replyTag') }, tagBtns),
+        counter);
+    }));
+    paintNeedYes();
+    return h('section', { class: 'card b-q' },
+      h('div', { class: 'card-head' }, h('h2', {}, t('b.replies'))),
+      h('p', { class: 'hint' }, t('b.repliesHint')),
+      list,
+      needYes,
+      h('div', { class: 'chips' },
+        rs.length < LIMITS.replies && h('button', { type: 'button', class: 'btn small', onclick: () => {
+          rs.push({ id: newId(), label: '', tag: rs.some((r) => r.tag === 'yes') ? 'maybe' : 'yes' });
+          changed(); render({ focusQ: 1 });
+        } }, icon('plus'), t('b.addReply'))),
+      h('div', { class: 'ideas' },
+        h('p', { class: 'label' }, t('b.replyPresets')),
+        h('div', { class: 'chips' }, presetsOf(tp).map((p) => h('button', { type: 'button', class: 'chip', onclick: () => {
+          q.replies = presetReplies(p); changed(); render();
+        } }, p.name)))),
+      h('div', { class: 'toggles' },
+        toggle(t('b.autoConfirm'), draft.body.autoConfirm, (v) => { draft.body.autoConfirm = v; })),
+      h('p', { class: 'hint' }, t('b.autoConfirmHint', { name: app.partner?.name || '' })));
+  }
+
+  /** Language switch: buttons that are exactly a preset follow it into the new language. */
+  function translatePresetReplies(before, after) {
+    const q = isInvite(draft.body) && draft.body.questions[0];
+    if (!q?.replies) return;
+    const key = (list) => list.map((r) => `${r[0] ?? r.label}|${r[1] ?? r.tag}`).join('/');
+    const i = before.findIndex((p) => key(p.replies) === key(q.replies));
+    if (i > -1 && after[i]) q.replies = q.replies.map((r, j) => ({ ...r, label: after[i].replies[j][0] }));
+  }
+
+  /** "+ Lisää kysymys" on an invite: it becomes a poll (custom buttons and auto-confirm go away). */
+  async function inviteToPoll() {
+    if (!(await confirmDialog(t, { title: t('b.toPollTitle'), body: t('b.toPollBody'), ok: t('b.addQuestion') }))) return;
+    const b = draft.body;
+    delete b.type; delete b.autoConfirm;
+    delete b.questions[0].replies;
+    b.questions[0].allowOther = true;
+    b.questions.push({ id: newId(), kind: 'choice', label: '', multi: false, allowOther: false, options: [] });
+    changed(); render({ focusQ: b.questions.length - 1, head: true });
+  }
+
   // ---------- preview & publish ----------
   async function preview() {
     const plan = { id: planId || 'preview', lang: draft.lang, title: draft.title || tp('b.headlinePh'), body: cleanBody(draft.body) };
@@ -256,7 +368,14 @@ export async function renderBuilder(root, existing, template = null) {
       iconBtn('back', t('common.back'), async () => { await saver.flush(); planId ? go({ p: planId }) : go({}); }),
       h('span', { class: 'topbar-title' }, existing ? t('b.editTitle') : t('b.newTitle')),
       saved.el);
-    const cards = qs().map((q, i) => (q.kind === 'time' ? timeCard(q, i) : choiceCard(q, i)));
+    const invite = isInvite(draft.body);
+    const cards = invite
+      ? [inviteTimeCard(qs()[0]), repliesCard(qs()[0])]
+      : qs().map((q, i) => (q.kind === 'time' ? timeCard(q, i) : choiceCard(q, i)));
+    const addCard = invite
+      ? h('section', { class: 'add-q' }, h('div', { class: 'chips' },
+        h('button', { type: 'button', class: 'btn', onclick: inviteToPoll }, icon('plus'), t('b.addQuestion'))))
+      : addQuestionCard();
     const publishBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => (state === 'draft' ? saveDraft(publishBtn) : done()) },
       state === 'draft' ? [icon('check'), t('b.save')] : [icon('check'), t('common.close')]);
     fill(main,
@@ -264,7 +383,8 @@ export async function renderBuilder(root, existing, template = null) {
       state === 'open' && h('p', { class: 'notice' }, t('c.editWarn')),
       basics(),
       cards,
-      addQuestionCard(),
+      // an open invite can't turn into a poll (her answer is tied to the buttons)
+      !(invite && state === 'open') && addCard,
       h('div', { class: 'actionbar' }, h('div', { class: 'actionbar-inner' },
         h('button', { type: 'button', class: 'btn', onclick: preview }, icon('eye'), t('b.preview')),
         publishBtn)));

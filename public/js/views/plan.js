@@ -3,9 +3,9 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink, downlo
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, cleanBody } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
-import { buildIcs } from '../shared/ics.js';
+import { buildIcs, icsFileName } from '../shared/ics.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 
 const POLL_MS = 20000;
@@ -21,6 +21,7 @@ export async function renderPlan(root, data) {
         answers: data.myResponse.answers, status: data.myResponse.status,
         onSave: (answers) => api('PUT', `/api/plans/${plan.id}/response`, { answers }),
         onSend: (answers) => api('POST', `/api/plans/${plan.id}/send`, { answers }),
+        onConfirmed: () => app.route(), // invite auto-confirmed by her Yes → reload into the "Sovittu!" card
       });
       root.replaceChildren(v.el);
       onCleanup(v.dispose);
@@ -100,19 +101,19 @@ function cardActions(t, plan, partnerName, isCreator, extra = []) {
 }
 
 async function addToCalendar(t, plan, partnerName) {
-  const ics = buildIcs({ t, planId: plan.id, confirmed: plan.confirmed, seq: plan.confirmSeq, tz: app.tz, partnerName });
+  const ics = buildIcs({ t, planId: plan.id, title: plan.title, confirmed: plan.confirmed, seq: plan.confirmSeq, tz: app.tz, partnerName });
   if (app.tg) {
     // Mini App webviews can't download blobs reliably: the bot sends the .ics into the chat instead.
     try { await api('POST', `/api/plans/${plan.id}/ics-to-chat`, {}); toast(t('a.calSent')); } catch (e) { toast(errorText(t, e)); }
     return;
   }
-  downloadFile('treffit.ics', ics, 'text/calendar;charset=utf-8');
+  downloadFile(icsFileName(t, plan.title), ics, 'text/calendar;charset=utf-8');
 }
 
 async function shareConfirmed(t, plan) {
   try {
     const { shareUrl } = await api('GET', `/api/plans/${plan.id}/share`);
-    await shareLink(t, { title: t('app.title'), text: t('d.shareText', { when: fmtSlot(t, t.lang, plan.confirmed) }), url: shareUrl });
+    await shareLink(t, { title: t('app.title'), text: t('d.shareText', { title: plan.title, when: fmtSlot(t, t.lang, plan.confirmed) }), url: shareUrl });
   } catch (e) { toast(errorText(t, e)); }
 }
 
@@ -237,7 +238,7 @@ function creatorView(root, initial, t) {
         h('h2', {}, t(isDraft ? 'c.contents' : 'c.answers')),
         !isDraft && h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
       statusText && h('p', { class: 'muted' }, statusText),
-      answerableQuestions(plan.body).map((q) => {
+      isInvite(plan.body) ? inviteAnswer(plan, answers) : answerableQuestions(plan.body).map((q) => {
         const a = answers[q.id] || {};
         const label = h('h3', { class: 'ans-q' }, questionLabel(t, q));
         if (q.kind === 'time') {
@@ -259,6 +260,20 @@ function creatorView(root, initial, t) {
           })),
           a.other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, a.other)));
       }));
+  }
+
+  /** Invite: the time and her chosen button (tag color + label). */
+  function inviteAnswer(plan, answers) {
+    const q = plan.body.questions[0];
+    const slot = q?.options[0];
+    const r = chosenReply(plan.body, answers);
+    const other = answers[q?.id]?.other;
+    return h('div', { class: 'ans-block' },
+      slot && h('h3', { class: 'ans-q' }, fmtSlot(t, lang, slot)),
+      h('ul', { class: 'ans-list' },
+        h('li', { class: 'ans-item', 'data-state': r?.tag || '' },
+          answerChip(t, r?.tag), h('span', { class: r ? 'strong' : 'muted' }, r ? r.label : '–'))),
+      other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, other)));
   }
 
   function lockinSection(plan, resp, enabled) {
@@ -295,14 +310,39 @@ function creatorView(root, initial, t) {
     // One-line summary of what will be saved, updated as you pick.
     const summary = h('p', { class: 'lockin-summary', 'aria-live': 'polite' });
     const paintSummary = () => {
-      const s = slots.find((x) => x.id === lock.timeId);
+      const s = lock.slot ? (lock.slot.date && lock.slot.start ? lock.slot : null) : slots.find((x) => x.id === lock.timeId);
       const act = lock.activity === 'other' ? other
         : lock.activity?.startsWith('o:') ? aq.options.find((o) => 'o:' + o.id === lock.activity)?.label : '';
       summary.textContent = s ? [fmtSlot(t, lang, s), act].filter(Boolean).join(' · ') : t('c.pickTimeFirst');
     };
     const choose = (key, value) => () => { pick[key] = value; lock[key] = value; paintSummary(); };
 
-    sec.append(h('fieldset', { class: 'pick' },
+    // An invite has exactly one time: no picker. Rescheduling edits that time (and place/link).
+    if (isInvite(body)) {
+      lock.timeId = slots[0].id;
+      lock.slot = null;
+      if (rescheduling) {
+        const base = { date: c?.date || slots[0].date, start: c?.start || slots[0].start, end: c?.end || '', place: c?.place || '', link: c?.link || '' };
+        lock.slot = { ...base, ...(pick.slot || {}) };
+        const set = (k) => (e) => { pick.slot = { ...(pick.slot || {}), [k]: e.target.value }; lock.slot[k] = e.target.value; paintSummary(); };
+        const input = (k, type, extra = {}) => h('input', { id: 'lock-' + k, type, class: 'input', value: lock.slot[k], oninput: set(k), onchange: set(k), ...extra });
+        const link = input('link', 'url', { inputmode: 'url', placeholder: 'https://…', maxlength: LIMITS.link });
+        link.addEventListener('blur', () => {
+          const n = normalizeLink(link.value);
+          link.setCustomValidity(link.value && !n ? t('b.linkInvalid') : '');
+          if (link.value && !n) link.reportValidity();
+          if (n) { link.value = n; set('link')({ target: link }); }
+        });
+        const lbl = (k, text, opt) => h('label', { for: 'lock-' + k }, text, opt && h('span', { class: 'opt-hint' }, ' · ', t('common.optional')));
+        sec.append(
+          h('div', { class: 'time-grid' },
+            h('label', { class: 'mini' }, h('span', {}, t('b.date')), input('date', 'date', { required: true })),
+            h('label', { class: 'mini' }, h('span', {}, t('b.start')), input('start', 'time', { step: 300, required: true })),
+            h('label', { class: 'mini' }, h('span', {}, t('b.end')), input('end', 'time', { step: 300 }))),
+          h('div', { class: 'field' }, lbl('place', t('b.place'), true), input('place', 'text', { maxlength: LIMITS.place, autocomplete: 'off' })),
+          h('div', { class: 'field' }, lbl('link', t('b.link'), true), link));
+      }
+    } else sec.append(h('fieldset', { class: 'pick' },
       h('legend', {}, t('c.pickTime')),
       slots.map((s) => radioCard('lock-time', s.id, lock.timeId === s.id, choose('timeId', s.id),
         h('span', { class: 'pick-main' }, fmtSlot(t, lang, s)), answerChip(t, ta[s.id])))));
@@ -337,6 +377,10 @@ function creatorView(root, initial, t) {
     btn.disabled = true;
     try {
       const body = { timeId: lock.timeId, note: lock.note };
+      if (lock.slot) {
+        if (!lock.slot.date || !lock.slot.start) { toast(t('c.pickTimeFirst')); btn.disabled = false; return; }
+        body.slot = { ...lock.slot, link: normalizeLink(lock.slot.link) };
+      }
       if (lock.activity?.startsWith('o:')) body.activityId = lock.activity.slice(2);
       else if (lock.activity === 'other') body.activityOther = true;
       const r = await api('POST', `/api/plans/${plan.id}/confirm`, body);
@@ -353,7 +397,7 @@ function creatorView(root, initial, t) {
   }
 
   async function cancelDate(plan) {
-    if (!(await confirmDialog(t, { title: t('c.cancelConfirm'), ok: t('c.cancelDate'), danger: true }))) return;
+    if (!(await confirmDialog(t, { title: t('c.cancelConfirm', { title: plan.title }), ok: t('c.cancelDate'), danger: true }))) return;
     try {
       const r = await api('POST', `/api/plans/${plan.id}/cancel`, {});
       data = { ...data, plan: r.plan, status: 'cancelled' };

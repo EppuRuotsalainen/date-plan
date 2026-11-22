@@ -9,6 +9,7 @@ import { tg } from './api.js';
 import { applyAnswers } from '../plans.js';
 import { notify } from '../notify/index.js';
 import { telegramLinkedNotice } from '../messages.js';
+import { inviteParts } from '../../public/js/shared/plan.js';
 import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton } from './bot.js';
 
 const te = new TextEncoder();
@@ -88,7 +89,8 @@ async function onMessage(env, msg, origin, exec) {
 
 async function onCallback(env, cq, origin, exec) {
   const ack = (text) => tg(env, 'answerCallbackQuery', { callback_query_id: cq.id, text });
-  const m = /^(v|ics):([A-Za-z0-9]{12})(?::([ymn]))?$/.exec(cq.data || '');
+  // v:<plan>:<y|m|n> one-time plan vote · r:<plan>:<replyId> invite button · ics:<plan>
+  const m = /^(v|r|ics):([A-Za-z0-9]{12})(?::([A-Za-z0-9]{1,12}))?$/.exec(cq.data || '');
   if (!m) return ack();
   const { me, members } = await whoIs(env, cq.from.id);
   if (!me) return ack(tFor(pickLang(null, cq.from, env))('tg.private'));
@@ -104,25 +106,37 @@ async function onCallback(env, cq, origin, exec) {
     return ack();
   }
 
-  // inline yes / maybe / no
-  const quick = quickSlot(body);
-  if (!m[3] || !quick || plan.creator_id === me.id) return ack();
-  if (plan.state !== 'open') return ack(t('tg.locked'));
-  const vote = VOTE[m[3]];
+  if (plan.creator_id === me.id || !m[3]) return ack();
   const cur = (await db.getResponses(env.DB, plan.id)).find((r) => r.member_id === me.id);
   const prev = cur ? JSON.parse(cur.answers) : {};
   const alreadySent = cur && (cur.status === 'final' || cur.status === 'updated');
-  const answers = { ...prev, [quick.q.id]: { ...(prev[quick.q.id] || {}), slots: { [quick.slot.id]: vote } } };
+  let answers, current;
+  if (m[1] === 'r') {
+    // invite button: her answer = the reply id; the server derives the slot tag
+    const inv = inviteParts(body);
+    if (!inv || !inv.replies.some((r) => r.id === m[3])) return ack();
+    if (plan.state !== 'open') return ack(t('tg.locked'));
+    answers = { ...prev, [inv.q.id]: { ...(prev[inv.q.id] || {}), reply: m[3] } };
+    current = m[3];
+  } else {
+    // inline yes / maybe / no on a one-time plan
+    const quick = quickSlot(body);
+    if (!quick || !VOTE[m[3]] || inviteParts(body)) return ack();
+    if (plan.state !== 'open') return ack(t('tg.locked'));
+    current = VOTE[m[3]];
+    answers = { ...prev, [quick.q.id]: { ...(prev[quick.q.id] || {}), slots: { [quick.slot.id]: current } } };
+  }
   // First tap counts as Send (final + notify now); later taps are edits ("updated", one delayed notice).
-  await applyAnswers(env, origin, exec, { plan, body, me, members, answers, sending: !alreadySent });
+  const r = await applyAnswers(env, origin, exec, { plan, body, me, members, answers, sending: !alreadySent });
 
   if (cq.message) {
     const creator = members.find((x) => x.id === plan.creator_id);
     await tg(env, 'editMessageText', {
       chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: 'HTML',
-      text: planDmText(t, plan, body, creator?.name || '', vote),
+      text: planDmText(t, plan, body, creator?.name || '', current),
       link_preview_options: { is_disabled: true },
-      reply_markup: planKeyboard(t, env, origin, plan, body, vote),
+      // auto-confirmed → answer buttons go away (the "Sovittu!" DM follows)
+      reply_markup: planKeyboard(t, env, origin, plan, body, current, { answerable: !r.confirmed }),
     });
   }
   return ack(t('tg.saved'));

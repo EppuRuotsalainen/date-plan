@@ -52,6 +52,7 @@ export async function renderOverview(root) {
   function subtitle(p) {
     const lang = t.lang;
     if (p.confirmed && p.state === 'confirmed') return fmtSlot(t, lang, p.confirmed);
+    if (p.reply && p.state === 'open') return h('span', { class: 'reply-sub tag-' + p.reply.tag }, h('span', { class: 'reply-dot', 'aria-hidden': 'true' }), p.reply.label);
     if (p.sentAt && (p.status === 'final' || p.status === 'updated')) {
       return t('ov.answeredOn', { date: fmtSlot(t, lang, { date: todayIn(app.tz, p.sentAt) }) });
     }

@@ -22,16 +22,18 @@ function fold(line) {
  * @param {object} o
  * @param {Function} o.t        translator in the reader's language
  * @param {string}   o.planId
+ * @param {string}   o.title      plan title (the event's title)
  * @param {object}   o.confirmed  snapshot from the API
  * @param {number}   o.seq
  * @param {string}   o.tz
  * @param {string}   [o.partnerName]
  * @param {boolean}  [o.cancelled]
  */
-export function buildIcs({ t, planId, confirmed: c, seq, tz, partnerName, cancelled = false, now = Date.now() }) {
+export function buildIcs({ t, planId, title, confirmed: c, seq, tz, partnerName, cancelled = false, now = Date.now() }) {
   const { start, end } = slotRange(c, tz);
-  const summary = c.activity ? t('ics.summary', { activity: c.activity }) : t('ics.summaryPlain');
+  const summary = title || t('ics.file');
   const desc = [
+    c.activity ? t('tg.activity', { activity: c.activity }) : '',
     partnerName ? t('ics.with', { name: partnerName }) : '',
     c.note, c.slotNote, c.activityNote, c.link,
   ].filter(Boolean).join('\n');
@@ -57,4 +59,13 @@ export function buildIcs({ t, planId, confirmed: c, seq, tz, partnerName, cancel
   }
   lines.push('END:VEVENT', 'END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** File name from the plan title: "Leffaan perjantaina?" → "leffaan-perjantaina.ics". */
+export function icsFileName(t, title) {
+  const slug = String(title || '').toLowerCase()
+    .replace(/[äå]/g, 'a').replace(/ö/g, 'o')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return `${slug || t('ics.file')}.ics`;
 }

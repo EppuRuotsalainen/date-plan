@@ -32,7 +32,7 @@
   "status.in_progress": "In progress",
   "status.final": "Answered",
   "status.updated": "Updated",
-  "status.confirmed": "It's a date",
+  "status.confirmed": "It's on",
   "status.cancelled": "Cancelled",
   "err.unauthorized": "This link doesn't work anymore. Ask for a new one.",
   "err.not_found": "This plan doesn't exist anymore.",
@@ -49,12 +49,12 @@
   "welcome.body": "Open this page with your personal link.",
   "ov.title": "Our plans",
   "ov.new": "New plan",
-  "ov.empty": "No plans yet. Propose a date!",
+  "ov.empty": "No plans yet. Suggest something!",
   "ov.emptyAnswerer": "Nothing here yet. Plans sent to you will show up here.",
   "ov.group.action": "Your turn",
   "ov.group.open": "Waiting for answers",
   "ov.group.toAnswer": "To answer",
-  "ov.group.upcoming": "Upcoming dates",
+  "ov.group.upcoming": "Upcoming",
   "ov.group.answered": "Answered – waiting for {name}",
   "ov.group.upcomingAnswerer": "Confirmed",
   "ov.group.drafts": "Drafts",
@@ -78,7 +78,7 @@
   "b.newTitle": "New plan",
   "b.editTitle": "Edit plan",
   "b.headline": "Headline",
-  "b.headlinePh": "Date this week?",
+  "b.headlinePh": "Meet up this week?",
   "b.note": "Message",
   "b.notePh": "A few words…",
   "b.answerBy": "Answer by",
@@ -148,38 +148,36 @@
   "c.answering": "{name} is answering…",
   "c.sentAt": "{name} sent the answer",
   "c.updatedAt": "{name} changed the answer after sending",
-  "c.lockin": "Lock in the date",
-  "c.lockinWait": "You can lock in the date once {name} has sent the answer.",
+  "c.lockin": "Lock it in",
+  "c.lockinWait": "You can lock it in once {name} has answered.",
   "c.pickTime": "Time",
   "c.pickActivity": "Activity",
   "c.noActivity": "No activity",
   "c.ownIdea": "Own idea: {text}",
-  "c.note": "Note for the date",
+  "c.note": "Note",
   "c.notePh": "e.g. I'll book a table",
   "c.confirm": "Lock it in",
   "c.saveNew": "Save new time",
   "c.pickTimeFirst": "Pick a time first",
-  "c.noTimes": "Add times to the plan to lock in a date.",
+  "c.noTimes": "Add a time to the plan to lock it in.",
   "c.shareAgain": "Share link",
   "c.reschedule": "Reschedule",
-  "c.cancelDate": "Cancel date",
-  "c.cancelConfirm": "Cancel this date?",
-  "c.cancelled": "Date cancelled",
-  "c.confirmed": "It's a date!",
+  "c.cancelDate": "Cancel plan",
+  "c.cancelConfirm": "Cancel “{title}”?",
+  "c.cancelled": "Cancelled",
+  "c.confirmed": "It's on!",
   "c.edit": "Edit plan",
   "c.editWarn": "Answers stay, but removed options lose their answers.",
-  "d.title": "It's a date!",
-  "d.cancelledTitle": "This date was cancelled",
+  "d.title": "It's on!",
+  "d.cancelledTitle": "Cancelled",
   "d.addToCal": "Add to calendar",
   "d.share": "Share",
-  "d.shareText": "NEIPAlle? · It's a date: {when}",
+  "d.shareText": "NEIPAlle? · It's on: {title}, {when}",
   "d.with": "With {name}",
   "d.answers": "See answers",
-  "ics.summary": "Date: {activity}",
-  "ics.summaryPlain": "Date",
   "ics.with": "With {name}",
-  "ics.alarm": "Date in 2 hours",
-  "ics.alarmDay": "Date tomorrow",
+  "ics.alarm": "Starts in 2 hours",
+  "ics.alarmDay": "Tomorrow",
   "n.sent": "{name} answered “{title}”",
   "n.updated": "{name} changed the answers to “{title}”",
   "n.reminder": "The answer time for “{title}” has passed – no answer from {name} yet.",
@@ -188,27 +186,27 @@
   "err.bot_not_configured": "The Telegram bot isn't set up yet.",
   "err.telegram_not_linked": "Connect Telegram first.",
   "err.telegram_failed": "Telegram didn't respond. Try again.",
-  "err.not_confirmed": "This date isn't locked in.",
+  "err.not_confirmed": "This plan isn't locked in.",
   "set.tgInviteHint": "Send this link. Tapping Start in Telegram connects it (valid for 7 days, once).",
   "set.tgNotLinked": "Telegram not connected",
-  "ics.file": "date",
+  "ics.file": "plan",
   "a.calSent": "Sent to your Telegram chat",
-  "tg.newPlan": "🍺 {name} has a date idea:",
+  "tg.newPlan": "🍺 {name} suggests:",
   "tg.answerBy": "Please answer by {date}",
   "tg.yourAnswer": "Your answer: {answer}",
   "tg.saved": "Saved ✓",
   "tg.locked": "This plan can't be answered anymore.",
-  "tg.confirmed": "It's a date!",
-  "tg.rescheduled": "The date has a new time",
-  "tg.cancelled": "The date was cancelled",
+  "tg.confirmed": "🍻 It's on!",
+  "tg.rescheduled": "New time:",
+  "tg.cancelled": "Cancelled:",
   "tg.addToCal": "Add to calendar",
-  "tg.icsCaption": "Open the file to add the date to your calendar.",
-  "tg.welcome": "Hi {name}! Connected. New date plans will arrive here.\n\nStop messages any time with /stop – your web link keeps working.",
+  "tg.icsCaption": "Open the file to add it to your calendar.",
+  "tg.welcome": "Hi {name}! Connected. New plans will arrive here.\n\nStop messages any time with /stop – your web link keeps working.",
   "tg.resumed": "Messages are on again.",
   "tg.stopped": "Okay, no more messages. Your web link still works. Turn them back on with /start.",
   "tg.private": "Hi! This is a private bot.",
   "tg.inviteInvalid": "This invite link is invalid, already used or expired. Ask for a new one.",
-  "tg.help": "Date plans arrive here. /stop – stop messages · /start – turn them back on",
+  "tg.help": "Plans arrive here. /stop – stop messages · /start – turn them back on",
   "err.title": "Oops",
   "tg.menu": "Open",
   "status.ready": "Ready",
@@ -232,7 +230,7 @@
     "other": "{n} plans will be sent, but no Telegram messages go out. You can share the web link yourself."
   },
   "send.withLink": "Send and share link",
-  "send.pastTitle": "Some dates are already in the past",
+  "send.pastTitle": "Some times are already in the past",
   "send.pastAnswerBy": "answer-by date {date} has passed",
   "send.pastSlots": {
     "one": "1 time has passed: {list}",
@@ -297,5 +295,95 @@
         "Somewhere out"
       ]
     }
-  ]
+  ],
+  "b.time": "Time",
+  "b.replies": "Answer buttons",
+  "b.repliesHint": "The button type (Yes / Maybe / No) sets its color and whether it locks in the time.",
+  "b.replyPh": "Button text",
+  "b.replyTag": "Type",
+  "b.addReply": "Add button",
+  "b.replyPresets": "Presets",
+  "b.replyLong": "May get cut off in Telegram ({n}/40)",
+  "b.replyNeedYes": "At least one button must be a Yes.",
+  "b.autoConfirm": "Lock in automatically on a Yes",
+  "b.autoConfirmHint": "The time is locked in as soon as {name} picks a Yes button, and {name} gets the calendar button.",
+  "b.toPollTitle": "Add a question?",
+  "b.toPollBody": "The plan becomes a poll. The custom answer buttons and automatic lock-in are removed.",
+  "b.replyPresetList": [
+    {
+      "name": "Basic",
+      "replies": [
+        [
+          "Yes, I'm in!",
+          "yes"
+        ],
+        [
+          "Maybe, I'll let you know",
+          "maybe"
+        ],
+        [
+          "Can't make it, I have plans",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Yes / Maybe / No",
+      "replies": [
+        [
+          "Yes!",
+          "yes"
+        ],
+        [
+          "Maybe",
+          "maybe"
+        ],
+        [
+          "No",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Coming along?",
+      "replies": [
+        [
+          "I'm coming!",
+          "yes"
+        ],
+        [
+          "If I have time",
+          "maybe"
+        ],
+        [
+          "Not this time",
+          "no"
+        ]
+      ]
+    },
+    {
+      "name": "Late is fine",
+      "replies": [
+        [
+          "I'll be there!",
+          "yes"
+        ],
+        [
+          "I'll come later",
+          "yes"
+        ],
+        [
+          "Can't make it",
+          "no"
+        ]
+      ]
+    }
+  ],
+  "a.inviteHint": "Pick an answer – it's sent right away.",
+  "a.autoHint": "A Yes answer locks in the time right away.",
+  "a.inviteSent": "Sent · you can change your answer until it's locked in",
+  "a.inviteSending": "Sending…",
+  "n.autoConfirmed": "🍻 It's on: “{title}”",
+  "n.autoConfirmedBy": "{name} answered: {answer}",
+  "c.herAnswer": "Answer"
 }
