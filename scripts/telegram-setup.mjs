@@ -11,7 +11,8 @@
 //   5. registers the webhook <url>/tg/webhook with that secret, the commands (/start, /stop, /asetukset, /help),
 //      the bot's descriptions and the chat menu button that opens the Mini App
 //
-// Only the bot's profile (descriptions + default commands), nothing else (no webhook, secrets or chat id):
+// Only the bot's profile (descriptions, default commands, and each linked chat's command menu in its
+// member's language, so nobody needs /start), nothing else (no webhook, secrets or chat id):
 //
 //   node scripts/telegram-setup.mjs --profile [--env staging]
 import { execFileSync } from 'node:child_process';
@@ -50,6 +51,25 @@ async function setProfile(tg) {
   console.log('  ✓ descriptions and commands (fi, en)');
 }
 
+/**
+ * Each linked chat's own command menu, in that member's language (the Worker sets the same on linking,
+ * /start and a language change). Reads the members read-only; prints counts, never chat ids.
+ */
+async function refreshChatCommands(tg) {
+  const out = execFileSync(npx, ['wrangler', 'd1', 'execute', CFG.dbName, '--remote', ...CFG.envArgs, '--json', '--command',
+    'SELECT lang, tg_chat_id FROM members WHERE tg_chat_id IS NOT NULL'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  const rows = JSON.parse(out.slice(out.indexOf('[')))[0].results;
+  let ok = 0;
+  for (const r of rows) {
+    const p = PROFILE[(r.lang || CFG.defaultLang) === 'en' ? 'en' : 'fi'];
+    try {
+      await tg('setMyCommands', { scope: { type: 'chat', chat_id: r.tg_chat_id }, commands: p.commands.map(([command, description]) => ({ command, description })) });
+      ok++;
+    } catch (e) { console.log(`  ! one chat's command menu: ${e.message}`); } // e.g. a member who blocked the bot
+  }
+  console.log(`  ✓ command menus of ${ok}/${rows.length} linked chat(s)`);
+}
+
 function appUrl() {
   if (opt('url')) return opt('url').replace(/\/+$/, '');
   if (!CFG.appUrl.startsWith('https://')) { console.error('Set vars.APP_URL (https://…) in wrangler.jsonc or pass --url'); process.exit(1); }
@@ -85,6 +105,7 @@ console.log(`\nBot: @${bot.username}`);
 if (profileOnly) {
   console.log('Setting the bot\'s profile only (no webhook, secrets or chat id changes)…');
   await setProfile(tg);
+  await refreshChatCommands(tg);
   process.exit(0);
 }
 
@@ -116,7 +137,8 @@ await tg('setWebhook', {
   drop_pending_updates: true,
   max_connections: 5,
 });
-await setProfile(tg); // descriptions + default commands (each linked chat also gets its own from the Worker)
+await setProfile(tg); // descriptions + default commands
+await refreshChatCommands(tg); // and each linked chat's own (the Worker keeps them up to date from then on)
 // Default label (Finnish); each linked chat gets its own label in the member's language ("Avaa" / "Open").
 await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');

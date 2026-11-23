@@ -15,6 +15,7 @@ What's next for NEIPAlle?, in order. **Small** and **bigger** follow [CLAUDE.md]
 - **Shared calendar feed** *(bigger)*: a subscription link with every confirmed plan, instead of adding them one by one.
 - **Countdown** *(small)*: "3 päivää" on upcoming plans.
 - **Surprise mode** *(bigger)*: lock in a plan without revealing the details until it starts.
+- **Overnight times** *(bigger)*: allow an end time on the next day (e.g. 22.00–01.00) via a "päättyy seuraavana päivänä" option in the time editors.
 
 ## Maybe
 
