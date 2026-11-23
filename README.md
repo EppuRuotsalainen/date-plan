@@ -258,8 +258,8 @@ npm test                          # all suites, against http://localhost:8787
 ## Deploy
 
 ```bash
-npx wrangler deploy                 # production (run new migrations first)
-npx wrangler deploy --env staging   # staging
+npm run deploy                      # production: only from a clean master = origin/master (run new migrations first)
+npm run staging:deploy              # staging (warns off the staging branch)
 ```
 
 **Custom domain later:** add it to the Worker in the dashboard, set `vars.APP_URL`, deploy, and re-run `scripts/telegram-setup.mjs` so the webhook and menu button use it. Old `workers.dev` links keep working while `workers_dev` is `true`.

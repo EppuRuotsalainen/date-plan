@@ -9,7 +9,7 @@ Staging is a full copy of the app with its **own Worker, D1 database, secrets an
 | D1 database | `dates` | `dates-staging` |
 | Bot | @NEIPAlle_bot | your test bot |
 | Secrets | `wrangler secret put X` | `wrangler secret put X --env staging` |
-| Deploy | `npx wrangler deploy` | `npx wrangler deploy --env staging` |
+| Deploy | `npm run deploy` (guarded, see [Branches](#branches)) | `npm run staging:deploy` |
 
 Both run on the same Cloudflare account, so they share the account's daily limits. Staging uses 2 cron triggers, so the account uses 4 of its 5 in total.
 
@@ -537,15 +537,33 @@ npm run staging:deploy
 - **`staging`**: what is on staging. New work is committed here, deployed with `npm run staging:deploy` and pushed, so it lives on GitHub (and CI runs on it) before it reaches production.
 - **`master`**: only what is in production.
 
-After the phone test passes:
+### Guards
 
-```bash
-git switch master
-git merge --ff-only staging     # master catches up with staging, no merge commit
-npm run db:migrate:remote       # if there are new migrations (before the code)
-npm run deploy                  # production
-git push origin master
-git switch staging              # carry on there
-```
+- **`npm run deploy`** (production) runs `scripts/deploy-guard.mjs` first and refuses, with the reason, unless you're on `master`, the working tree is clean (untracked files count too: wrangler uploads `public/` as it is on disk) and `master` is exactly `origin/master` (it fetches first). So production only ever gets what's merged and pushed.
+- **`npm run staging:deploy`** only warns when you're not on `staging` and deploys anyway (handy for trying a branch).
+- Plain `npx wrangler deploy` skips the guard: use the npm scripts.
+
+### Each round
+
+1. Work on `staging`: commit, `npm run staging:deploy`, `git push`. CI runs on the push.
+2. Open a pull request **staging → master** with a short summary and the test / CI result, to review the diff on GitHub:
+
+   ```bash
+   gh pr create --base master --head staging --title "…" --body "…"
+   ```
+
+   Further pushes to `staging` update the same PR.
+3. After the phone test passes, merge with a fast-forward (no merge commit) and deploy:
+
+   ```bash
+   git switch master
+   git merge --ff-only staging     # master catches up with staging
+   git push origin master          # GitHub marks the PR as merged (its commits are now on master)
+   npm run db:migrate:remote       # if there are new migrations (before the code)
+   npm run deploy                  # production (the guard checks master = origin/master)
+   git switch staging              # carry on there
+   ```
+
+   Don't use the PR's merge button: it would add a merge commit to `master` that `staging` doesn't have. If GitHub doesn't mark the PR as merged by itself, close it with `gh pr close <n>`.
 
 If `--ff-only` refuses, `master` got a commit of its own (a hotfix): run `git switch staging && git merge master` first, test, then merge again.
