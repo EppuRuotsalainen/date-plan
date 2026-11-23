@@ -6,10 +6,10 @@
   "license": "MIT",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "node scripts/deploy-guard.mjs && wrangler deploy",
+    "deploy": "node scripts/deploy-guard.mjs && wrangler deploy --env=\"\"",
     "release": "node scripts/release.mjs",
     "db:migrate:local": "wrangler d1 migrations apply dates --local",
-    "db:migrate:remote": "node scripts/deploy-guard.mjs --migrate dates && wrangler d1 migrations apply dates --remote",
+    "db:migrate:remote": "node scripts/deploy-guard.mjs --migrate dates && wrangler d1 migrations apply dates --remote --env=\"\"",
     "setup:local": "node scripts/setup.mjs init --local",
     "setup:remote": "node scripts/setup.mjs init --remote",
     "test": "node --test --test-concurrency=1 test/",

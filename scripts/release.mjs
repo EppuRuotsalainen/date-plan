@@ -44,7 +44,8 @@ function main() {
 
     step(3, 'production database migrations');
     let out;
-    try { out = execFileSync(npx, ['wrangler', 'd1', 'migrations', 'list', 'dates', '--remote'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { fail('Couldn\'t list the production migrations.', (e.stderr || e.message || '').toString().trim().split('\n').pop()); }
+    // --env= : the top-level (production) environment, explicitly
+    try { out = execFileSync(npx, ['wrangler', 'd1', 'migrations', 'list', 'dates', '--remote', '--env='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { fail('Couldn\'t list the production migrations.', (e.stderr || e.message || '').toString().trim().split('\n').pop()); }
     let pending;
     try { pending = hasPendingMigrations(out); } catch (e) { fail(e.message, out.trim().split('\n').slice(-3).join(' / ')); }
     if (!pending) console.log('No pending migrations.');

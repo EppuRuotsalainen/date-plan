@@ -31,6 +31,6 @@ export function readConfig(env) {
     dbName: e.d1_databases?.[0]?.database_name,
     appUrl: (e.vars?.APP_URL || '').replace(/\/+$/, ''),
     defaultLang: e.vars?.DEFAULT_LANG || cfg.vars?.DEFAULT_LANG || 'fi',
-    envArgs: env ? ['--env', env] : [],
+    envArgs: env ? ['--env', env] : ['--env='], // '--env=' = the top-level (production) environment, explicitly (no wrangler warning)
   };
 }

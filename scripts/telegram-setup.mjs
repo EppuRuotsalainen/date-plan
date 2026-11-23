@@ -16,9 +16,14 @@
 //
 //   node scripts/telegram-setup.mjs --profile [--env staging]
 import { execFileSync } from 'node:child_process';
+import dns from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { readConfig } from './lib/config.mjs';
+
+// Prefer IPv4 for api.telegram.org: over IPv6 the calls can time out on some networks
+// (the same as NODE_OPTIONS=--dns-result-order=ipv4first, without the flag).
+dns.setDefaultResultOrder('ipv4first');
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 1] : null; };
