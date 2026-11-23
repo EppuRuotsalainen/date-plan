@@ -1,7 +1,7 @@
 # NEIPAlle?
 
 [![tests](https://github.com/EppuRuotsalainen/date-plan/actions/workflows/test.yml/badge.svg)](https://github.com/EppuRuotsalainen/date-plan/actions/workflows/test.yml)
-<!-- Healthchecks.io badge for "neipalle-prod" goes here -->
+![neipalle-prod](https://healthchecks.io/b/2/12837428-4959-444f-bfa0-f4aa268494a2.svg)
 
 A tiny, free, self-hosted planner for two, with Telegram built in. One person proposes ("Leffaan perjantaina?"), the other answers with a tap, and the plan ends as a **"Sovittu!"** card with an **Add to calendar** button.
 
