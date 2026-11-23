@@ -43,10 +43,16 @@ export async function initTelegram(qs) {
   // Native back button: inside a plan → back to the overview; a view can set its own (the builder: to its plan).
   // The in-page back arrow is hidden in the Mini App (app.css: html[data-tg] .nav-back).
   W.BackButton.onClick(() => {
+    const open = document.querySelector('dialog[open]');
+    if (open) return open.close(); // a sheet (⚙ Asetukset, a confirmation) closes first
     if (app.backAction) return app.backAction(); // the view's own back (the builder: to its plan)
     app.startPlan = null;
     history.replaceState(null, '', location.pathname + location.search + '#home');
     app.route();
   });
-  app.onRoute = (planId) => (planId ? W.BackButton.show() : W.BackButton.hide());
+  // Shown inside a plan, and while a sheet is open (also on the overview), so it can close it.
+  let inPlan = false;
+  const paintBack = () => (inPlan || document.querySelector('dialog[open]') ? W.BackButton.show() : W.BackButton.hide());
+  app.onRoute = (planId) => { inPlan = !!planId; paintBack(); };
+  document.addEventListener('dialogchange', paintBack);
 }

@@ -6,7 +6,7 @@
 //   #c=<card token>          public read-only "Sovittu!" card (no member identity)
 // Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
 import { api, setAuth, errorText } from './api.js';
-import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go } from './state.js';
+import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go, setUrlSilently } from './state.js';
 import { h, brandIcon } from './ui.js';
 import { renderOverview } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
@@ -72,6 +72,9 @@ async function route() {
     if (p) {
       const data = await api('GET', `/api/plans/${encodeURIComponent(p)}`);
       if (my !== routing) return;
+      // Opened via the Mini App's start plan: keep it in the URL, so a later re-render (closing ⚙,
+      // a language change) stays on this plan instead of falling back to the overview.
+      if (!hp.get('p') && app.startPlan) setUrlSilently({ p });
       app.startPlan = null;
       if (data.role === 'creator' && v === 'edit' && ['draft', 'open'].includes(data.plan.state)) {
         return renderBuilder(root, data.plan);

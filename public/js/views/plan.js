@@ -106,7 +106,11 @@ function myRemindersCard(t, plan, info) {
           }
         } }),
         h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', {}, t('d.remindMe'))),
-      h('button', { type: 'button', class: 'link-btn', onclick: async () => { await settings(await tFor(app.lang)); app.route(); } }, icon('gear'), t('set.title')));
+      h('button', { type: 'button', class: 'link-btn', onclick: async () => {
+        // ⚙ Asetukset over this page; afterwards only this card is refreshed (same page, same scroll)
+        await settings(await tFor(app.lang));
+        try { paint((await api('GET', `/api/plans/${plan.id}?poll=1`)).myReminders); } catch { /* keep the old line */ }
+      } }, icon('gear'), t('set.title')));
   };
   paint(info);
   return box;

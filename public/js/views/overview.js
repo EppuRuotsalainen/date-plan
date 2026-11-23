@@ -157,7 +157,9 @@ export async function settings(t) {
         try { await api('PATCH', '/api/me', { lang: l }); } catch (e) { toast(errorText(t, e)); return; }
         app.lang = l; app.me.lang = l; document.documentElement.lang = l;
         document.querySelector('dialog.dlg')?.close();
-        app.route();
+        const y = scrollY; // the same page in the new language, at the same place
+        await app.route();
+        scrollTo(0, y);
       },
     }, t('lang.' + l))));
 
@@ -205,7 +207,7 @@ export async function settings(t) {
       h('span', { class: 'label' }, t('set.links')),
       app.partner && linkRow(t('set.partnerLink', { name: app.partner.name }), app.partner),
       linkRow(t('set.myLink'), app.me)));
-  await dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }] });
+  await dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }], focusTitle: true });
 }
 
 /** Invite timestamp in the pair's time zone, e.g. "su 29.11. klo 21.30". */

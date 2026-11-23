@@ -654,7 +654,11 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .sendbar .seen-line { font-size: .84rem; }
 
 /* long words never overflow: hyphenate (by the page's lang) and break if needed */
-body { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+body { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto;
+  /* never split short words ("päi-vä"): words of 8+ letters only, 4+ letters on each side */
+  hyphenate-limit-chars: 8 4 4; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; }
+/* headings: balanced lines, so a short last word moves down instead of being split */
+h1, h2, h3, .hero-title, .plan-title, .dc-what, .q-title { text-wrap: balance; }
 /* …but not inside compact controls, where breaking would squeeze them */
 .pill, .btn, .seg-btn, .chip, .tri-btn, .fmt-btn, .icon-btn, .ans-chip, .tag, .live, .q-num,
 input, textarea, select, code, a[href^="http"] { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; }

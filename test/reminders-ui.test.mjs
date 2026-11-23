@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { signToken } from '../src/token.js';
+import { signToken, hmac } from '../src/token.js';
 import { todayIn, addDays } from '../public/js/shared/fmt.js';
 
 const BASE = process.env.BASE || 'http://localhost:8787';
@@ -17,7 +17,7 @@ d1(`INSERT OR IGNORE INTO pairs (id, tz, created_at) VALUES ('pairRemUi', 'Europ
     INSERT OR IGNORE INTO members (id, pair_id, name, can_propose, is_admin, created_at) VALUES
       ('remUiEppu', 'pairRemUi', 'Eppu', 1, 0, 9500000000000), ('remUiSam', 'pairRemUi', 'Sam', 0, 0, 9500000000001);
     UPDATE members SET tg_chat_id = 7301, tg_dm = 1, reminders = NULL WHERE id = 'remUiEppu';
-    UPDATE members SET tg_chat_id = 7302, tg_dm = 1, reminders = NULL WHERE id = 'remUiSam';
+    UPDATE members SET tg_chat_id = 7302, tg_user_id = 7312, tg_dm = 1, reminders = NULL, lang = NULL WHERE id = 'remUiSam';
     DELETE FROM responses WHERE plan_id IN (SELECT id FROM plans WHERE pair_id = 'pairRemUi');
     DELETE FROM plans WHERE pair_id = 'pairRemUi';`);
 const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: 'remUiEppu', ver: 1 });
@@ -194,4 +194,85 @@ test('styling: place lines never hyphenate (titles do); the in-page back arrow o
   assert.equal(await back.isVisible(), true, 'browser: the in-page arrow');
   await page.evaluate(() => { document.documentElement.dataset.tg = ''; }); // what the Mini App boot sets
   assert.equal(await back.isVisible(), false, "Mini App: Telegram's BackButton instead");
+});
+
+test('⚙ Asetukset opens over the page (heading focused, no outline); closing keeps the page and the scroll', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Pitkä päivä', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  await page.setViewportSize({ width: 390, height: 480 });
+  await open(SAM, `&p=${id}`);
+  await page.locator('.card.my-reminders').waitFor();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const url = page.url(), y = await page.evaluate(() => scrollY);
+  assert.ok(y > 0, 'scrolled');
+  await page.locator('.my-reminders').getByRole('button', { name: 'Asetukset' }).click();
+  await page.locator('dialog[open] .set-reminders').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'dlg-title', 'the heading has the focus');
+  assert.equal(await page.locator('#dlg-title').evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Sulje' }).click();
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  assert.equal(page.url(), url, 'same page');
+  assert.equal(await page.evaluate(() => scrollY), y, 'same scroll position');
+  assert.equal(await page.locator('.card.my-reminders').count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
+test('Mini App: ⚙ over the plan; Telegram\'s back button closes it first; a language change stays on the plan', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Mini App -testi', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  // a stand-in for telegram-web-app.js: signed initData for Sam, and a back button the test can press
+  const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'AAHtest', user: JSON.stringify({ id: 7312, first_name: 'Sam' }) });
+  params.set('hash', hex(await hmac(await hmac('WebAppData', '123456:fake-test-token'), [...params].map(([k, v]) => `${k}=${v}`).sort().join('\n'))));
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fi-FI', timezoneId: 'Europe/Helsinki' });
+  await ctx.route('https://telegram.org/js/telegram-web-app.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `
+    window.Telegram = { WebApp: { initData: ${JSON.stringify(params.toString())}, initDataUnsafe: {}, colorScheme: 'light', platform: 'ios',
+      isVersionAtLeast: () => true, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, onEvent() {}, ready() {}, expand() {},
+      openLink() {}, openTelegramLink() {},
+      BackButton: { isVisible: false, cb: null, show() { this.isVisible = true; }, hide() { this.isVisible = false; }, onClick(cb) { this.cb = cb; } } } };` }));
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => { throw e; });
+  const back = () => p.evaluate(() => window.Telegram.WebApp.BackButton.cb());
+  const backVisible = () => p.evaluate(() => window.Telegram.WebApp.BackButton.isVisible);
+  await p.goto(`${BASE}/?tg=1&p=${id}`);
+  const card = p.locator('.card.my-reminders');
+  await card.waitFor();
+  assert.equal(await backVisible(), true);
+  assert.equal(await p.locator('.nav-back').isVisible(), false, 'no in-page arrow');
+
+  await card.getByRole('button', { name: 'Asetukset' }).click();
+  await p.locator('dialog[open]').waitFor();
+  await back(); // Telegram's back: closes the sheet first
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  assert.equal(await card.isVisible(), true, 'still on the plan');
+
+  await card.evaluate((el) => { el.dataset.old = '1'; });
+  await card.getByRole('button', { name: 'Asetukset' }).click();
+  await p.locator('dialog[open]').getByRole('button', { name: 'English' }).click();
+  await p.locator('.card.my-reminders:not([data-old])').waitFor(); // re-rendered: the same plan, not the overview
+  assert.equal(await p.evaluate(() => document.documentElement.lang), 'en');
+  assert.match(p.url(), new RegExp(`p=${id}`));
+  await api('PATCH', '/api/me', SAM, { lang: null });
+
+  await back(); // no sheet open: back to the overview
+  await p.locator('.plan-row').first().waitFor();
+  assert.equal(await backVisible(), false);
+  await p.locator('.ov-head .icon-btn').click(); // ⚙ on the overview: the back button appears to close it
+  await p.locator('dialog[open]').waitFor();
+  assert.equal(await backVisible(), true);
+  await back();
+  await p.waitForFunction(() => !document.querySelector('dialog[open]') && !window.Telegram.WebApp.BackButton.isVisible); // (the close event comes a moment later)
+  await ctx.close();
+});
+
+test('hyphenation: only words of 8+ letters, 4+ on each side; headings balance their lines', async (t) => {
+  if (skip) return t.skip(skip);
+  await open(EPPU);
+  await page.locator('.plan-row').first().waitFor();
+  const css = await page.evaluate(() => {
+    const b = getComputedStyle(document.body), h = getComputedStyle(document.querySelector('h1'));
+    return { limit: b.hyphenateLimitChars, wrap: h.textWrapStyle || h.textWrap };
+  });
+  assert.equal(css.limit, '8 4 4');
+  assert.match(css.wrap, /balance/);
 });

@@ -82,12 +82,14 @@ export function toast(msg, ms = 2600) {
 /**
  * Promise-based modal dialog. buttons: [{label, value, cls}]. subject: what it is about (a plan
  * title), in bold on its own line under the question, never inside quotes in the question.
+ * focusTitle: open with the heading focused (no outline) instead of the first control (⚙ Asetukset).
+ * Fires "dialogchange" on document ({ detail: { open } }) so the Mini App's back button can close it.
  */
-export function dialog({ title, subject, body, buttons }) {
+export function dialog({ title, subject, body, buttons, focusTitle = false }) {
   return new Promise((resolve) => {
     const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'dlg-title' },
       h('form', { method: 'dialog', class: 'dlg-inner' },
-        title && h('h2', { id: 'dlg-title' }, title),
+        title && h('h2', { id: 'dlg-title', ...(focusTitle ? { tabindex: '-1', autofocus: true } : {}) }, title),
         subject && h('p', { class: 'dlg-subject' }, h('strong', {}, subject)),
         body && (typeof body === 'string' ? h('p', {}, body) : body),
         h('div', { class: 'dlg-actions' },
@@ -95,11 +97,14 @@ export function dialog({ title, subject, body, buttons }) {
     dlg.addEventListener('close', () => {
       const v = dlg.returnValue;
       dlg.remove();
+      document.dispatchEvent(new CustomEvent('dialogchange', { detail: { open: !!document.querySelector('dialog[open]') } }));
       const b = buttons.find((x) => String(x.value) === v);
       resolve(b ? b.value : null);
     });
     document.body.append(dlg);
     dlg.showModal();
+    if (focusTitle) dlg.querySelector('#dlg-title')?.focus({ focusVisible: false });
+    document.dispatchEvent(new CustomEvent('dialogchange', { detail: { open: true } }));
   });
 }
 export const confirmDialog = (t, { title, subject, body, ok, danger }) =>
