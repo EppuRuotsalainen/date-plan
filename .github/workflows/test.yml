@@ -33,8 +33,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
+      # No --with-deps: the runner image already has the libraries headless Chromium needs; the extra
+      # font packages it would add come from apt and once took 3 minutes. (A missing library fails the
+      # browser test loudly, it is never skipped in CI.)
       - name: Headless Chromium
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --only-shell chromium
 
       - name: Throwaway local secrets (.dev.vars)
         run: |
