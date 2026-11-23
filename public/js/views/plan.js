@@ -42,8 +42,8 @@ export async function renderPlan(root, data) {
     }
     root.replaceChildren(h('main', { class: 'page' },
       topBar(tp, plan.title, true),
-      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl),
-        extra: data.myReminders && myReminders(tp, plan, data.myReminders) })));
+      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl) }),
+      data.myReminders && myRemindersCard(tp, plan, data.myReminders)));
     return;
   }
   return creatorView(root, data, await tFor(app.lang));
@@ -54,7 +54,7 @@ export async function renderPlan(root, data) {
  * plan-scoped link (it can't open the overview) a small "Avaa kaikki suunnitelmat" to the bot.
  */
 export function navBack(t) {
-  if (app.scope === '*' || app.tg) return iconBtn('back', t('common.back'), () => go({}));
+  if (app.scope === '*' || app.tg) return iconBtn('back', t('common.back'), () => go({}), 'nav-back'); // hidden in the Mini App (Telegram's BackButton)
   if (app.botUsername) return h('a', { class: 'all-plans-link', href: `https://t.me/${app.botUsername}`, target: '_blank', rel: 'noopener noreferrer' }, t('nav.allPlans'));
   return h('span', { class: 'topbar-spacer' });
 }
@@ -81,12 +81,13 @@ function endedCard(t, plan, actions = null) {
 // ---------------- date card ----------------
 
 /**
- * The answering member's own reminders on their card: "Muistutus: la 4.12. klo 9.00" (or why there
- * are none), "Ei muistutusta minulle" for this plan only, and a link to ⚙ Asetukset. Member-neutral:
- * info comes from the server for whoever is looking (memberReminderInfo).
+ * The answering member's own reminders, in a "Muistutukset" card under the "Sovittu!" card:
+ * "Muistutus: la 4.12. klo 9.00" (or why there are none), "Muistuta minua" for this plan (only
+ * while there are reminders ahead) and ⚙ Asetukset. Member-neutral: the server describes them for
+ * whoever is looking (memberReminderInfo).
  */
-function myReminders(t, plan, info) {
-  const box = h('div', { class: 'dc-remind' });
+function myRemindersCard(t, plan, info) {
+  const box = h('section', { class: 'card reminders my-reminders' });
   const id = 'remind-me-' + plan.id;
   const reason = { not_included: 'd.remindNotIncluded', off: 'd.remindOff', no_tg: 'd.remindNoTg', paused: 'd.remindPaused', opted_out: 'd.remindOptedOut' };
   const paint = (i) => {
@@ -94,24 +95,25 @@ function myReminders(t, plan, info) {
       : i.upcoming.length ? t('d.remind', { n: i.upcoming.length, list: i.upcoming.map((ms) => fmtWhen(t, t.lang, ms, app.tz)).join(', ') })
         : t('d.remindNoneLeft');
     fill(box,
-      h('p', { class: 'dc-line dc-remind-line' }, icon('bell'), h('span', {}, line)),
-      i.canOptOut && h('label', { class: 'switch dc-switch', for: id },
-        h('input', { type: 'checkbox', role: 'switch', id, checked: i.state === 'opted_out', onchange: async (e) => {
-          const off = e.target.checked;
+      h('div', { class: 'card-head' }, h('h2', {}, icon('bell'), t('r.title'))),
+      h('p', { class: 'rem-line' }, line),
+      i.canToggle && h('label', { class: 'switch', for: id },
+        h('input', { type: 'checkbox', role: 'switch', id, checked: i.state === 'ok', onchange: async (e) => {
+          const on = e.target.checked;
           e.target.disabled = true;
-          try { paint((await api('PUT', `/api/plans/${plan.id}/remind-me`, { off })).myReminders); } catch (err) {
-            e.target.checked = !off; e.target.disabled = false; toast(errorText(t, err));
+          try { paint((await api('PUT', `/api/plans/${plan.id}/remind-me`, { off: !on })).myReminders); } catch (err) {
+            e.target.checked = !on; e.target.disabled = false; toast(errorText(t, err));
           }
         } }),
         h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', {}, t('d.remindMe'))),
-      h('button', { type: 'button', class: 'dc-settings', onclick: async () => { await settings(await tFor(app.lang)); app.route(); } }, '⚙ ', t('set.title')));
+      h('button', { type: 'button', class: 'link-btn', onclick: async () => { await settings(await tFor(app.lang)); app.route(); } }, icon('gear'), t('set.title')));
   };
   paint(info);
   return box;
 }
 
-/** activityLine: plan title as the heading and the activity on its own line (public card). extra: under the details. */
-export function dateCard({ t, plan, partnerName, actions, activityLine = false, extra = null }) {
+/** activityLine: plan title as the heading and the activity on its own line (public card). */
+export function dateCard({ t, plan, partnerName, actions, activityLine = false }) {
   const c = plan.confirmed;
   const cancelled = plan.state === 'cancelled';
   const lang = t.lang;
@@ -127,7 +129,6 @@ export function dateCard({ t, plan, partnerName, actions, activityLine = false, 
       c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
       [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('div', { class: 'dc-note rich' }, richBlocks(n))),
       partnerName && h('p', { class: 'dc-with' }, t('d.with', { name: partnerName })),
-      extra,
       actions && h('div', { class: 'dc-actions' }, actions)));
 }
 

@@ -523,7 +523,7 @@
   "d.remindNoTg": "No reminders: Telegram isn't connected.",
   "d.remindPaused": "No reminders: Telegram messages are paused (/start resumes).",
   "d.remindOptedOut": "No reminders for this plan.",
-  "d.remindMe": "Don't remind me",
+  "d.remindMe": "Remind me",
   "r.OptedOut": "{name} has skipped this plan's reminders.",
   "r.youOptedOut": "You've skipped this plan's reminders."
 }

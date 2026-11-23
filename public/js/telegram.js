@@ -40,8 +40,10 @@ export async function initTelegram(qs) {
   W.ready();
   W.expand();
 
-  // Native back button: inside a plan → back to the overview.
+  // Native back button: inside a plan → back to the overview; a view can set its own (the builder: to its plan).
+  // The in-page back arrow is hidden in the Mini App (app.css: html[data-tg] .nav-back).
   W.BackButton.onClick(() => {
+    if (app.backAction) return app.backAction(); // the view's own back (the builder: to its plan)
     app.startPlan = null;
     history.replaceState(null, '', location.pathname + location.search + '#home');
     app.route();

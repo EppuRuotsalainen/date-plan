@@ -82,18 +82,19 @@ test('"Ei muistutusta minulle": one member skips one plan; the other still gets 
   assert.deepEqual(reminderSchedule(p, [E, A], tz)[0].to, ['e']);
 });
 
-test('a member\'s own view (member-neutral): upcoming times, or why none; when the switch makes sense', () => {
+test('a member\'s own view (member-neutral): upcoming times, or why none; "Muistuta minua" only with reminders ahead', () => {
   const c = { date: '2026-12-12', start: '19:00' };
   const now = Z('2026-12-10T10:00:00Z');
   const info = (p, members, id) => memberReminderInfo(p, members, id, tz, { now });
   const base = plan(c, { at: ['eve18', '1h'], who: 'both' });
-  assert.deepEqual(info(base, [E, A], 'a'), { state: 'ok', upcoming: [Z('2026-12-11T16:00:00Z'), Z('2026-12-12T16:00:00Z')], canOptOut: true });
+  assert.deepEqual(info(base, [E, A], 'a'), { state: 'ok', upcoming: [Z('2026-12-11T16:00:00Z'), Z('2026-12-12T16:00:00Z')], canToggle: true });
   assert.deepEqual(info(base, [E, A], 'e').state, 'ok', 'the same for the creator');
-  assert.deepEqual(info(plan(c, { at: ['eve18'], who: 'creator' }), [E, A], 'a'), { state: 'not_included', upcoming: [], canOptOut: false });
+  assert.deepEqual(info(plan(c, { at: ['eve18'], who: 'creator' }), [E, A], 'a'), { state: 'not_included', upcoming: [], canToggle: false });
   assert.deepEqual(info(plan(c, { at: ['eve18'], who: 'answerer' }), [E, A], 'e').state, 'not_included', 'and the other way round');
-  assert.deepEqual(info(base, [E, { ...A, reminders: '{"on":false,"at":["eve18"]}' }], 'a'), { state: 'off', upcoming: [], canOptOut: false });
+  assert.deepEqual(info(base, [E, { ...A, reminders: '{"on":false,"at":["eve18"]}' }], 'a'), { state: 'off', upcoming: [], canToggle: false });
   assert.equal(info(base, [E, { ...A, tg_chat_id: null }], 'a').state, 'no_tg');
   assert.equal(info(base, [E, { ...A, tg_dm: 0 }], 'a').state, 'paused');
-  assert.deepEqual(info({ ...base, optedOut: ['a'] }, [E, A], 'a'), { state: 'opted_out', upcoming: [], canOptOut: true }, 'reversible: the switch stays');
+  assert.deepEqual(info({ ...base, optedOut: ['a'] }, [E, A], 'a'), { state: 'opted_out', upcoming: [], canToggle: true }, 'switched off: the switch stays, to turn it back on');
+  assert.deepEqual(memberReminderInfo(base, [E, A], 'a', tz, { now: Z('2026-12-12T17:00:00Z') }), { state: 'ok', upcoming: [], canToggle: false }, 'nothing ahead: no switch');
   assert.deepEqual(memberReminderInfo(base, [E, A], 'a', tz, { now: Z('2026-12-12T10:00:00Z') }).upcoming, [Z('2026-12-12T16:00:00Z')], 'passed ones drop off');
 });

@@ -523,7 +523,7 @@
   "d.remindNoTg": "Ei muistutuksia: Telegram ei ole yhdistetty.",
   "d.remindPaused": "Ei muistutuksia: Telegram-viestit ovat tauolla (/start jatkaa).",
   "d.remindOptedOut": "Ei muistutuksia tästä suunnitelmasta.",
-  "d.remindMe": "Ei muistutusta minulle",
+  "d.remindMe": "Muistuta minua",
   "r.OptedOut": "{name} on ohittanut tämän muistutuksen.",
   "r.youOptedOut": "Olet ohittanut tämän muistutuksen."
 }

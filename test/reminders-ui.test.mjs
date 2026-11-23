@@ -116,40 +116,82 @@ test('plan view: "Muistutukset" (icon, no emoji), who is reminded, notes; "Muuta
   assert.deepEqual([r.at, r.who], [['2h', '1h'], 'answerer']);
 });
 
-test('her card: "Muistutus: …", "Ei muistutusta minulle" (reversible, shown on my side), the reason when none, ⚙ Asetukset', async (t) => {
-  if (skip) return t.skip(skip);
-  const c = await api('POST', '/api/plans', EPPU, { lang: 'fi', title: 'Kahville', body: { note: '', answerBy: '', reminders: { at: ['morn9'], who: 'both' },
-    questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: day(4), start: '14:00' }] }] } });
+const inMin = (mins) => {
+  const ms = Date.now() + mins * 60e3;
+  return { date: todayIn('Europe/Helsinki', ms), start: new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms) };
+};
+async function lockedFor(title, slot, reminders) {
+  const c = await api('POST', '/api/plans', EPPU, { lang: 'fi', title, body: { note: '', answerBy: '', reminders, questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', ...slot }] }] } });
   const id = c.data.plan.id;
   await api('POST', `/api/plans/${id}/publish`, EPPU, {});
   await api('POST', `/api/plans/${id}/send`, SAM, { answers: { t1: { slots: { s1: 'yes' } } } });
   await api('POST', `/api/plans/${id}/confirm`, EPPU, { timeId: 's1' });
+  return id;
+}
 
+test('her "Muistutukset" card under the "Sovittu!" card: line, "Muistuta minua" (on, reversible, shown on my side), reasons, ⚙ Asetukset', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Kahville', { date: day(4), start: '14:00' }, { at: ['morn9'], who: 'both' });
   await open(SAM, `&p=${id}`);
-  const box = page.locator('.datecard .dc-remind');
-  await box.waitFor();
-  assert.match(await box.locator('.dc-remind-line').innerText(), /^Muistutus: \S+ \d+\.\d+\. klo 9\.00$/);
-  assert.equal(await box.locator('.dc-remind-line svg').count(), 1, 'bell icon, no emoji');
-  await box.locator('label.switch').click(); // "Ei muistutusta minulle"
-  await page.waitForFunction(() => document.querySelector('.dc-remind-line')?.textContent.includes('Ei muistutuksia tästä suunnitelmasta.'));
-  assert.equal(await box.getByRole('switch').isChecked(), true);
+  const card = page.locator('.card.my-reminders');
+  await card.waitFor();
+  assert.equal(await page.locator('.datecard .rem-line, .datecard [role="switch"]').count(), 0, 'nothing inside the gold card');
+  assert.equal(await card.locator('h2 svg').count(), 1, 'bell icon heading');
+  assert.match(await card.locator('.rem-line').innerText(), /^Muistutus: \S+ \d+\.\d+\. klo 9\.00$/);
+  const sw = card.getByRole('switch', { name: 'Muistuta minua' });
+  assert.equal(await sw.isChecked(), true, 'on by default');
+  await card.locator('label.switch').click(); // off for this plan
+  await page.waitForFunction(() => document.querySelector('.my-reminders .rem-line')?.textContent === 'Ei muistutuksia tästä suunnitelmasta.');
+  assert.equal(await sw.isChecked(), false);
 
   await open(EPPU, `&p=${id}`);
   await page.locator('.card.reminders').waitFor();
   assert.match(await page.locator('.card.reminders').innerText(), /Muistutetaan: sinä\n[\s\S]*Sam on ohittanut tämän muistutuksen\./);
 
   await open(SAM, `&p=${id}`);
-  await box.waitFor();
-  await box.locator('label.switch').click(); // back on
-  await page.waitForFunction(() => /^Muistutus: /.test(document.querySelector('.dc-remind-line')?.textContent || ''));
+  await card.waitFor();
+  await card.locator('label.switch').click(); // back on
+  await page.waitForFunction(() => /^Muistutus: /.test(document.querySelector('.my-reminders .rem-line')?.textContent || ''));
 
   await api('PATCH', '/api/me', SAM, { reminders: { on: false, at: ['morn9'] } });
   await open(SAM, `&p=${id}`);
-  await box.waitFor();
-  assert.equal(await box.locator('.dc-remind-line').innerText(), 'Ei muistutuksia: olet laittanut muistutukset pois.');
-  assert.equal(await box.locator('label.switch').count(), 0, 'no per-plan switch when they are off anyway');
-  await box.getByRole('button', { name: /Asetukset/ }).click();
+  await card.waitFor();
+  assert.equal(await card.locator('.rem-line').innerText(), 'Ei muistutuksia: olet laittanut muistutukset pois.');
+  assert.equal(await card.locator('label.switch').count(), 0, 'no switch when reminders are off anyway');
+  const settingsBtn = card.getByRole('button', { name: 'Asetukset' });
+  assert.equal(await settingsBtn.locator('svg').count(), 1, 'gear SVG');
+  assert.ok(!/⚙/.test(await settingsBtn.innerText()), 'no emoji');
+  await settingsBtn.click();
   await page.locator('dialog .set-reminders').waitFor();
   assert.equal(await page.locator('dialog .set-reminders').getByRole('switch').isChecked(), false, 'her general settings');
   await api('PATCH', '/api/me', SAM, { reminders: { on: true, at: ['morn9'] } });
+});
+
+test('her card: no "Muistuta minua" switch when no reminder is ahead (just the line)', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Pian alkaa', inMin(30), { at: ['1h'], who: 'both' }); // 1 h before has passed
+  await open(SAM, `&p=${id}`);
+  const card = page.locator('.card.my-reminders');
+  await card.waitFor();
+  assert.equal(await card.locator('.rem-line').innerText(), 'Ei tulevia muistutuksia.');
+  assert.equal(await card.locator('label.switch').count(), 0);
+});
+
+test('styling: place lines never hyphenate (titles do); the in-page back arrow only outside the Mini App', async (t) => {
+  if (skip) return t.skip(skip);
+  const c = await api('POST', '/api/plans', EPPU, { lang: 'fi', title: 'Elokuvateatterikäynti', body: { note: '', answerBy: '', place: 'Kino Tennispalatsi, Salomonkatu 15',
+    questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: day(5), start: '18:00' }] }] } });
+  const id = c.data.plan.id;
+  await api('POST', `/api/plans/${id}/publish`, EPPU, {});
+  await api('POST', `/api/plans/${id}/send`, SAM, { answers: { t1: { slots: { s1: 'yes' } } } });
+  await api('POST', `/api/plans/${id}/confirm`, EPPU, { timeId: 's1' });
+  await open(SAM, `&p=${id}`);
+  await page.locator('.datecard').waitFor();
+  const style = (sel) => page.locator(sel).first().evaluate((el) => { const s = getComputedStyle(el); return [s.hyphens, s.overflowWrap]; });
+  assert.deepEqual(await style('.datecard .dc-line'), ['none', 'break-word'], 'place: wrap at spaces, no hyphens');
+  assert.equal((await style('.datecard .dc-what'))[0], 'auto', 'the title keeps hyphenation');
+  const back = page.locator('.topbar .nav-back');
+  assert.equal(await back.isVisible(), true, 'browser: the in-page arrow');
+  await page.evaluate(() => { document.documentElement.dataset.tg = ''; }); // what the Mini App boot sets
+  assert.equal(await back.isVisible(), false, "Mini App: Telegram's BackButton instead");
 });

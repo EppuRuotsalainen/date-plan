@@ -88,6 +88,10 @@ export async function renderBuilder(root, existing, template = null, { retime = 
     },
   });
   onCleanup(() => { saver.flush(); saver.dispose(); });
+  // back: to the plan (or the overview for an unsaved new one); Telegram's BackButton does the same
+  const back = async () => { await saver.flush(); planId ? go({ p: planId }) : go({}); };
+  app.backAction = back;
+  onCleanup(() => { if (app.backAction === back) app.backAction = null; });
   const changed = () => saver.schedule(payload());
 
   const main = h('main', { class: 'page builder' });
@@ -382,7 +386,7 @@ export async function renderBuilder(root, existing, template = null, { retime = 
   // ---------- render ----------
   function render(focus = null) {
     const header = h('header', { class: 'topbar' },
-      iconBtn('back', t('common.back'), async () => { await saver.flush(); planId ? go({ p: planId }) : go({}); }),
+      iconBtn('back', t('common.back'), back, 'nav-back'),
       h('span', { class: 'topbar-title' }, existing ? t('b.editTitle') : t('b.newTitle')),
       saved.el);
     const invite = isInvite(draft.body);

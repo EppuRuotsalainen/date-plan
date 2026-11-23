@@ -90,10 +90,11 @@ export function dueAction(item, now) {
 
 /**
  * One member's reminders for one plan (whoever they are: today the answering member's card):
- *   { state, upcoming: [ms…], canOptOut }
+ *   { state, upcoming: [ms…], canToggle }
  * state: 'ok' | 'not_included' (the plan's "who" leaves them out) | 'off' | 'no_tg' | 'paused' |
- *        'opted_out' ("Ei muistutusta minulle"). upcoming: their reminders still ahead (state 'ok').
- * canOptOut: the per-plan switch makes sense (included, and they could get reminders at all).
+ *        'opted_out' ("Muistuta minua" off for this plan). upcoming: their reminders still ahead (state 'ok').
+ * canToggle: show the per-plan "Muistuta minua" switch: included, could get reminders at all, and
+ * would have some still ahead with it on (so it also stays while they've switched it off).
  */
 export function memberReminderInfo(plan, members, memberId, tz, { bot = true, now = Date.now() } = {}) {
   const m = members.find((x) => x.id === memberId);
@@ -102,8 +103,10 @@ export function memberReminderInfo(plan, members, memberId, tz, { bot = true, no
   const general = m ? memberState(m, { bot }) : 'no_tg';
   const optedOut = (plan.optedOut || []).includes(memberId);
   const state = !included ? 'not_included' : general !== 'ok' ? general : optedOut ? 'opted_out' : 'ok';
-  const upcoming = state === 'ok'
-    ? reminderSchedule(plan, members, tz, { bot }).filter((it) => !it.skip && it.at > now && it.to.includes(memberId)).map((it) => it.at)
+  // as if the switch were on: their reminders still ahead
+  const ifOn = included && general === 'ok'
+    ? reminderSchedule({ ...plan, optedOut: (plan.optedOut || []).filter((x) => x !== memberId) }, members, tz, { bot })
+      .filter((it) => !it.skip && it.at > now && it.to.includes(memberId)).map((it) => it.at)
     : [];
-  return { state, upcoming, canOptOut: included && general === 'ok' };
+  return { state, upcoming: state === 'ok' ? ifOn : [], canToggle: ifOn.length > 0 };
 }

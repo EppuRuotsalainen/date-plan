@@ -544,7 +544,7 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
    ✔ No reminder.
 8. In the Mini App, open a locked-in plan (her "Sovittu!" card).
 
-   ✔ Under the details: "Muistutus: … klo …", the switch **Ei muistutusta minulle** and **⚙ Asetukset**. Switching it on: "Ei muistutuksia tästä suunnitelmasta.", Eppu's plan view: "Sam on ohittanut tämän muistutuksen.", and no reminder for her. Switch it back.
+   ✔ Below the gold card, a **Muistutukset** card (bell icon): "Muistutus: … klo …", **Muistuta minua** (on) and **Asetukset** (gear icon). Switching it off: "Ei muistutuksia tästä suunnitelmasta.", Eppu's plan view: "Sam on ohittanut tämän muistutuksen.", and no reminder for her. Switch it back on. With no reminder ahead there's only the line, no switch. In the Mini App the page has no back arrow of its own (Telegram's back button).
 9. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
 
    ✔ Eppu's plan view: "Sam on laittanut muistutukset pois.", her card: "Ei muistutuksia: olet laittanut muistutukset pois.", and no message. Turn them back on.

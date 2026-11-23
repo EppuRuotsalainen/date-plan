@@ -512,11 +512,12 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .rem-status.ok { color: var(--yes-strong); font-weight: 650; }
 .rem-item.is-skipped .rem-when { color: var(--muted); font-weight: 600; text-decoration: line-through; }
 .rem-note { margin: 8px 0 0; font-size: .92rem; }
-/* her own reminders on the "Sovittu!" card */
-.dc-remind { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; }
-.dc-remind .dc-line { margin: 0; }
-.dc-switch { font-size: .95rem; }
-.dc-settings { background: none; border: 0; padding: 2px 0; font: inherit; font-size: .9rem; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* her own reminders: a "Muistutukset" card under the "Sovittu!" card */
+.my-reminders { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.my-reminders .card-head { align-self: stretch; }
+.rem-line { margin: 0; }
+.link-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: .92rem; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn .ic { width: 1.05em; height: 1.05em; }
 /* dialogs: the plan a question is about, on its own line */
 .dlg-subject { margin: -4px 0 0; font-size: 1.02rem; overflow-wrap: anywhere; }
 .ended-card p { margin: 0; color: var(--muted); }
@@ -660,4 +661,11 @@ input, textarea, select, code, a[href^="http"] { overflow-wrap: normal; -webkit-
 /* a textarea must wrap a pasted URL: unwrapped, it runs past the clipped right edge with the caret */
 textarea { overflow-wrap: break-word; }
 .pill, .chip { white-space: nowrap; }
-.rich a, .meta-link { overflow-wrap: anywhere; }
+.rich a { overflow-wrap: anywhere; }
+/* places, addresses and links: no hyphenation; wrap at spaces, break inside a word only as a last resort
+   (titles and descriptions keep hyphenation) */
+.dc-line, .meta-item:not(.rich), .meta-link { -webkit-hyphens: none; hyphens: none; overflow-wrap: break-word; }
+
+/* Mini App: Telegram's own BackButton does what the in-page arrow does, so the arrow is hidden there */
+html[data-tg] .nav-back { display: none; }
+html[data-tg] .answer-nav:has(> .nav-back:only-child) { display: none; }

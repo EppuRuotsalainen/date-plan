@@ -206,7 +206,7 @@ test('"Ei muistutusta minulle": her own, this plan only, reversible; the cron an
   const id = await lockedIn({ title: 'Ohitettu' });
   const me = (await call('GET', `/api/plans/${id}`, { token: SAM })).data.myReminders;
   assert.equal(me.state, 'ok');
-  assert.equal(me.canOptOut, true);
+  assert.equal(me.canToggle, false, 'its only reminder is due right now, none ahead: no switch on her card (the API still takes it)');
   assert.equal((await call('PUT', `/api/plans/${id}/remind-me`, { token: EPPU, body: { off: true } })).status, 403, 'the answering member only');
   assert.equal((await call('PUT', `/api/plans/${id}/remind-me`, { token: SAM, body: { off: 'yes' } })).status, 400);
   const r = await call('PUT', `/api/plans/${id}/remind-me`, { token: SAM, body: { off: true } });
