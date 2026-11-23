@@ -42,6 +42,11 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 
 ## Architecture
 
+![NEIPAlle? architecture: browser and Telegram Mini App call one Cloudflare Worker (static assets, API, card, calendar files, Telegram webhook, cron) backed by D1, with Workers Logs and a Healthchecks.io ping](docs/neipalle-architecture.png)
+
+<details>
+<summary>Diagram as text</summary>
+
 ```mermaid
 flowchart LR
   subgraph clients["People"]
@@ -70,6 +75,8 @@ flowchart LR
   worker -->|"ping (HC_PING_URL)"| hc
   worker -.->|"JSON event lines"| logs
 ```
+
+</details>
 
 - **Static assets** (the app shell, `/cal`, icons, i18n) are served by Cloudflare directly and never invoke the Worker. Only `/api/*`, `/ics/*` and `/tg/webhook` reach it.
 - **The Worker** checks every credential (HMAC link token, Telegram `initData`, card/calendar token, webhook secret) before touching D1, then reads or writes a few rows.

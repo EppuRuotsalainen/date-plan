@@ -44,4 +44,4 @@ All link-style tokens are HMAC-SHA256 signed with the `TOKEN_SECRET` Worker secr
 - Strict Content-Security-Policy (no inline scripts or styles), `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `noindex` everywhere.
 - Formatted text is parsed into a fixed set of nodes and every renderer escapes text itself; only https links with a real host are linked.
 - Rate limiting per member, per IP for failed logins and public endpoints, and for Telegram non-members; body size and content caps; at most 300 plans per pair.
-- No payment method on the Cloudflare account: hitting a Free-plan limit pauses the app until the daily reset and can never cost money.
+- No payment method on the Cloudflare account: hitting one of the account's daily limits pauses the app until the daily reset and can never cost money.

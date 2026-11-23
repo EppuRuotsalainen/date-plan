@@ -11,7 +11,7 @@ Staging is a full copy of the app with its **own Worker, D1 database, secrets an
 | Secrets | `wrangler secret put X` | `wrangler secret put X --env staging` |
 | Deploy | `npx wrangler deploy` | `npx wrangler deploy --env staging` |
 
-Both run on the same Cloudflare account, so they share the Free plan's daily limits. Staging uses 2 cron triggers, so the account uses 4 of its 5 in total.
+Both run on the same Cloudflare account, so they share the account's daily limits. Staging uses 2 cron triggers, so the account uses 4 of its 5 in total.
 
 ## How you play both roles
 
