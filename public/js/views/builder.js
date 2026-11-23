@@ -3,7 +3,7 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver
 import { api, errorText } from '../api.js';
 import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
-import { newId, cleanBody, LIMITS, isInvite } from '../shared/plan.js';
+import { newId, cleanBody, LIMITS, isInvite, badTimes } from '../shared/plan.js';
 import { visibleLength, rawCap } from '../shared/richtext.js';
 import { fmtEditor } from '../fmt-edit.js';
 import { renderAnswer } from './answer.js';
@@ -92,7 +92,14 @@ export async function renderBuilder(root, existing, template = null, { retime = 
   const back = async () => { await saver.flush(); planId ? go({ p: planId }) : go({}); };
   app.backAction = back;
   onCleanup(() => { if (app.backAction === back) app.backAction = null; });
-  const changed = () => saver.schedule(payload());
+  // A time ending before it starts ("Päättyy ennen alkua"): nothing is saved and Tallenna is
+  // disabled until it's fixed (the server refuses it too).
+  let saveBtn = null;
+  const changed = () => {
+    const bad = badTimes(draft.body);
+    if (saveBtn) saveBtn.disabled = bad;
+    if (!bad) saver.schedule(payload());
+  };
 
   const main = h('main', { class: 'page builder' });
   root.replaceChildren(main);
@@ -268,13 +275,14 @@ export async function renderBuilder(root, existing, template = null, { retime = 
 
   function inviteTimeCard(q) {
     const o = q.options[0];
-    const { caption, grid } = ed.timeFields(o);
+    const { caption, grid, warn } = ed.timeFields(o);
     const chips = quickTimes().filter((x) => !(x.date === o.date && x.start === o.start))
       .map((x) => h('button', { type: 'button', class: 'chip', onclick: () => { o.date = x.date; o.start = x.start; changed(); render(); } }, fmtSlot(t, t.lang, x)));
     return h('section', { class: 'card b-q' },
       h('div', { class: 'card-head' }, h('h2', {}, icon('calendar'), t('b.time'))),
       caption,
       grid,
+      warn,
       h('div', { class: 'chips' }, chips),
       field(t('b.place'), text(draft.body.place, (v) => { draft.body.place = v; }, { max: LIMITS.place }), t('common.optional')),
       field(t('b.link'), linkField(draft.body), t('common.optional')));
@@ -399,6 +407,8 @@ export async function renderBuilder(root, existing, template = null, { retime = 
       : addQuestionCard();
     const publishBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => (state === 'draft' ? saveDraft(publishBtn) : done()) },
       state === 'draft' ? [icon('check'), t('b.save')] : [icon('check'), t('common.close')]);
+    publishBtn.disabled = badTimes(draft.body);
+    saveBtn = publishBtn;
     fill(main,
       header,
       state === 'open' && h('p', { class: 'notice' }, t('c.editWarn')),

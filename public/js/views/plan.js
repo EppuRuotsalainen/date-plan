@@ -3,7 +3,7 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink } from 
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS, suggestedTimes, ownOptions, timeChoices, activityChoices, isPastSlot, nothingLockable } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS, suggestedTimes, ownOptions, timeChoices, activityChoices, isPastSlot, nothingLockable, endBeforeStart, shiftedEnd } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
 import { calendarButtons } from '../calendar.js';
 import { richBlocks } from '../rich.js';
@@ -459,6 +459,7 @@ function creatorView(root, initial, t) {
     const tq = body.questions.find((q) => q.kind === 'time' && q.options.length);
     const aq = body.questions.find((q) => q.role === 'activity');
     const sec = h('section', { class: 'card lockin', 'aria-labelledby': 'lockin-h' }, h('h2', { id: 'lockin-h' }, t(rescheduling ? 'c.reschedule' : 'c.lockin')));
+    let checkTime = () => {}, saveBtnRef = null; // the reschedule form's end-before-start check
     if (!enabled) { sec.append(h('p', { class: 'muted' }, t('c.lockinWait', { name: partner }))); return sec; }
     if (!tq) { sec.append(h('p', { class: 'muted' }, t('c.noTimes'))); return sec; }
     // every time "no" and nothing (still ahead) suggested by her: a new time, or close it
@@ -515,7 +516,27 @@ function creatorView(root, initial, t) {
       if (rescheduling) {
         const base = { date: c?.date || mine.date, start: c?.start || mine.start, end: c?.end || '', place: c?.place || '', link: c?.link || '' };
         lock.slot = { ...base, ...(pick.slot || {}) };
-        const set = (k) => (e) => { pick.slot = { ...(pick.slot || {}), [k]: e.target.value }; lock.slot[k] = e.target.value; paintSummary(); };
+        // the start moves the end with it (same duration); an end before the start blocks saving
+        const timeWarn = h('p', { class: 'notice warn time-warn', role: 'alert', hidden: true }, t('b.endBeforeStart'));
+        const setField = (k, v) => { pick.slot = { ...(pick.slot || {}), [k]: v }; lock.slot[k] = v; };
+        const set = (k) => (e) => {
+          const v = e.target.value;
+          if (k === 'start') {
+            const moved = shiftedEnd(lock.slot.end, lock.slot.start, v);
+            if (moved) { setField('end', moved); const endEl = sec.querySelector('#lock-end'); if (endEl) endEl.value = moved; }
+          }
+          setField(k, v);
+          checkTime();
+          paintSummary();
+        };
+        checkTime = () => {
+          const bad = endBeforeStart(lock.slot);
+          timeWarn.hidden = !bad;
+          const endEl = sec.querySelector('#lock-end');
+          endEl?.setAttribute('aria-invalid', String(bad));
+          endEl?.setCustomValidity(bad ? t('b.endBeforeStart') : '');
+          if (saveBtnRef) saveBtnRef.disabled = bad;
+        };
         const input = (k, type, extra = {}) => h('input', { id: 'lock-' + k, type, class: 'input', value: lock.slot[k], oninput: set(k), onchange: set(k), ...extra });
         const link = input('link', 'url', { inputmode: 'url', placeholder: 'https://…', maxlength: LIMITS.link });
         link.addEventListener('blur', () => {
@@ -530,6 +551,7 @@ function creatorView(root, initial, t) {
             h('label', { class: 'mini' }, h('span', {}, t('b.date')), input('date', 'date', { required: true })),
             h('label', { class: 'mini' }, h('span', {}, t('b.start')), input('start', 'time', { step: 300, required: true })),
             h('label', { class: 'mini' }, h('span', {}, t('b.end')), input('end', 'time', { step: 300 }))),
+          timeWarn,
           h('div', { class: 'field' }, lbl('place', t('b.place'), true), input('place', 'text', { maxlength: LIMITS.place, autocomplete: 'off' })),
           h('div', { class: 'field' }, lbl('link', t('b.link'), true), link));
       }
@@ -556,6 +578,8 @@ function creatorView(root, initial, t) {
 
     const btn = h('button', { type: 'button', class: 'btn primary big', onclick: () => doConfirm(plan, btn) },
       rescheduling ? [icon('check'), t('c.saveNew')] : [icon('lock'), t('c.confirm')]);
+    saveBtnRef = btn;
+    checkTime();
     sec.append(summary, h('div', { class: 'lockin-actions' },
       rescheduling && h('button', { type: 'button', class: 'btn ghost', onclick: () => { pick = {}; rescheduling = false; render(); } }, t('common.cancel')),
       btn));

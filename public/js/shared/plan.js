@@ -66,6 +66,23 @@ export const answerableQuestions = (body) =>
 export const suggestedTimes = (a) => (Array.isArray(a?.sug) ? a.sug : []);
 export const ownOptions = (a) => (Array.isArray(a?.own) ? a.own : []);
 
+/** A time that ends at or before it starts ("klo 18.31–18.30"): never saved. */
+export const endBeforeStart = (o) => !!(o?.start && o?.end && o.end <= o.start);
+/** Any time in the plan (options of a time question) that ends before it starts. */
+export const badTimes = (body) => (body?.questions || []).some((q) => q.kind === 'time' && q.options.some(endBeforeStart));
+const toMin = (hhmm) => { const m = /^(\d{2}):(\d{2})$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : null; };
+/**
+ * The end after the start moved from `from` to `to`, keeping the duration (as calendar apps do).
+ * null if there's no end, or if it would run past midnight (the end then stays as it was).
+ */
+export function shiftedEnd(end, from, to) {
+  const [e, a, b] = [toMin(end), toMin(from), toMin(to)];
+  if (e == null || a == null || b == null) return null;
+  const n = e + (b - a);
+  if (n < 0 || n >= 24 * 60) return null;
+  return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+}
+
 /** Has this time started already (in the pair's timezone)? */
 export const isPastSlot = (o, tz, now = Date.now()) => !!(o?.date && o.start) && zonedToUtc(o.date, o.start, tz) < now;
 

@@ -228,3 +228,21 @@ test('answering counts as opening (also without ever opening the plan); older an
   const sentAt = (await call('GET', `/api/plans/${id}`, { token: EPPU })).data.responses[0].sentAt;
   assert.deepEqual((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.partnerViews, { first: sentAt, last: sentAt });
 });
+
+test('end at or before the start: refused on create, draft save, her suggestions and the invite reschedule', async () => {
+  const body = (start, end) => ({ note: '', answerBy: '', questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: day(3), start, end }] }] });
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: { lang: 'fi', title: 'x', body: body('18:31', '18:30') } })).status, 400);
+  const d = await call('POST', '/api/plans', { token: EPPU, body: { lang: 'fi', title: 'x', body: body('18:00', '19:00') } });
+  assert.equal((await call('PUT', `/api/plans/${d.data.plan.id}`, { token: EPPU, body: { lang: 'fi', title: 'x', body: body('19:00', '19:00'), rev: d.data.plan.rev } })).status, 400);
+
+  const id = await publish(poll());
+  assert.equal((await save(id, { t1: { sug: [{ id: 'hb1', date: day(6), start: '20:00', end: '19:59' }] } })).status, 400);
+
+  const invite = { type: 'invite', autoConfirm: false, note: '', answerBy: '', questions: [
+    { id: 'q1', kind: 'time', options: [{ id: 'm1', date: day(2), start: '17:40', end: '18:30' }], replies: [{ id: 'ry', label: 'Joo', tag: 'yes' }, { id: 'rn', label: 'Ei', tag: 'no' }] }] };
+  const inv = await publish(invite, 'Siirrettävä');
+  await send(inv, { q1: { reply: 'ry' } });
+  assert.equal((await call('POST', `/api/plans/${inv}/confirm`, { token: EPPU, body: { timeId: 'm1' } })).status, 200);
+  const r = await call('POST', `/api/plans/${inv}/confirm`, { token: EPPU, body: { timeId: 'm1', slot: { date: day(2), start: '18:31', end: '18:30' } } });
+  assert.deepEqual([r.status, r.data.field], [400, 'q0.o0.end'], 'the reschedule that once saved "klo 18.31–18.30"');
+});

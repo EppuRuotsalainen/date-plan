@@ -11,7 +11,7 @@
 // The editors write straight into `o`.
 import { h } from './ui.js';
 import { fmtSlot } from './shared/fmt.js';
-import { normalizeLink, LIMITS } from './shared/plan.js';
+import { normalizeLink, LIMITS, endBeforeStart, shiftedEnd } from './shared/plan.js';
 import { rawCap } from './shared/richtext.js';
 import { fmtShortcuts } from './fmt-edit.js';
 
@@ -77,7 +77,8 @@ export function makeEditors({ t, tp = () => t, changed }) {
   }
 
   /**
-   * The caption + date / start / end grid (no list item around it). min: earliest date allowed.
+   * The caption + date / start / end grid (no list item around it) + the "Päättyy ennen alkua" warning.
+   * Moving the start moves the end with it (same duration). min: earliest date allowed.
    * emptyLabel: caption until a date is set (e.g. "Uusi aika"); without it "—".
    */
   function timeFields(o, { min, onChange, emptyLabel } = {}) {
@@ -86,22 +87,35 @@ export function makeEditors({ t, tp = () => t, changed }) {
       caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o)
         : emptyLabel ? (o.date ? fmtSlot(t, t.lang, { date: o.date }) : emptyLabel) : '—';
     };
-    const upd = () => { paint(); onChange?.(); changed(); };
+    const warn = h('p', { class: 'notice warn time-warn', role: 'alert', hidden: true }, t('b.endBeforeStart'));
+    const check = () => {
+      const bad = endBeforeStart(o);
+      warn.hidden = !bad;
+      end.setAttribute('aria-invalid', String(bad));
+      end.setCustomValidity(bad ? t('b.endBeforeStart') : '');
+    };
+    const upd = () => { paint(); check(); onChange?.(); changed(); };
     paint();
     const date = h('input', { type: 'date', class: 'input', value: o.date || '', min, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
-    const start = h('input', { type: 'time', class: 'input', value: o.start || '', step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => { o.start = e.target.value; upd(); } });
+    const start = h('input', { type: 'time', class: 'input', value: o.start || '', step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => {
+      const moved = shiftedEnd(o.end, o.start, e.target.value); // the end follows (same duration)
+      o.start = e.target.value;
+      if (moved) { o.end = moved; end.value = moved; }
+      upd();
+    } });
     const end = h('input', { type: 'time', class: 'input', value: o.end || '', step: 300, 'aria-label': t('b.end'), onchange: (e) => { o.end = e.target.value; upd(); } });
+    check();
     const grid = h('div', { class: 'time-grid' },
       h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
       h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
       h('label', { class: 'mini' }, h('span', {}, t('b.end')), end));
-    return { caption, grid, date };
+    return { caption, grid, date, warn };
   }
 
   /** One time as a list item: caption + tools on top, the grid, then `after` (e.g. details). */
   function timeEditor(o, { tools = null, after = null, min, onChange, emptyLabel, cls = '' } = {}) {
-    const { caption, grid } = timeFields(o, { min, onChange, emptyLabel });
-    return h('li', { class: 'b-item ' + cls }, h('div', { class: 'b-item-head' }, caption, tools), grid, after);
+    const { caption, grid, warn } = timeFields(o, { min, onChange, emptyLabel });
+    return h('li', { class: 'b-item ' + cls }, h('div', { class: 'b-item-head' }, caption, tools), grid, warn, after);
   }
 
   /** One option as a list item: the label + tools on top, then its place / link / note. */

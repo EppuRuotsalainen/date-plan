@@ -2,7 +2,7 @@
 import { h, fill, icon, iconBtn, brandIcon, savedIndicator, makeSaver, toast, dialog } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, unansweredSummary, inviteParts, slotPlace, slotLink, newId, LIMITS, suggestedTimes, ownOptions, isPastSlot } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, unansweredSummary, inviteParts, slotPlace, slotLink, newId, LIMITS, suggestedTimes, ownOptions, isPastSlot, endBeforeStart } from '../shared/plan.js';
 import { richBlocks, richInline } from '../rich.js';
 import { autoGrow, makeEditors } from '../editors.js';
 
@@ -59,7 +59,7 @@ export function renderAnswer(opts) {
   function cleanAnswers() {
     const out = structuredClone(answers);
     for (const a of Object.values(out)) {
-      if (a.sug) { a.sug = a.sug.filter((o) => o.date && o.start && !newPast(o)); if (!a.sug.length) delete a.sug; }
+      if (a.sug) { a.sug = a.sug.filter((o) => o.date && o.start && !newPast(o) && !endBeforeStart(o)); if (!a.sug.length) delete a.sug; }
       if (a.own) { a.own = a.own.filter((o) => o.label?.trim()); if (!a.own.length) delete a.own; }
     }
     return out;
@@ -187,7 +187,7 @@ export function renderAnswer(opts) {
       const items = list.map((o, i) => {
         const warn = h('p', { class: 'notice warn sug-past', hidden: !newPast(o) }, t('a.pastSuggestion'));
         return ed.timeEditor(o, {
-          min, cls: 'sug-item', after: warn, emptyLabel: t('a.newTime'), onChange: () => { warn.hidden = !newPast(o); },
+          min, cls: 'sug-item', after: warn, emptyLabel: t('a.newTime'), onChange: () => { warn.hidden = !newPast(o); refreshFooter(); },
           tools: iconBtn('trash', t('common.remove'), () => { list.splice(i, 1); if (!list.length) delete ans(q).sug; change(); paint(); }),
         });
       });
@@ -307,6 +307,8 @@ export function renderAnswer(opts) {
     for (const [k, el] of itemEls) el.classList.toggle('is-missing', missing.has(k));
     sendBtn.replaceChildren(icon('send'), h('span', {}, sent ? t('a.sendChanges') : t('a.send')));
     sendBtn.hidden = status === 'final';
+    // a suggested time that ends before it starts: fix it first ("Päättyy ennen alkua" under it)
+    sendBtn.disabled = Object.values(answers).some((a) => suggestedTimes(a).some(endBeforeStart));
     sendBtn.classList.toggle('ready', !sent && n === 0);
     // one text row above the button: after Send "✓ Lähetetty"; after edits, once everything is
     // answered, "Muutokset tallennettu…"; otherwise the progress line

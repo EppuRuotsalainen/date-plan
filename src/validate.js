@@ -57,7 +57,7 @@ export function reminderInput(v, field, { member = false } = {}) {
   return out;
 }
 
-/** date / start (required when strict) and an optional end: a plan's time or a suggested one. */
+/** date / start (required when strict) and an optional end after the start: a plan's time or a suggested one. */
 function timeFields(o, fo, strict, out) {
   for (const k of ['date', 'start']) {
     const v = o[k] || '';
@@ -66,6 +66,8 @@ function timeFields(o, fo, strict, out) {
     out[k] = v;
   }
   if (o.end) { if (!TIME.test(o.end)) bad(fo + '.end'); out.end = o.end; }
+  // an end at or before the start ("klo 18.31–18.30") is refused everywhere a time is saved
+  if (out.end && out.start && out.end <= out.start) bad(fo + '.end');
   return out;
 }
 

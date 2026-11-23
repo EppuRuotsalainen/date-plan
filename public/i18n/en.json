@@ -534,5 +534,6 @@
   "tg.cmd.start": "Turn messages on",
   "tg.cmd.stop": "Stop messages",
   "tg.cmd.settings": "Reminders and language",
-  "tg.cmd.help": "Help"
+  "tg.cmd.help": "Help",
+  "b.endBeforeStart": "Ends before it starts"
 }

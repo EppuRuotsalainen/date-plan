@@ -534,5 +534,6 @@
   "tg.cmd.start": "Viestit päälle",
   "tg.cmd.stop": "Lopeta viestit",
   "tg.cmd.settings": "Muistutukset ja kieli",
-  "tg.cmd.help": "Ohje"
+  "tg.cmd.help": "Ohje",
+  "b.endBeforeStart": "Päättyy ennen alkua"
 }
