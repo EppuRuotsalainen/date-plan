@@ -70,12 +70,15 @@ test('due reminder: both get it once, each in their own language, with activity,
   await reset();
   await cron();
   const [fi] = await sent(7201), [en] = await sent(7202);
-  assert.match(fi.body.text, /^⏰ 1 tunnin päästä: <b>Leffaan\?<\/b>\nTekeminen: Dune 3\n📍 Kino Tennispalatsi\n🔗 https:\/\/www\.finnkino\.fi\/x$/);
-  assert.match(en.body.text, /^⏰ In 1 hour: <b>Leffaan\?<\/b>\n/);
+  assert.match(fi.body.text, /^⏰ 1 tunnin päästä: <b>Leffaan\?<\/b>\n🗓 klo \d{1,2}\.\d{2}\nTekeminen: Dune 3\n📍 Kino Tennispalatsi\n🔗 https:\/\/www\.finnkino\.fi\/x$/);
+  assert.match(en.body.text, /^⏰ In 1 hour: <b>Leffaan\?<\/b>\n🗓 \d{2}:\d{2}\n/);
   assert.equal(fi.body.parse_mode, 'HTML');
   assert.equal(fi.body.reply_markup.inline_keyboard[0][0].text, 'Avaa suunnitelma');
   assert.ok(fi.body.reply_markup.inline_keyboard[0][0].web_app.url.endsWith(`/?tg=1&p=${id}`));
-  assert.equal(en.body.reply_markup.inline_keyboard[0][0].text, 'Open plan');
+  const set = fi.body.reply_markup.inline_keyboard[1][0];
+  assert.equal(set.text, 'Muistutusasetukset');
+  assert.ok(set.web_app.url.endsWith(`/?tg=1&p=${id}&s=settings`), 'the Mini App, ⚙ open at the reminders');
+  assert.deepEqual(en.body.reply_markup.inline_keyboard.map((r) => r[0].text), ['Open plan', 'Reminder settings']);
 
   await reset();
   await cron();
@@ -162,7 +165,7 @@ test('her suggested time locked in: reminded like mine', async () => {
   earlier(id);
   await reset();
   await cron();
-  assert.match((await sent(7202))[0].body.text, /^⏰ In 1 hour: <b>Hänen aikansa<\/b>$/);
+  assert.match((await sent(7202))[0].body.text, /^⏰ In 1 hour: <b>Hänen aikansa<\/b>\n🗓 \d{2}:\d{2}$/);
 });
 
 test('"Muuta" on a locked-in plan: creator only, validated; applies from now on, sent ones stay sent', async () => {

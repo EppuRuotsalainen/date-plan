@@ -134,9 +134,21 @@ export function sendIcs(env, chatId, t, plan, partnerName, tz) {
   return tgUpload(env, 'sendDocument', { chat_id: String(chatId), caption: t('tg.icsCaption') }, 'document', icsFileName(t, plan.title), ics, 'text/calendar');
 }
 
-/** Per-chat menu button that opens the Mini App, labelled in the member's language ("Avaa" / "Open"). */
-export const setMenuButton = (env, origin, chatId, t) =>
-  tg(env, 'setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: t('tg.menu'), web_app: { url: `${baseUrl(env, origin)}/?tg=1` } } });
+/** The bot's commands, in the member's language (/asetukset in Finnish, /settings in English; both work). */
+export const botCommands = (t) => ['start', 'stop', t.lang === 'en' ? 'settings' : 'asetukset', 'help']
+  .map((c) => ({ command: c, description: t('tg.cmd.' + (c === 'asetukset' ? 'settings' : c)) }));
+
+/**
+ * Per chat, in the member's language: the menu button that opens the Mini App ("Avaa" / "Open")
+ * and the command menu. Set when Telegram is linked, on /start and when the language changes.
+ */
+export async function setMenuButton(env, origin, chatId, t) {
+  await tg(env, 'setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: t('tg.menu'), web_app: { url: `${baseUrl(env, origin)}/?tg=1` } } });
+  return tg(env, 'setMyCommands', { scope: { type: 'chat', chat_id: chatId }, commands: botCommands(t) });
+}
+
+/** "⚙ Asetukset" in the Mini App, open at the reminders (reminder messages, /asetukset). */
+export const settingsUrl = (env, origin, planId = null) => `${baseUrl(env, origin)}/?tg=1${planId ? `&p=${planId}` : ''}&s=settings`;
 
 export const sendHtml = (env, chatId, text, replyMarkup) =>
   tg(env, 'sendMessage', { chat_id: chatId, text: fitTelegramHtml(text), parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: replyMarkup });

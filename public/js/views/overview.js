@@ -1,7 +1,7 @@
 // Plans overview + settings sheet.
 import { h, fill, icon, brandIcon, iconBtn, toast, confirmDialog, dialog, shareLink, copyText } from '../ui.js';
 import { api, errorText } from '../api.js';
-import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
+import { app, tFor, go, href, lsGet, lsSet, onCleanup, hashParams, setUrlSilently } from '../state.js';
 import { fmtSlot, todayIn, fmtWhen as fmtWhenShared } from '../shared/fmt.js';
 import { sendPlans } from '../send.js';
 import { timingChips } from '../reminders-ui.js';
@@ -148,18 +148,24 @@ export async function renderOverview(root) {
   }
 }
 
-/** ⚙ Asetukset (also opened from a plan's reminder line). Resolves when it closes. */
-export async function settings(t) {
+/**
+ * ⚙ Asetukset (also from a plan's reminders card, and in the Mini App from a reminder's
+ * "Muistutusasetukset" / the bot's /asetukset). Resolves when it closes. section 'reminders': scrolled there.
+ */
+export async function settings(t, { section = null } = {}) {
+  // The view underneath (route + scroll), recorded now and restored exactly on close, however the
+  // page was reached (overview, a plan link, a Telegram button / start parameter) and however the
+  // sheet closes (Sulje, Esc, Telegram's back button).
+  const view = { ...(app.view || {}) }, y = scrollY;
+  let relang = false;
   const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('set.language') },
     ['fi', 'en'].map((l) => h('button', {
       type: 'button', class: 'seg-btn', 'aria-pressed': String(app.lang === l),
       onclick: async () => {
         try { await api('PATCH', '/api/me', { lang: l }); } catch (e) { toast(errorText(t, e)); return; }
         app.lang = l; app.me.lang = l; document.documentElement.lang = l;
+        relang = true; // re-rendered on close: the same view, in the new language
         document.querySelector('dialog.dlg')?.close();
-        const y = scrollY; // the same page in the new language, at the same place
-        await app.route();
-        scrollTo(0, y);
       },
     }, t('lang.' + l))));
 
@@ -207,7 +213,14 @@ export async function settings(t) {
       h('span', { class: 'label' }, t('set.links')),
       app.partner && linkRow(t('set.partnerLink', { name: app.partner.name }), app.partner),
       linkRow(t('set.myLink'), app.me)));
-  await dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }], focusTitle: true });
+  const shown = dialog({ title: t('set.title'), body, buttons: [{ label: t('common.close'), value: 'close', cls: 'primary' }], focusTitle: true });
+  if (section === 'reminders') remField.scrollIntoView({ block: 'start' });
+  await shown;
+  const hp = hashParams();
+  const moved = (hp.get('p') || null) !== view.p || (hp.get('v') || null) !== view.v;
+  if (moved) setUrlSilently(view); // the URL lost the view (e.g. a Mini App start parameter): put it back
+  if (relang || moved) await app.route();
+  scrollTo(0, y);
 }
 
 /** Invite timestamp in the pair's time zone, e.g. "su 29.11. klo 21.30". */

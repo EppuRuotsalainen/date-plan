@@ -529,7 +529,7 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
    ✔ Eppu's plan view, under the card: **Muistutukset** (bell icon, no ⏰) with "… klo HH.MM · Muistutetaan: Sam" and "Telegramiasi ei ole yhdistetty, joten sinulle ei tule muistutuksia."
 3. Wait until an hour before the start.
 
-   ✔ The test bot: "⏰ 1 tunnin päästä: **title**", place and link lines, **Avaa suunnitelma** (opens the plan). Only once. Eppu's plan view: "✓ lähetetty".
+   ✔ The test bot: "⏰ 1 tunnin päästä: **title**", "🗓 klo …", place and link lines, **Avaa suunnitelma** and **Muistutusasetukset**. Only once. Eppu's plan view: "✓ lähetetty". **Muistutusasetukset** opens the plan in the Mini App with ⚙ Asetukset over it at the reminders; closing it leaves you on the plan.
 4. **Muuta** → add **2 h ennen** → **Tallenna**.
 
    ✔ "Muistutukset tallennettu". 2 h before shows "ei lähetetä: aika oli jo mennyt"; 1 h stays "✓ lähetetty". No new message.
@@ -545,7 +545,13 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
 8. In the Mini App, open a locked-in plan (her "Sovittu!" card).
 
    ✔ Below the gold card, a **Muistutukset** card (bell icon): "Muistutus: … klo …", **Muistuta minua** (on) and **Asetukset** (gear icon). Switching it off: "Ei muistutuksia tästä suunnitelmasta.", Eppu's plan view: "Sam on ohittanut tämän muistutuksen.", and no reminder for her. Switch it back on. With no reminder ahead there's only the line, no switch. In the Mini App the page has no back arrow of its own (Telegram's back button).
-9. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
+9. In the test bot send `/asetukset` (and `/help`).
+
+   ✔ "Asetukset: muistutukset ja kieli." with **Avaa asetukset** (⚙ in the Mini App, at the reminders); `/help` lists `/asetukset`. After `/start`, the bot's command menu (the / button) shows `/asetukset`.
+10. Open a plan straight from a bot button (not via the overview), open ⚙ from its **Muistutukset** card and close it (Sulje, then again with Telegram's back button).
+
+   ✔ Back on the same plan at the same place each time, never the overview.
+11. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
 
    ✔ Eppu's plan view: "Sam on laittanut muistutukset pois.", her card: "Ei muistutuksia: olet laittanut muistutukset pois.", and no message. Turn them back on.
 

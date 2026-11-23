@@ -8,7 +8,7 @@
 //   2. checks the token with getMe and prints the bot username (put it in wrangler.jsonc → vars.BOT_USERNAME)
 //   3. finds your chat id: you send any message to the bot, the script reads it via getUpdates
 //   4. stores TG_BOT_TOKEN, TG_CHAT_ID and a fresh random TG_WEBHOOK_SECRET as Worker secrets (wrangler secret put)
-//   5. registers the webhook <url>/tg/webhook with that secret, the /start and /stop commands,
+//   5. registers the webhook <url>/tg/webhook with that secret, the commands (/start, /stop, /asetukset, /help),
 //      and the chat menu button that opens the Mini App
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -81,9 +81,13 @@ await tg('setWebhook', {
   drop_pending_updates: true,
   max_connections: 5,
 });
-await tg('setMyCommands', { commands: [{ command: 'start', description: 'Viestit päälle / Turn messages on' }, { command: 'stop', description: 'Lopeta viestit / Stop messages' }] });
-await tg('setMyCommands', { language_code: 'fi', commands: [{ command: 'start', description: 'Viestit päälle' }, { command: 'stop', description: 'Lopeta viestit' }] });
-await tg('setMyCommands', { language_code: 'en', commands: [{ command: 'start', description: 'Turn messages on' }, { command: 'stop', description: 'Stop messages' }] });
+// (each linked chat also gets these in its member's language from the Worker: bot.js → setMenuButton)
+const fiCmds = [['start', 'Viestit päälle'], ['stop', 'Lopeta viestit'], ['asetukset', 'Muistutukset ja kieli'], ['help', 'Ohje']];
+const enCmds = [['start', 'Turn messages on'], ['stop', 'Stop messages'], ['settings', 'Reminders and language'], ['help', 'Help']];
+const cmds = (list) => list.map(([command, description]) => ({ command, description }));
+await tg('setMyCommands', { commands: cmds(fiCmds) });
+await tg('setMyCommands', { language_code: 'fi', commands: cmds(fiCmds) });
+await tg('setMyCommands', { language_code: 'en', commands: cmds(enCmds) });
 // Default label (Finnish); each linked chat gets its own label in the member's language ("Avaa" / "Open").
 await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');

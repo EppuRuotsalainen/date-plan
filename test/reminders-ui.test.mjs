@@ -217,10 +217,8 @@ test('⚙ Asetukset opens over the page (heading focused, no outline); closing k
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
-test('Mini App: ⚙ over the plan; Telegram\'s back button closes it first; a language change stays on the plan', async (t) => {
-  if (skip) return t.skip(skip);
-  const id = await lockedFor('Mini App -testi', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
-  // a stand-in for telegram-web-app.js: signed initData for Sam, and a back button the test can press
+/** A browser context with a stand-in for telegram-web-app.js: signed initData for Sam, and a back button the test can press. */
+async function miniApp() {
   const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'AAHtest', user: JSON.stringify({ id: 7312, first_name: 'Sam' }) });
   params.set('hash', hex(await hmac(await hmac('WebAppData', '123456:fake-test-token'), [...params].map(([k, v]) => `${k}=${v}`).sort().join('\n'))));
@@ -232,6 +230,13 @@ test('Mini App: ⚙ over the plan; Telegram\'s back button closes it first; a la
       BackButton: { isVisible: false, cb: null, show() { this.isVisible = true; }, hide() { this.isVisible = false; }, onClick(cb) { this.cb = cb; } } } };` }));
   const p = await ctx.newPage();
   p.on('pageerror', (e) => { throw e; });
+  return { ctx, p };
+}
+
+test('Mini App: ⚙ over the plan; Telegram\'s back button closes it first; a language change stays on the plan', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Mini App -testi', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  const { ctx, p } = await miniApp();
   const back = () => p.evaluate(() => window.Telegram.WebApp.BackButton.cb());
   const backVisible = () => p.evaluate(() => window.Telegram.WebApp.BackButton.isVisible);
   await p.goto(`${BASE}/?tg=1&p=${id}`);
@@ -275,4 +280,66 @@ test('hyphenation: only words of 8+ letters, 4+ on each side; headings balance t
   });
   assert.equal(css.limit, '8 4 4');
   assert.match(css.wrap, /balance/);
+});
+
+test('Mini App with s=settings (a reminder\'s "Muistutusasetukset", /asetukset): the plan, ⚙ open over it at the reminders', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Asetuksiin', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  const { ctx, p } = await miniApp();
+  await p.setViewportSize({ width: 390, height: 600 });
+  await p.goto(`${BASE}/?tg=1&p=${id}&s=settings`);
+  const rem = p.locator('dialog[open] .set-reminders');
+  await rem.waitFor();
+  const inView = await rem.evaluate((el) => { const r = el.getBoundingClientRect(), d = el.closest('dialog').getBoundingClientRect(); return r.top >= d.top - 1 && r.top < d.bottom; });
+  assert.ok(inView, 'scrolled to the reminders');
+  assert.equal(await p.locator('.card.my-reminders').count(), 1, 'the plan underneath');
+  await p.locator('dialog[open]').getByRole('button', { name: 'Sulje' }).click();
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  assert.equal(await p.locator('.card.my-reminders').isVisible(), true, 'still on the plan');
+  await ctx.close();
+});
+
+test('deep link: a plan opened straight from a Telegram button (or a plan link), ⚙ closed by Sulje or Telegram\'s back → the same plan, same scroll', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Suoraan napista', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  const { ctx, p } = await miniApp();
+  await p.setViewportSize({ width: 390, height: 480 });
+  await p.goto(`${BASE}/?tg=1&p=${id}`); // the Mini App started with the plan, never via the overview
+  const card = p.locator('.card.my-reminders');
+  await card.waitFor();
+  const roundTrip = async (close, label) => {
+    await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    const y = await p.evaluate(() => scrollY);
+    await card.getByRole('button', { name: 'Asetukset' }).click();
+    await p.locator('dialog[open]').waitFor();
+    await close();
+    await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await card.waitFor();
+    assert.equal(await p.locator('.plan-row').count(), 0, `${label}: not the overview`);
+    assert.equal(await p.evaluate(() => scrollY), y, `${label}: same scroll`);
+  };
+  await roundTrip(() => p.locator('dialog[open]').getByRole('button', { name: 'Sulje' }).click(), 'Sulje');
+  await roundTrip(() => p.evaluate(() => window.Telegram.WebApp.BackButton.cb()), "Telegram's back");
+  // even if the URL has lost the plan meanwhile, closing returns to the view that was open
+  await card.getByRole('button', { name: 'Asetukset' }).click();
+  await p.locator('dialog[open]').waitFor();
+  await p.evaluate(() => history.replaceState(null, '', location.pathname + '?tg=1'));
+  await p.evaluate(() => window.Telegram.WebApp.BackButton.cb());
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await card.waitFor();
+  assert.match(p.url(), new RegExp(`p=${id}`));
+  await ctx.close();
+
+  // the browser, opened from a plan link
+  await page.setViewportSize({ width: 390, height: 480 });
+  await open(SAM, `&p=${id}`);
+  await page.locator('.card.my-reminders').waitFor();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const y = await page.evaluate(() => scrollY);
+  await page.locator('.my-reminders').getByRole('button', { name: 'Asetukset' }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  assert.equal(await page.locator('.card.my-reminders').count(), 1);
+  assert.equal(await page.evaluate(() => scrollY), y);
+  await page.setViewportSize({ width: 390, height: 844 });
 });

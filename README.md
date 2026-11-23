@@ -36,7 +36,7 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 - **Public card links** share a read-only "Sovittu!" card with anyone, revocable, without names, notes or answers.
 
 **Telegram**
-- One-time invites connect each member's Telegram; plans, answers and lock-ins arrive as DMs with Mini App buttons. `/stop` and `/start` turn DMs off and on.
+- One-time invites connect each member's Telegram; plans, answers and lock-ins arrive as DMs with Mini App buttons. `/stop` and `/start` turn DMs off and on; `/asetukset` (`/settings`) opens ⚙ Asetukset in the Mini App.
 - Non-members get one neutral, rate-limited reply and nothing else.
 
 **Observability**
@@ -86,7 +86,7 @@ flowchart LR
 - **Static assets** (the app shell, `/cal`, icons, i18n) are served by Cloudflare directly and never invoke the Worker. Only `/api/*`, `/ics/*` and `/tg/webhook` reach it.
 - **The Worker** checks every credential (HMAC link token, Telegram `initData`, card/calendar token, webhook secret) before touching D1, then reads or writes a few rows.
 - **Cron:** every 2 minutes delivers delayed "updated" notices and due reminders, and pings Healthchecks; at 05:00 UTC it marks open plans whose times have all passed as "Vanhentunut" (no messages) and sends "answer by" reminders.
-- **Telegram:** the Worker calls the Bot API to send and edit messages; Telegram calls the webhook for `/start`, `/stop`, invite codes and button taps.
+- **Telegram:** the Worker calls the Bot API to send and edit messages; Telegram calls the webhook for `/start`, `/stop`, `/asetukset`, `/help`, invite codes and button taps.
 
 ## Layout
 
@@ -183,7 +183,7 @@ Set or replace any secret with `npx wrangler secret put NAME` (add `--env stagin
    ```bash
    node scripts/telegram-setup.mjs
    ```
-   It checks the token, reads your **chat id** from a message you send the bot, stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` as secrets, and registers the webhook `APP_URL/tg/webhook`, the `/start` and `/stop` commands and the menu button.
+   It checks the token, reads your **chat id** from a message you send the bot, stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` as secrets, and registers the webhook `APP_URL/tg/webhook`, the commands (`/start`, `/stop`, `/asetukset`, `/help`) and the menu button. Each linked chat also gets the command menu in its member's language from the Worker (on linking, `/start` and a language change).
 3. Optional: put the bot username in `wrangler.jsonc` → `vars.BOT_USERNAME`. If it's empty, the Worker looks it up once with `getMe`.
 
 Re-run the script at any time, e.g. to rotate the webhook secret or after changing `APP_URL`.

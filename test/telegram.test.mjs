@@ -531,6 +531,29 @@ test('another time allowed: "Ehdota muuta aikaa" opens the Mini App there; my no
   assert.match(notice, /\n💡 Sam ehdotti: Keilailu · 📍 Tapiola$/);
 });
 
+test('/asetukset (and /settings) opens ⚙ in the Mini App; /help lists it; /start sets the chat\'s command menu', async () => {
+  await reset();
+  await msg(SAM_TG, '/asetukset');
+  let cs = await calls();
+  let r = to(cs, 7001)[0];
+  assert.equal(r.body.text, 'Asetukset: muistutukset ja kieli.');
+  assert.equal(r.body.reply_markup.inline_keyboard[0][0].text, 'Avaa asetukset');
+  assert.ok(r.body.reply_markup.inline_keyboard[0][0].web_app.url.endsWith('/?tg=1&s=settings'));
+  await reset();
+  await msg(SAM_TG, '/settings'); // the English name works in any language
+  assert.ok(to(await calls(), 7001)[0].body.reply_markup.inline_keyboard[0][0].web_app.url.endsWith('&s=settings'));
+  await reset();
+  await msg(SAM_TG, '/help');
+  assert.match(to(await calls(), 7001)[0].body.text, /\/asetukset: muistutukset ja kieli/);
+  await reset();
+  await msg(SAM_TG, '/start');
+  cs = await calls();
+  const menu = cs.find((c) => c.method === 'setMyCommands');
+  assert.deepEqual(menu.body.scope, { type: 'chat', chat_id: 7001 });
+  assert.deepEqual(menu.body.commands.map((c) => c.command), ['start', 'stop', 'asetukset', 'help']);
+  assert.equal(menu.body.commands[2].description, 'Muistutukset ja kieli');
+});
+
 test('"Sulje suunnitelma": nothing is sent to her; her old buttons say it can\'t be answered any more', async () => {
   await reset();
   const id = await publish(quickPlan);

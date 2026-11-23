@@ -1,4 +1,4 @@
-// Telegram webhook: /start <invite>, /start, /stop, and inline-button callbacks.
+// Telegram webhook: /start <invite>, /start, /stop, /asetukset (/settings), /help, and inline-button callbacks.
 // Every request must carry X-Telegram-Bot-Api-Secret-Token (set via scripts/set-webhook.mjs).
 import { json, readJson, HttpError } from '../http.js';
 import { safeEqual, sha256Hex } from '../token.js';
@@ -12,7 +12,7 @@ import { notify } from '../notify/index.js';
 import { telegramLinkedNotice } from '../messages.js';
 import { inviteParts } from '../../public/js/shared/plan.js';
 import { fitTelegramHtml } from '../../public/js/shared/richtext.js';
-import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton } from './bot.js';
+import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton, settingsUrl } from './bot.js';
 
 const te = new TextEncoder();
 
@@ -58,7 +58,7 @@ async function onMessage(env, msg, origin, exec) {
   const text = msg.text.trim();
   const [cmdRaw, arg] = text.split(/\s+/, 2);
   const cmd = cmdRaw.split('@')[0].toLowerCase();
-  const isCmd = cmd === '/start' || cmd === '/stop' || cmd === '/help';
+  const isCmd = ['/start', '/stop', '/help', '/asetukset', '/settings'].includes(cmd);
   const chatId = msg.chat.id;
   const { me } = await whoIs(env, msg.from.id);
   log('tg_message', { member: me?.id || 'stranger', cmd: isCmd ? cmd : 'text', code: !!arg });
@@ -88,6 +88,9 @@ async function onMessage(env, msg, origin, exec) {
   if (!me) return strangerReply(env, chatId, msg.from.id);
   if (cmd === '/start') { await db.setDm(env.DB, me.id, true); await setMenuButton(env, origin, chatId, t); return reply(t('tg.resumed'), appKb(t)); }
   if (cmd === '/stop') { await db.setDm(env.DB, me.id, false); return reply(t('tg.stopped')); }
+  if (cmd === '/asetukset' || cmd === '/settings') {
+    return reply(t('tg.settings'), { inline_keyboard: [[{ text: t('tg.openSettings'), web_app: { url: settingsUrl(env, origin) } }]] });
+  }
   return reply(t('tg.help'), appKb(t));
 }
 

@@ -8,7 +8,7 @@
 import { api, setAuth, errorText } from './api.js';
 import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go, setUrlSilently } from './state.js';
 import { h, brandIcon } from './ui.js';
-import { renderOverview } from './views/overview.js';
+import { renderOverview, settings } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
 import { renderPlan } from './views/plan.js';
 import { initKeyboard } from './keyboard.js';
@@ -49,6 +49,7 @@ async function route() {
   const k = hp.get('k');
   const p = hp.get('p') || app.startPlan;
   const v = hp.get('v');
+  app.view = { p: p || null, v: v || null }; // the view being shown (sheets restore exactly this on close)
 
   if (k && k !== app.token) { app.token = k; app.me = null; }
   if (!app.token && !app.initData) {
@@ -107,7 +108,12 @@ async function boot() {
   }
   initKeyboard();
   addEventListener('hashchange', route);
-  route();
+  // Mini App started with s=settings (a reminder's "Muistutusasetukset", the bot's /asetukset):
+  // the page first (the plan, or the overview), then ⚙ Asetukset over it, at the reminders.
+  const sheet = app.startSection === 'settings';
+  if (sheet) app.startSection = null;
+  await route();
+  if (sheet && app.me) settings(await tFor(app.lang), { section: 'reminders' });
 }
 boot();
 

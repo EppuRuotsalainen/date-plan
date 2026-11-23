@@ -231,7 +231,7 @@
   "tg.stopped": "Okay, no more messages. Your web link still works. Turn them back on with /start.",
   "tg.private": "This is a private bot that only works by invitation.",
   "tg.inviteInvalid": "This invite link is invalid, already used or expired. Ask for a new one.",
-  "tg.help": "Plans arrive here, and you answer them with the buttons.\n\n/stop: stop messages. Your web link keeps working.\n/start: turn them back on",
+  "tg.help": "Plans arrive here, and you answer them with the buttons.\n\n/settings: reminders and language\n/stop: stop messages. Your web link keeps working.\n/start: turn them back on",
   "err.title": "Oops",
   "tg.menu": "Open",
   "status.ready": "Ready",
@@ -525,5 +525,14 @@
   "d.remindOptedOut": "No reminders for this plan.",
   "d.remindMe": "Remind me",
   "r.OptedOut": "{name} has skipped this plan's reminders.",
-  "r.youOptedOut": "You've skipped this plan's reminders."
+  "r.youOptedOut": "You've skipped this plan's reminders.",
+  "fmt.time": "{time}",
+  "fmt.timeRange": "{start}–{end}",
+  "rem.settingsBtn": "Reminder settings",
+  "tg.settings": "Settings: reminders and language.",
+  "tg.openSettings": "Open settings",
+  "tg.cmd.start": "Turn messages on",
+  "tg.cmd.stop": "Stop messages",
+  "tg.cmd.settings": "Reminders and language",
+  "tg.cmd.help": "Help"
 }

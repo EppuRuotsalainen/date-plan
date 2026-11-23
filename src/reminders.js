@@ -6,23 +6,27 @@
 // off need no clean-up: the next run computes from the current state.
 import * as db from './db.js';
 import { reminderSchedule, dueAction, LOOKAHEAD_MS, planReminders, memberState, memberReminderInfo } from '../public/js/shared/reminders.js';
-import { fmtTime } from '../public/js/shared/fmt.js';
+import { fmtTime, fmtSlot } from '../public/js/shared/fmt.js';
 import { tFor, memberLang } from './i18n.js';
-import { escHtml } from './messages.js';
+import { escHtml, miniAppUrl } from './messages.js';
 import { sendHtml, openButton } from './telegram/bot.js';
 import { afterSend } from './telegram/deliver.js';
 import { log } from './log.js';
 
 const parse = (s, d = null) => { try { return s ? (typeof s === 'string' ? JSON.parse(s) : s) : d; } catch { return d; } };
 
-/** "⏰ Huomenna: <b>title</b> klo 18.00–21.00", then the activity, 📍 place and 🔗 link (recipient's language). */
+/**
+ * "⏰ Huomenna: <b>title</b> klo 18.00–21.00", then the 🗓 time line (with the date for "Huomenna",
+ * like other plan messages), the activity, 📍 place and 🔗 link (recipient's language).
+ */
 export function reminderText(t, title, c, kind) {
   const b = `<b>${escHtml(title)}</b>`;
   const time = escHtml(fmtTime(t.lang, c.start) + (c.end ? `–${fmtTime(t.lang, c.end)}` : ''));
   const head = kind === 'eve18' ? t('rem.tomorrow', { title: b, time })
     : kind === 'morn9' ? t('rem.today', { title: b, time })
       : t('rem.inHours', { n: kind === '2h' ? 2 : 1, title: b });
-  const lines = [`⏰ ${head}`];
+  const range = c.end ? t('fmt.timeRange', { start: fmtTime(t.lang, c.start), end: fmtTime(t.lang, c.end) }) : t('fmt.time', { time: fmtTime(t.lang, c.start) });
+  const lines = [`⏰ ${head}`, `🗓 ${escHtml(kind === 'eve18' ? fmtSlot(t, t.lang, c) : range)}`];
   if (c.activity) lines.push(t('tg.activity', { activity: escHtml(c.activity) }));
   if (c.place) lines.push(`📍 ${escHtml(c.place)}`);
   if (c.link) lines.push(`🔗 ${escHtml(c.link)}`);
@@ -53,7 +57,10 @@ export async function dueReminders(env, now = Date.now()) {
         if (!(await db.claimReminder(env.DB, { ...key, status: action === 'send' ? 'sending' : 'missed', now }))) continue; // done before
         if (action === 'missed') { log('reminder', { plan: p.id, member: id, kind: it.kind, ok: false, reason: 'late' }); continue; }
         const t = tFor(memberLang(env, m));
-        const r = await sendHtml(env, m.tg_chat_id, reminderText(t, p.title, plan.confirmed, it.kind), { inline_keyboard: [[openButton(t, env, null, p.id)]] });
+        const r = await sendHtml(env, m.tg_chat_id, reminderText(t, p.title, plan.confirmed, it.kind), { inline_keyboard: [
+          [openButton(t, env, null, p.id)],
+          [{ text: t('rem.settingsBtn'), web_app: { url: `${miniAppUrl(env, null, p.id)}&s=settings` } }], // ⚙ open at the reminders
+        ] });
         const res = await afterSend(env, m, r, { plan: p.id, kind: 'reminder' });
         await db.setReminderStatus(env.DB, { ...key, status: res.ok ? 'sent' : res.reason === 'blocked' ? 'blocked' : 'failed', now: Date.now() });
         if (res.ok) sent++;

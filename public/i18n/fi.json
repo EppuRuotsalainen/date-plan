@@ -231,7 +231,7 @@
   "tg.stopped": "Selvä, ei enempää viestejä. Verkkolinkkisi toimii edelleen. Viestit takaisin: /start.",
   "tg.private": "Tämä on yksityinen botti, joka toimii vain kutsulla.",
   "tg.inviteInvalid": "Kutsulinkki ei kelpaa, se on jo käytetty tai vanhentunut. Pyydä uusi.",
-  "tg.help": "Ehdotukset tulevat tänne, ja vastaat niihin napeilla.\n\n/stop: lopeta viestit. Verkkolinkkisi toimii silti.\n/start: viestit takaisin",
+  "tg.help": "Ehdotukset tulevat tänne, ja vastaat niihin napeilla.\n\n/asetukset: muistutukset ja kieli\n/stop: lopeta viestit. Verkkolinkkisi toimii silti.\n/start: viestit takaisin",
   "err.title": "Hups",
   "tg.menu": "Avaa",
   "status.ready": "Valmis",
@@ -525,5 +525,14 @@
   "d.remindOptedOut": "Ei muistutuksia tästä suunnitelmasta.",
   "d.remindMe": "Muistuta minua",
   "r.OptedOut": "{name} on ohittanut tämän muistutuksen.",
-  "r.youOptedOut": "Olet ohittanut tämän muistutuksen."
+  "r.youOptedOut": "Olet ohittanut tämän muistutuksen.",
+  "fmt.time": "klo {time}",
+  "fmt.timeRange": "klo {start}–{end}",
+  "rem.settingsBtn": "Muistutusasetukset",
+  "tg.settings": "Asetukset: muistutukset ja kieli.",
+  "tg.openSettings": "Avaa asetukset",
+  "tg.cmd.start": "Viestit päälle",
+  "tg.cmd.stop": "Lopeta viestit",
+  "tg.cmd.settings": "Muistutukset ja kieli",
+  "tg.cmd.help": "Ohje"
 }
