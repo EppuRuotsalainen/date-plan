@@ -61,8 +61,31 @@ export function isAnswered(q, a) {
   if (q.kind === 'time') return q.options.length > 0 && q.options.every((o) => a.slots?.[o.id]);
   return (a.sel?.length || 0) > 0;
 }
-export const unansweredCount = (body, answers) =>
-  answerableQuestions(body).filter((q) => !isAnswered(q, answers?.[q.id])).length;
+/**
+ * Everything she still has to answer, one item each: every time slot without yes/maybe/no, and
+ * every other question with no choice and no own text (an invite: its one reply).
+ * kind 'time' → { qId, slotId }, kind 'question' → { qId }.
+ */
+export function unansweredItems(body, answers) {
+  const items = [];
+  for (const q of answerableQuestions(body)) {
+    const a = answers?.[q.id] || {};
+    const own = !!(a.other && a.other.trim());
+    if (q.kind === 'time' && q.replies) { if (!a.reply) items.push({ kind: 'question', qId: q.id }); continue; }
+    if (q.kind === 'time' && q.options.length) {
+      for (const o of q.options) if (!a.slots?.[o.id]) items.push({ kind: 'time', qId: q.id, slotId: o.id });
+      continue;
+    }
+    if (!(a.sel?.length) && !own) items.push({ kind: 'question', qId: q.id }); // incl. a time question with only "own time"
+  }
+  return items;
+}
+/** { times, questions, items } for the progress line and the send check. */
+export function unansweredSummary(body, answers) {
+  const items = unansweredItems(body, answers);
+  return { times: items.filter((i) => i.kind === 'time').length, questions: items.filter((i) => i.kind === 'question').length, items };
+}
+export const unansweredCount = (body, answers) => unansweredItems(body, answers).length;
 
 /** Drop incomplete rows so a published plan only contains valid content. */
 export function cleanBody(body) {
