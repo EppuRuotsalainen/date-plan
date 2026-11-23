@@ -4,6 +4,8 @@ import { api, errorText } from '../api.js';
 import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
 import { newId, cleanBody, normalizeLink, LIMITS, isInvite } from '../shared/plan.js';
+import { visibleLength, rawCap } from '../shared/richtext.js';
+import { fmtEditor, fmtShortcuts } from '../fmt-edit.js';
 import { renderAnswer, autoGrow } from './answer.js';
 
 function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
@@ -119,6 +121,8 @@ export async function renderBuilder(root, existing, template = null) {
     return linkInput;
   }
   /** shared: a time's overrides ("Vain tälle ajalle"), placeholders show the shared values. */
+  const withShortcuts = (ta) => { fmtShortcuts(ta, tp); return ta; }; // formatted field: Ctrl/Cmd+B / I / K
+
   function details(o, { shared = false } = {}) {
     const open = !!(o.place || o.link || o.note);
     const linkInput = linkField(o);
@@ -128,7 +132,7 @@ export async function renderBuilder(root, existing, template = null) {
       h('div', { class: 'details-grid' },
         field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place, ph: shared ? draft.body.place || '' : '' })),
         field(t('b.link'), linkInput),
-        field(t('b.optNote'), text(o.note, (v) => { o.note = v; }, { max: LIMITS.optNote, multiline: true }))));
+        field(t('b.optNote'), withShortcuts(text(o.note, (v) => { o.note = v; }, { max: rawCap(LIMITS.optNote), multiline: true })))));
   }
   const qs = () => draft.body.questions;
   function removeQuestion(i) {
@@ -146,10 +150,21 @@ export async function renderBuilder(root, existing, template = null) {
   // ---------- sections ----------
   function basics() {
     const title = text(draft.title, (v) => { draft.title = v; }, { ph: tp('b.headlinePh'), max: LIMITS.title, cls: 'input-title' });
-    const note = text(draft.body.note, (v) => { draft.body.note = v; }, { ph: tp('b.notePh'), max: LIMITS.note, multiline: true });
+    // Kuvaus: lightweight formatting; the cap counts visible text (markers and link URLs don't)
+    const counter = h('p', { class: 'fmt-count', 'aria-live': 'polite' });
+    const paintCount = () => {
+      const n = visibleLength(draft.body.note || '');
+      counter.hidden = n < LIMITS.note * 0.8;
+      counter.classList.toggle('over', n > LIMITS.note);
+      counter.textContent = `${n}/${LIMITS.note}`;
+    };
+    const note = text(draft.body.note, (v) => { draft.body.note = v; paintCount(); }, { ph: tp('b.notePh'), max: rawCap(LIMITS.note), multiline: true });
+    paintCount();
+    const noteField = field(t('b.note'), note, t('common.optional'));
+    noteField.append(fmtEditor(note, t, tp), h('p', { class: 'hint fmt-hint' }, t('b.fmtHint')), counter); // moves the textarea inside
     return h('section', { class: 'card' },
       field(t('b.headline'), title),
-      field(t('b.note'), note, t('common.optional')));
+      noteField);
   }
 
   // Collapsed "Lisäasetukset": answer-by, plan language and (invites) "Voi ehdottaa muuta aikaa".

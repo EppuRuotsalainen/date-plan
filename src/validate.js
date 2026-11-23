@@ -1,6 +1,7 @@
 // Server-side validation and hard caps. Everything stored passes through here.
 import { parseDate } from '../public/js/shared/fmt.js';
 import { LIMITS, TAGS } from '../public/js/shared/plan.js';
+import { visibleLength, rawCap } from '../public/js/shared/richtext.js';
 import { HttpError } from './http.js';
 
 export { LIMITS };
@@ -11,6 +12,16 @@ const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const OPT_ID = /^[A-Za-z0-9]{1,12}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Formatted text (description, option notes, lock-in note): the cap counts what a reader sees
+ * (markers and link URLs don't count); the raw text may be up to 3× the cap.
+ */
+export function richText(v, cap, field) {
+  const s = str(v, rawCap(cap), field, { multiline: true });
+  if (visibleLength(s) > cap) bad(field);
+  return s;
+}
 
 export function str(v, max, field, { multiline = false } = {}) {
   if (v == null) return '';
@@ -42,7 +53,7 @@ export function validatePlan(input, { strict }) {
   const out = { lang: lang(input.lang), title: str(input.title, LIMITS.title, 'title') };
   const b = input.body;
   if (!isObj(b)) bad('body');
-  const note = str(b.note, LIMITS.note, 'note', { multiline: true });
+  const note = richText(b.note, LIMITS.note, 'note');
   let answerBy = '';
   if (b.answerBy) {
     if (!parseDate(b.answerBy)) bad('answerBy');
@@ -101,7 +112,7 @@ export function validatePlan(input, { strict }) {
       if (place) opt.place = place;
       const l = link(o.link, fo + '.link');
       if (l) opt.link = l;
-      const n = str(o.note, LIMITS.optNote, fo + '.note', { multiline: true });
+      const n = richText(o.note, LIMITS.optNote, fo + '.note');
       if (n) opt.note = n;
       return opt;
     });

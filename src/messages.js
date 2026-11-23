@@ -22,12 +22,18 @@ export async function planLink(env, origin, member, planId) {
 }
 export const miniAppUrl = (env, origin, planId) => `${baseUrl(env, origin)}/?tg=1&p=${planId}`;
 
-/** Open target: Mini App button when the member uses the bot (no token in Telegram), else web link. */
+/**
+ * Open target of a notice: the Mini App when the member uses the bot (full access, no token in
+ * Telegram). Otherwise (the admin's fallback chat TG_CHAT_ID, or ntfy) a web link with the
+ * member's own *full* access, so the plan page has a way back to the overview. That chat is the
+ * admin's own; anyone a notice is forwarded to would get that access (connecting Telegram avoids it).
+ */
 export async function openTarget(env, origin, member, planId) {
   if (member.tg_chat_id && member.tg_dm && (env.NOTIFIER || 'telegram') === 'telegram') {
     return { webAppUrl: miniAppUrl(env, origin, planId) };
   }
-  return { url: await planLink(env, origin, member, planId) };
+  const tok = await signToken(env.TOKEN_SECRET, { memberId: member.id, ver: member.token_ver, scope: '*' });
+  return { url: `${baseUrl(env, origin)}/#k=${tok}&p=${planId}` };
 }
 
 export function answerSummary(t, lang, body, answers) {

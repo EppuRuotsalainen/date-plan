@@ -6,6 +6,9 @@ import { fmtSlot, fmtWhen } from '../shared/fmt.js';
 import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
 import { calendarButtons } from '../calendar.js';
+import { richBlocks } from '../rich.js';
+import { fmtShortcuts } from '../fmt-edit.js';
+import { richPlain, rawCap } from '../shared/richtext.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 
 const POLL_MS = 20000;
@@ -22,24 +25,33 @@ export async function renderPlan(root, data) {
         onSave: (answers) => api('PUT', `/api/plans/${plan.id}/response`, { answers }),
         onSend: (answers) => api('POST', `/api/plans/${plan.id}/send`, { answers }),
         onConfirmed: () => app.route(), // invite auto-confirmed by her Yes → reload into the "Sovittu!" card
+        nav: navBack(tp),
       });
       root.replaceChildren(v.el);
       onCleanup(v.dispose);
       return;
     }
     root.replaceChildren(h('main', { class: 'page' },
-      topBar(tp, plan.title, false),
+      topBar(tp, plan.title, true),
       dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl) })));
     return;
   }
   return creatorView(root, data, await tFor(app.lang));
 }
 
+/**
+ * Way back: with full access (main link or Mini App) a back button to the overview; with a
+ * plan-scoped link (it can't open the overview) a small "Avaa kaikki suunnitelmat" to the bot.
+ */
+export function navBack(t) {
+  if (app.scope === '*' || app.tg) return iconBtn('back', t('common.back'), () => go({}));
+  if (app.botUsername) return h('a', { class: 'all-plans-link', href: `https://t.me/${app.botUsername}`, target: '_blank', rel: 'noopener noreferrer' }, t('nav.allPlans'));
+  return h('span', { class: 'topbar-spacer' });
+}
+
 function topBar(t, title, showBack = true, extra = null) {
   return h('header', { class: 'topbar' },
-    showBack && (app.scope === '*' || app.tg)
-      ? iconBtn('back', t('common.back'), () => go({}))
-      : h('span', { class: 'topbar-spacer' }),
+    showBack ? navBack(t) : h('span', { class: 'topbar-spacer' }),
     h('span', { class: 'topbar-title' }, title),
     extra || h('span', { class: 'topbar-spacer' }));
 }
@@ -61,7 +73,7 @@ export function dateCard({ t, plan, partnerName, actions, activityLine = false }
       h('p', { class: 'dc-when' }, icon('calendar'), fmtSlot(t, lang, c, { long: true })),
       c.place && h('p', { class: 'dc-line' }, icon('pin'), c.place),
       c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
-      [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('p', { class: 'dc-note' }, n)),
+      [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('div', { class: 'dc-note rich' }, richBlocks(n))),
       partnerName && h('p', { class: 'dc-with' }, t('d.with', { name: partnerName })),
       actions && h('div', { class: 'dc-actions' }, actions)));
 }
@@ -106,7 +118,7 @@ function cardActions(t, plan, partnerName, isCreator, extra = [], icsUrl = null)
 const memberDetails = (t, c, partnerName) => [
   c.activity ? t('tg.activity', { activity: c.activity }) : '',
   partnerName ? t('ics.with', { name: partnerName }) : '',
-  c.note, c.slotNote, c.activityNote, c.link,
+  ...[c.note, c.slotNote, c.activityNote].map(richPlain), c.link,
 ].filter(Boolean).join('\n');
 
 /** Locked card "Jaa": the public read-only card link (no member identity). rotate = revoke + new. */
@@ -386,7 +398,7 @@ function creatorView(root, initial, t) {
 
     sec.append(h('div', { class: 'field' },
       h('label', { for: 'lock-note' }, t('c.note'), h('span', { class: 'opt-hint' }, ' · ', t('common.optional'))),
-      h('textarea', { id: 'lock-note', class: 'input', rows: 1, maxlength: 300, placeholder: t('c.notePh'), value: lock.note, oninput: (e) => { pick.note = lock.note = e.target.value; autoGrow(e.target); } })));
+      fmtTextarea(h('textarea', { id: 'lock-note', class: 'input', rows: 1, maxlength: rawCap(LIMITS.optNote), placeholder: t('c.notePh'), value: lock.note, oninput: (e) => { pick.note = lock.note = e.target.value; autoGrow(e.target); } }), t)));
     paintSummary();
 
     const btn = h('button', { type: 'button', class: 'btn primary big', onclick: () => doConfirm(plan, btn) },
@@ -467,6 +479,9 @@ function answerChip(t, v) {
   const ic = { yes: 'check', maybe: 'maybe', no: 'x' }[v];
   return h('span', { class: 'ans-chip chip-' + (v || 'none') }, ic ? icon(ic) : '–', h('span', { class: 'sr-only' }, v ? t('a.' + v) : ''));
 }
+
+/** The lock-in note is formatted text: Ctrl/Cmd+B / I / K work in it. */
+function fmtTextarea(ta, t) { fmtShortcuts(ta, t); return ta; }
 
 function radioCard(name, value, checked, onchange, ...content) {
   const id = `${name}-${value}`.replace(/[^\w-]/g, '_');

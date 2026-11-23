@@ -1,7 +1,7 @@
 // Plan, response, send and lock-in handlers.
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
-import { validatePlan, validateAnswers, str, LIMITS } from './validate.js';
+import { validatePlan, validateAnswers, str, richText, LIMITS } from './validate.js';
 import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
@@ -358,7 +358,7 @@ export async function confirm(ctx, req, id) {
     place: activity?.place || slotPlace(where, slot),
     link: activity?.link || slotLink(where, slot),
     activityNote: activity?.note || '',
-    note: str(input.note, LIMITS.optNote, 'note', { multiline: true }),
+    note: richText(input.note, LIMITS.optNote, 'note'),
     ...(reply ? { reply: reply.label } : {}),
   };
   let target = plan;

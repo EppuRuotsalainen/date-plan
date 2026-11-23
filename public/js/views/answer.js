@@ -1,8 +1,9 @@
 // The answer form (her view). Also used for the builder's preview (preview: true → nothing is saved).
-import { h, icon, brandIcon, savedIndicator, makeSaver, toast } from '../ui.js';
+import { h, icon, brandIcon, savedIndicator, makeSaver, toast, dialog } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, unansweredCount, inviteParts, slotPlace, slotLink } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, unansweredSummary, inviteParts, slotPlace, slotLink } from '../shared/plan.js';
+import { richBlocks, richInline } from '../rich.js';
 
 const VALS = [['yes', 'check'], ['maybe', 'maybe'], ['no', 'x']];
 
@@ -32,6 +33,12 @@ export function renderAnswer(opts) {
   });
 
   const ans = (q) => (answers[q.id] ||= {});
+  // Every answerable thing on the page (each time slot, each question card), for the progress line
+  // ("Vastaamatta: 2 aikaa ja 1 kysymys"), the highlight and "scroll to the first unanswered".
+  const itemEls = new Map(); // 't:<qId>:<slotId>' → slot row, 'q:<qId>' → question card
+  const keyOf = (it) => (it.kind === 'time' ? `t:${it.qId}:${it.slotId}` : `q:${it.qId}`);
+  const hasAnyAnswer = () => Object.values(answers).some((a) => a && (Object.keys(a.slots || {}).length || a.sel?.length || a.reply || a.other?.trim()));
+
   function change() {
     if (status === 'final') status = 'updated';
     refreshFooter();
@@ -42,7 +49,7 @@ export function renderAnswer(opts) {
   const header = h('header', { class: 'hero' },
     h('p', { class: 'eyebrow' }, brandIcon(), t('a.from', { name })),
     h('h1', { class: 'hero-title' }, plan.title),
-    body.note && h('p', { class: 'hero-note' }, body.note),
+    body.note && h('div', { class: 'hero-note rich' }, richBlocks(body.note)),
     body.answerBy && h('p', { class: 'chip chip-soft' }, icon('calendar'),
       t('a.answerBy', { date: fmtSlot(t, lang, { date: body.answerBy }) })));
 
@@ -108,6 +115,7 @@ export function renderAnswer(opts) {
         meta({ note: s.note, place: s.place !== body.place ? s.place : '', link: s.link !== body.link ? s.link : '' }),
         h('div', { class: 'tri', role: 'group', 'aria-label': label }, btns));
       items.set(s.id, li);
+      itemEls.set(`t:${q.id}:${s.id}`, li);
       paint();
       return li;
     }));
@@ -152,7 +160,7 @@ export function renderAnswer(opts) {
   function meta(o, withLink = true) {
     const parts = [
       o.place && h('span', { class: 'meta-item' }, icon('pin'), o.place),
-      o.note && h('span', { class: 'meta-item' }, o.note),
+      o.note && h('span', { class: 'meta-item rich' }, richInline(o.note)),
       withLink && o.link && h('a', { class: 'meta-item meta-link', href: o.link, target: '_blank', rel: 'noopener noreferrer' }, icon('link'), shortUrl(o.link)),
     ].filter(Boolean);
     return parts.length ? h('span', { class: 'meta' }, parts) : null;
@@ -174,13 +182,15 @@ export function renderAnswer(opts) {
   }
 
   function section(q, idx, hint, content) {
-    return h('section', { class: 'card q', 'aria-labelledby': 'ql-' + q.id },
+    const el = h('section', { class: 'card q', 'aria-labelledby': 'ql-' + q.id },
       h('div', { class: 'q-head' },
         qs.length > 1 && h('span', { class: 'q-num', 'aria-hidden': 'true' }, String(idx + 1)),
         h('div', {},
           h('h2', { id: 'ql-' + q.id, class: 'q-title' }, questionLabel(t, q)),
           h('p', { class: 'hint' }, hint))),
       content);
+    itemEls.set(`q:${q.id}`, el);
+    return el;
   }
 
   // mutual "Avattu": when the proposer opened the plan after my answer
@@ -188,24 +198,58 @@ export function renderAnswer(opts) {
     ? h('p', { class: 'seen-line muted' }, t('a.seenByCreator', { name, when: fmtWhen(t, lang, opts.seenByCreatorAt, opts.tz || 'Europe/Helsinki') }))
     : null);
 
-  // ---- footer: send ----
+  // ---- footer: progress + send ----
+  /** "2 aikaa ja 1 kysymys" (plural forms from the dictionary; no case endings needed). */
+  const leftList = ({ times, questions }) => [times && t('a.leftTimes', { n: times }), questions && t('a.leftQuestions', { n: questions })]
+    .filter(Boolean).join(` ${t('a.and')} `);
+  function goFirstUnanswered() {
+    const first = unansweredSummary(body, answers).items[0];
+    const el = first && itemEls.get(keyOf(first));
+    if (!el) return;
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    el.querySelector('button, textarea')?.focus({ preventScroll: true });
+  }
   const sendBtn = h('button', { type: 'button', class: 'btn primary big send-btn', onclick: onSend });
+  const progress = h('button', { type: 'button', class: 'progress-line', onclick: goFirstUnanswered });
   const statusLine = h('p', { class: 'send-status' });
   const seenSlot = h('div', { class: 'seen-slot' });
   function refreshFooter() {
-    const n = unansweredCount(body, answers);
+    const left = unansweredSummary(body, answers);
+    const n = left.items.length;
     const sent = status === 'final' || status === 'updated';
-    sendBtn.replaceChildren(icon('send'), h('span', {}, sent ? t('a.sendChanges') : n ? t('a.sendLeft', { n }) : t('a.send')));
+    // progress line: what's still open (tap → the first one), or "Kaikki vastattu ✓"
+    progress.textContent = n ? t('a.left', { list: leftList(left) }) : t('a.allAnswered');
+    progress.classList.toggle('done', !n);
+    progress.disabled = !n;
+    // subtle highlight on what's still open, once she has started answering
+    const missing = new Set(hasAnyAnswer() ? left.items.map(keyOf) : []);
+    for (const [k, el] of itemEls) el.classList.toggle('is-missing', missing.has(k));
+    sendBtn.replaceChildren(icon('send'), h('span', {}, sent ? t('a.sendChanges') : t('a.send')));
     sendBtn.hidden = status === 'final';
     sendBtn.classList.toggle('ready', !sent && n === 0);
+    // one text row above the button: after Send "✓ Lähetetty"; after edits, once everything is
+    // answered, "Muutokset tallennettu…"; otherwise the progress line
+    const showStatus = status === 'final' || (status === 'updated' && !n);
     statusLine.replaceChildren(...(status === 'final'
       ? [icon('check'), t('a.statusSent')]
-      : status === 'updated' ? [t('a.statusUpdated', { name })] : []));
-    seenSlot.replaceChildren(...[seenLine()].filter(Boolean));
+      : showStatus ? [t('a.statusUpdated', { name })] : []));
+    statusLine.hidden = !showStatus;
+    progress.hidden = showStatus;
+    // "Eppu näki vastauksesi …" only once sent (the button is gone then, so the bar stays short)
+    seenSlot.replaceChildren(...[status === 'final' && seenLine()].filter(Boolean));
   }
 
   async function onSend() {
     if (preview) { toast(t('a.previewOnly')); return; }
+    const left = unansweredSummary(body, answers);
+    if (left.items.length) { // "2 aikaa jäi vastaamatta. Lähetetäänkö silti?"
+      const go = await dialog({ title: t('a.confirmLeft', { list: leftList(left) }), buttons: [
+        { label: t('a.keepAnswering'), value: 'keep', cls: 'ghost' },
+        { label: t('send.anyway'), value: 'send', cls: 'primary' },
+      ] });
+      if (go !== 'send') { if (go === 'keep') goFirstUnanswered(); return; }
+    }
     sendBtn.disabled = true;
     try {
       await saver.settle();
@@ -274,11 +318,14 @@ export function renderAnswer(opts) {
   }
 
   const form = h('div', { class: 'answer-form' },
+    !preview && opts.nav && h('div', { class: 'answer-nav' }, opts.nav), // back to the overview (or "Avaa kaikki suunnitelmat")
     header,
     inv?.slot
       ? inviteSection()
       : [qs.map((q, i) => (q.kind === 'time' ? timeSection(q, i) : choiceSection(q, i))),
-        h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' }, statusLine, seenSlot, saved.el, sendBtn))]);
+        h('div', { class: 'sendbar' }, h('div', { class: 'sendbar-inner' },
+          h('div', { class: 'sendbar-meta' }, statusLine, progress, saved.el), // one short text row
+          seenSlot, sendBtn))]);
 
   const sentTitle = h('h2', { tabindex: '-1' }, t('a.sentTitle'));
   const sentView = h('section', { class: 'sent-screen', hidden: true },

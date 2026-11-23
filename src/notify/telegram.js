@@ -1,4 +1,5 @@
 import { tg } from '../telegram/api.js';
+import { fitTelegramHtml } from '../../public/js/shared/richtext.js';
 
 export function keyboardFor(msg) {
   const rows = [];
@@ -14,7 +15,7 @@ export async function sendNotice(env, chatId, msg) {
   if (msg.url && !msg.webAppUrl && !msg.url.startsWith('https://')) text += `\n\n${msg.url}`;
   return tg(env, 'sendMessage', {
     chat_id: chatId,
-    text,
+    text: fitTelegramHtml(text),
     parse_mode: 'HTML',
     link_preview_options: { is_disabled: true },
     reply_markup: keyboardFor(msg),

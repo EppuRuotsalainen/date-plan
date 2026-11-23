@@ -127,11 +127,7 @@
   "a.otherPh": "Kirjoita tähän…",
   "a.otherTime": "Joku muu aika?",
   "a.otherTimePh": "esim. sunnuntai-iltapäivä",
-  "a.send": "Lähetä",
-  "a.sendLeft": {
-    "one": "Lähetä · 1 vastaamatta",
-    "other": "Lähetä · {n} vastaamatta"
-  },
+  "a.send": "Lähetä vastaukset",
   "a.sendChanges": "Lähetä muutokset nyt",
   "a.sentTitle": "Lähetetty!",
   "a.sentBody": "{name} saa vastauksesi nyt. Voit vielä muuttaa sitä. Muutokset tallentuvat automaattisesti.",
@@ -422,5 +418,30 @@
   "ov.seen": "Avattu {when}",
   "ov.notSeen": "Ei vielä avattu",
   "set.tgBlocked": "Botti estetty: käytä verkkolinkkiä",
-  "send.blockedTitle": "{name} on estänyt botin"
+  "send.blockedTitle": "{name} on estänyt botin",
+  "b.fmtBar": "Muotoilu",
+  "b.fmtBold": "Lihavointi",
+  "b.fmtItalic": "Kursiivi",
+  "b.fmtLink": "Linkki",
+  "b.fmtText": "teksti",
+  "b.fmtLinkText": "linkki",
+  "b.fmtHint": "**lihavointi**, *kursiivi*, ~~yliviivaus~~, [linkki](https://…), rivin alussa \"- \" tekee listan.",
+  "nav.allPlans": "Avaa kaikki suunnitelmat",
+  "b.fmtWrite": "Kirjoita",
+  "b.fmtPreview": "Esikatsele",
+  "b.fmtMode": "Kirjoita tai esikatsele",
+  "b.fmtEmpty": "Ei vielä kuvausta.",
+  "a.leftTimes": {
+    "one": "{n} aika",
+    "other": "{n} aikaa"
+  },
+  "a.leftQuestions": {
+    "one": "{n} kysymys",
+    "other": "{n} kysymystä"
+  },
+  "a.and": "ja",
+  "a.left": "Vastaamatta: {list}",
+  "a.allAnswered": "Kaikki vastattu ✓",
+  "a.confirmLeft": "{list} jäi vastaamatta. Lähetetäänkö silti?",
+  "a.keepAnswering": "Jatka vastaamista"
 }

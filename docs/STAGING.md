@@ -117,7 +117,7 @@ The script asks for the staging `TOKEN_SECRET`. If you don't have it, wipe stagi
    ✔ It shows "Lähettäjä: Eppu" and follows Telegram's light or dark mode.
 4. Answer **some** questions.
 
-   ✔ The status shows "Tallennetaan… → Tallennettu", and the Send button says "Lähetä · N vastaamatta".
+   ✔ The status shows "Tallennetaan… → Tallennettu", and above the button "Vastaamatta: N aikaa ja N kysymys(tä)", and the button says "Lähetä vastaukset".
 5. In the browser, as Eppu, open "Perjantai-ilta?".
 
    ✔ It shows the **Kesken** badge. Her answers appear within about 20 s, or immediately when the tab regains focus.
@@ -366,6 +366,76 @@ Use a second Telegram account (or ask someone) and open the test bot.
 6. Logs: `npx wrangler tail --env staging` while doing the above.
 
    ✔ JSON lines like `{"ev":"dm","kind":"plan","plan":"…","member":"…","ok":true}` and `{"ev":"open",…}`: ids and outcomes only, no titles, names or tokens.
+
+## P. Formatting (Kuvaus, option notes, lock-in note)
+
+1. As Eppu: **Uusi suunnitelma**. In **Kuvaus**, type a word, select it and tap **B**; type another and tap **I**; select a word and tap the link button, then type the address after `https://`. Add two lines starting with `- `.
+
+   ✔ The markers appear around the selection (`**…**`, `*…*`, `[…](https://…)`); the hint under the field lists the syntax. Near 500 characters a counter shows the *visible* length.
+2. **Esikatsele**.
+
+   ✔ Bold, italic, the link (opens in a new tab) and a bulleted list. Typing `<b>x</b>` shows it as text.
+3. Add a time with a note in **Vain tälle ajalle**, e.g. `Ovet *klo 17*`. Send.
+4. Telegram (Sam): the plan message.
+
+   ✔ The description is formatted (bold, italic, ~~strikethrough~~, link as a tappable word, "•" list). No link preview card under the message. The title and buttons are plain.
+5. Mini App: open the plan.
+
+   ✔ Same formatting; tapping the link opens your browser (outside Telegram). The option note shows *klo 17* in italics.
+6. Lock it in with a note like `Varaan **pöydän**: [ravintola](https://…)`.
+
+   ✔ "🍻 Sovittu!" shows 📝 with the bold word and the link. The gold card in the app shows it formatted.
+7. **Lisää kalenteriin**: open the event's notes.
+
+   ✔ Plain text: "Varaan pöydän: ravintola (https://…)", no `**` or brackets.
+8. Underscores: a description with `snake_case_name` and a link like `https://example.com/a_b_c`.
+
+   ✔ Both shown exactly as typed (no italics), the link works.
+9. On the phone, tap into Kuvaus.
+
+   ✔ The B / I / link toolbar sits just above the keyboard while you type, and tapping a button keeps the keyboard open. It goes back in place when you leave the field.
+10. **Kirjoita / Esikatsele** next to the toolbar.
+
+   ✔ Esikatsele shows the formatted description in place of the field; Kirjoita brings the field back.
+11. On a computer: Ctrl+B / Ctrl+I / Ctrl+K (⌘ on a Mac) in Kuvaus, an option note and the lock-in note.
+
+   ✔ Same as the toolbar buttons. In the title or other fields the shortcuts do what the browser normally does.
+
+## Q. The way back from a plan
+
+1. As Sam, answer a plan in Telegram, then tap **Avaa suunnitelma** in Eppu's "Sam vastasi:" notice (staging: Eppu's Telegram isn't connected, so it's a browser link).
+
+   ✔ Eppu's plan view with a back arrow; it goes to the overview with all plans.
+2. As Sam, open a plan from the bot (**Avaa**) in the Mini App, both before answering and after "Sovittu!".
+
+   ✔ A back arrow at the top (and Telegram's own back button); both go to her overview.
+3. Open a plan with the link from **Jaa linkki** (a plan-scoped link) in a private browser window.
+
+   ✔ No back arrow (that link can only open this plan); instead a small **Avaa kaikki suunnitelmat**, which opens the bot.
+
+
+## R. What's still unanswered (her answer form)
+
+Use a plan with 2–3 times and one other question.
+
+1. Open it as Sam before answering.
+
+   ✔ Above the button: "Vastaamatta: 3 aikaa ja 1 kysymys"; the button always says **Lähetä vastaukset**. Nothing is highlighted yet.
+2. Answer one time.
+
+   ✔ "Vastaamatta: 2 aikaa ja 1 kysymys"; the open times (dashed border) and the open question are now subtly highlighted.
+3. Scroll to the top and tap the "Vastaamatta" line.
+
+   ✔ The page scrolls to the first unanswered time and it flashes briefly.
+4. Tap **Lähetä vastaukset**.
+
+   ✔ "2 aikaa ja 1 kysymys jäi vastaamatta. Lähetetäänkö silti?" with **Jatka vastaamista** (back to the first open one) and **Lähetä silti**.
+5. Answer everything.
+
+   ✔ "Kaikki vastattu ✓" in green; sending doesn't ask anything.
+6. After sending, **Muuta vastauksia** and clear one answer.
+
+   ✔ The button says **Lähetä muutokset nyt**, the line shows what's open, and sending asks the same question.
 
 ## Wipe staging and start over
 

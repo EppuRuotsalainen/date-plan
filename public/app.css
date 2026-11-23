@@ -283,7 +283,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
   padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--bg); /* opaque: the status line never sits on top of content */
 }
-.sendbar-inner { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.sendbar-inner { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .send-btn { width: 100%; }
 .send-status { text-align: center; color: var(--yes-strong); font-weight: 650; display: flex; gap: 6px; justify-content: center; align-items: center; }
 .send-status:empty { display: none; }
@@ -529,7 +529,7 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 
 /* bottom bars: opaque, with a short fade drawn above them (outside the bar) */
 .sendbar::before, .actionbar::before {
-  content: ''; position: absolute; left: 0; right: 0; top: -18px; height: 18px; pointer-events: none;
+  content: ''; position: absolute; left: 0; right: 0; top: -20px; height: 20px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--bg));
 }
 /* while the on-screen keyboard is up (a text field has focus), the bars join the page flow */
@@ -560,3 +560,62 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .track-line.warn { color: var(--primary); font-weight: 650; }
 .warn-text { color: var(--primary); font-weight: 650; }
 .seen-line { text-align: center; font-size: .88rem; }
+
+/* formatted text (description, notes) */
+.rich p + p, .rich p + ul, .rich ul + p { margin-top: 8px; }
+.rich ul.rich-list { margin: 4px 0 0; padding-left: 1.2em; }
+.rich a { color: var(--primary); text-decoration: underline; overflow-wrap: anywhere; }
+.dc-note.rich a { color: inherit; }
+/* builder: B / I / link toolbar and the visible-length counter */
+.fmt-bar { display: flex; gap: 6px; margin-bottom: 6px; }
+.fmt-btn { min-width: 40px; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.fmt-btn.fmt-b { font-weight: 800; }
+.fmt-btn.fmt-i { font-style: italic; font-family: Georgia, serif; }
+.fmt-btn .ic { width: 1.1em; height: 1.1em; }
+.fmt-hint { font-size: .82rem; margin-top: 4px; }
+.fmt-count { font-size: .82rem; color: var(--muted); text-align: right; }
+.fmt-count[hidden] { display: none; }
+.fmt-count.over { color: var(--primary); font-weight: 700; }
+
+/* way back from a plan */
+.answer-nav { display: flex; align-items: center; min-height: 44px; margin: -4px 0 -8px -6px; }
+.all-plans-link { font-size: .9rem; font-weight: 650; text-decoration: none; padding: 8px 6px; }
+/* formatted field: toolbar + Kirjoita / Esikatsele */
+.fmt-editor { display: flex; flex-direction: column; gap: 6px; }
+.fmt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.fmt-bar-slot { flex: 1; min-width: 0; }
+.fmt-bar { margin-bottom: 0; }
+.fmt-bar[hidden] { display: none; }
+.fmt-bar.floating {
+  position: fixed; left: 0; right: 0; z-index: 40; margin: 0;
+  padding: 6px max(12px, env(safe-area-inset-left)); background: var(--surface);
+  border-top: 1px solid var(--line); box-shadow: 0 -4px 12px rgba(0, 0, 0, .06);
+}
+.seg.seg-small .seg-btn { min-height: 34px; padding: 4px 12px; font-size: .88rem; }
+.fmt-preview { min-height: 88px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.fmt-preview[hidden] { display: none; }
+
+/* her answer form: progress above the send button; unanswered items after she has started */
+.progress-line { display: block; width: 100%; border: 0; background: none; padding: 4px 0; font: inherit; font-size: .92rem; font-weight: 650; color: var(--maybe-strong); text-align: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.progress-line.done { color: var(--yes-strong); text-decoration: none; cursor: default; }
+.slot.is-missing { border-style: dashed; border-color: var(--maybe); }
+.card.q.is-missing { box-shadow: 0 0 0 2px var(--maybe-soft), var(--shadow); }
+
+/* compact send bar: one text row (progress / status + save state) close to the button */
+.sendbar { padding-top: 4px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.sendbar-meta { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 2px 8px; min-height: 20px; font-size: .84rem; line-height: 1.35; }
+.sendbar-meta .progress-line { width: auto; font-size: inherit; padding: 0; }
+.sendbar-meta .send-status { font-size: inherit; }
+.sendbar-meta .send-status[hidden], .sendbar-meta .progress-line[hidden] { display: none; }
+.sendbar-meta .saved { font-size: inherit; min-height: 0; }
+.sendbar-meta .saved[data-state="idle"] { display: none; }
+.sendbar .seen-slot:empty { display: none; }
+.sendbar .seen-line { font-size: .84rem; }
+
+/* long words never overflow: hyphenate (by the page's lang) and break if needed */
+body { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+/* …but not inside compact controls, where breaking would squeeze them */
+.pill, .btn, .seg-btn, .chip, .tri-btn, .fmt-btn, .icon-btn, .ans-chip, .tag, .live, .q-num,
+input, textarea, select, code, a[href^="http"] { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; }
+.pill, .chip { white-space: nowrap; }
+.rich a, .meta-link { overflow-wrap: anywhere; }

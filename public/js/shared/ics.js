@@ -1,6 +1,7 @@
 // RFC 5545 calendar file for a confirmed date. Shared by the browser (download)
 // and the Worker (Telegram document in v1.5). Never includes member links/tokens.
 import { slotRange } from './fmt.js';
+import { richPlain } from './richtext.js';
 
 const enc = new TextEncoder();
 const esc = (s) => String(s ?? '')
@@ -35,7 +36,7 @@ export function buildIcs({ t, planId, title, confirmed: c, seq, tz, partnerName,
   const desc = [
     c.activity ? t('tg.activity', { activity: c.activity }) : '',
     partnerName ? t('ics.with', { name: partnerName }) : '',
-    c.note, c.slotNote, c.activityNote, c.link,
+    ...[c.note, c.slotNote, c.activityNote].map(richPlain), c.link, // formatting → plain text, links "text (url)"
   ].filter(Boolean).join('\n');
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//dates//date-plan//EN', 'CALSCALE:GREGORIAN',

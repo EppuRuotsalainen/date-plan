@@ -4,6 +4,7 @@ import { escHtml, baseUrl, miniAppUrl } from '../messages.js';
 import { fmtSlot } from '../../public/js/shared/fmt.js';
 import { buildIcs, icsFileName } from '../../public/js/shared/ics.js';
 import { icsUrl, calPageUrl } from '../ics.js';
+import { richTelegram, fitTelegramHtml } from '../../public/js/shared/richtext.js';
 import { answerableQuestions, inviteParts, slotPlace, slotLink } from '../../public/js/shared/plan.js';
 
 let cachedUsername = null;
@@ -37,7 +38,7 @@ export function quickSlot(body) {
 export function planDmText(t, plan, body, creatorName, current) {
   const lang = t.lang;
   const lines = [t('tg.newPlan', { name: escHtml(creatorName) }), `<b>${escHtml(plan.title)}</b>`];
-  if (body.note) lines.push('', escHtml(body.note));
+  if (body.note) lines.push('', richTelegram(body.note));
   const inv = inviteParts(body);
   if (inv) {
     const s = inv.slot;
@@ -102,7 +103,7 @@ export function dateDmText(t, plan, kind) {
     if (kind !== 'cancelled') {
       if (c.place) lines.push(`📍 ${escHtml(c.place)}`);
       if (c.link) lines.push(`🔗 ${escHtml(c.link)}`);
-      for (const n of [c.note, c.slotNote, c.activityNote]) if (n) lines.push(`📝 ${escHtml(n)}`);
+      for (const n of [c.note, c.slotNote, c.activityNote]) if (n) lines.push(`📝 ${richTelegram(n)}`);
     }
   }
   return lines.join('\n');
@@ -136,4 +137,4 @@ export const setMenuButton = (env, origin, chatId, t) =>
   tg(env, 'setChatMenuButton', { chat_id: chatId, menu_button: { type: 'web_app', text: t('tg.menu'), web_app: { url: `${baseUrl(env, origin)}/?tg=1` } } });
 
 export const sendHtml = (env, chatId, text, replyMarkup) =>
-  tg(env, 'sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: replyMarkup });
+  tg(env, 'sendMessage', { chat_id: chatId, text: fitTelegramHtml(text), parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: replyMarkup });

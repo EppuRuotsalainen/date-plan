@@ -21,7 +21,8 @@ export function initKeyboard() {
     const stable = app.tg?.viewportStableHeight;
     if (stable > 0) height = Math.min(height, stable); // Mini App: Telegram's own visible area
     const r = el.getBoundingClientRect();
-    const minTop = top + MARGIN, maxBottom = top + height - MARGIN;
+    const bar = document.querySelector('.fmt-bar.floating'); // the formatting toolbar above the keyboard
+    const minTop = top + MARGIN, maxBottom = top + height - MARGIN - (bar ? bar.offsetHeight : 0);
     if (r.bottom > maxBottom && r.top - (r.bottom - maxBottom) >= minTop) scrollBy(0, r.bottom - maxBottom);
     else if (r.top < minTop || r.bottom > maxBottom) scrollBy(0, r.top - minTop); // taller than the view: show its top
   }

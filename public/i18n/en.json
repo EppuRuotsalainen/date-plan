@@ -127,11 +127,7 @@
   "a.otherPh": "Write here…",
   "a.otherTime": "Another time?",
   "a.otherTimePh": "e.g. Sunday afternoon",
-  "a.send": "Send",
-  "a.sendLeft": {
-    "one": "Send · 1 unanswered",
-    "other": "Send · {n} unanswered"
-  },
+  "a.send": "Send answers",
   "a.sendChanges": "Send changes now",
   "a.sentTitle": "Sent!",
   "a.sentBody": "{name} gets your answer now. You can still change it. Changes are saved automatically.",
@@ -422,5 +418,30 @@
   "ov.seen": "Opened {when}",
   "ov.notSeen": "Not opened yet",
   "set.tgBlocked": "Bot blocked: use the web link",
-  "send.blockedTitle": "{name} has blocked the bot"
+  "send.blockedTitle": "{name} has blocked the bot",
+  "b.fmtBar": "Formatting",
+  "b.fmtBold": "Bold",
+  "b.fmtItalic": "Italic",
+  "b.fmtLink": "Link",
+  "b.fmtText": "text",
+  "b.fmtLinkText": "link",
+  "b.fmtHint": "**bold**, *italic*, ~~strikethrough~~, [link](https://…), \"- \" at the start of a line makes a list.",
+  "nav.allPlans": "Open all plans",
+  "b.fmtWrite": "Write",
+  "b.fmtPreview": "Preview",
+  "b.fmtMode": "Write or preview",
+  "b.fmtEmpty": "No description yet.",
+  "a.leftTimes": {
+    "one": "{n} time",
+    "other": "{n} times"
+  },
+  "a.leftQuestions": {
+    "one": "{n} question",
+    "other": "{n} questions"
+  },
+  "a.and": "and",
+  "a.left": "Not answered: {list}",
+  "a.allAnswered": "All answered ✓",
+  "a.confirmLeft": "{list} still not answered. Send anyway?",
+  "a.keepAnswering": "Keep answering"
 }

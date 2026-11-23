@@ -240,7 +240,8 @@ test('repeat Send says "päivitti vastauksensa" (coalesced and immediate), never
   let cs = to(await calls(), vars.TG_CHAT_ID);
   assert.equal(cs.length, 1);
   assert.match(cs[0].body.text, /Sam vastasi/);
-  d1(`UPDATE responses SET notify_due_at = 1 WHERE plan_id = '${id}'`);
+  // only this plan's notice is due: earlier runs leave delayed "muutti" notices queued (no cron runs locally)
+  d1(`UPDATE responses SET notify_due_at = NULL WHERE plan_id != '${id}'; UPDATE responses SET notify_due_at = 1 WHERE plan_id = '${id}'`);
   await reset();
   await fetch(BASE + '/__scheduled?cron=' + encodeURIComponent('*/2 * * * *'));
   cs = to(await calls(), vars.TG_CHAT_ID);
@@ -678,4 +679,64 @@ test('"Avattu": first/last open, throttled, background refresh ignored, mutual "
 
   await call('DELETE', `/api/plans/${id}`, { token: EPPU });
   assert.equal(d1(`SELECT COUNT(*) AS n FROM plan_views WHERE plan_id = '${id}'`)[0].n, 0, 'deleted with the plan');
+});
+
+// ---------------- lightweight formatting ----------------
+test('formatting: plan and lock-in messages use b/i/s/a only (no previews), .ics is plain text, caps count visible text', async () => {
+  const note = '**Tärkeää:** liput _mulla_ ~~ehkä~~ [Finnkino](https://www.finnkino.fi/x_y) <script>alert(1)</script>\n- popcornit\n- ~~nachot~~';
+  const plan = { lang: 'fi', title: 'Muotoiltu <b>otsikko</b>', body: { note, answerBy: '', questions: [
+    { id: 't1', kind: 'time', options: [{ id: 's1', date: '2026-12-04', start: '18:00', note: 'Ovet *klo 17*' }] }] } };
+  await reset();
+  const id = await publish(plan);
+  const dm = to(await calls(), 7001)[0];
+  assert.ok(dm.body.text.includes('<b>Muotoiltu &lt;b&gt;otsikko&lt;/b&gt;</b>'), 'title stays plain (escaped)');
+  assert.ok(dm.body.text.includes('<b>Tärkeää:</b> liput <i>mulla</i> <s>ehkä</s> <a href="https://www.finnkino.fi/x_y">Finnkino</a> &lt;script&gt;alert(1)&lt;/script&gt;\n• popcornit\n• <s>nachot</s>'), dm.body.text);
+  assert.equal(dm.body.parse_mode, 'HTML');
+  assert.equal(dm.body.link_preview_options?.is_disabled, true, 'no link previews on plan messages');
+
+  // her answer, then a formatted lock-in note
+  await call('POST', `/api/plans/${id}/send`, { init: await initData(SAM_TG), body: { answers: { t1: { slots: { s1: 'yes' } } } } });
+  await reset();
+  await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's1', note: 'Varaan **pöydän**: [ravintola](https://ravintola.fi/a_b)' } });
+  const lock = to(await calls(), 7001)[0].body.text;
+  assert.ok(lock.includes('📝 Varaan <b>pöydän</b>: <a href="https://ravintola.fi/a_b">ravintola</a>'), lock);
+  assert.ok(lock.includes('📝 Ovet <i>klo 17</i>'), 'option note formatted too');
+
+  // .ics: plain text, links as "text (url)"
+  const icsUrl = (await call('GET', `/api/plans/${id}?poll=1`, { token: EPPU })).data.icsUrl;
+  const ics = (await (await fetch(BASE + new URL(icsUrl).pathname)).text()).replace(/\r\n /g, '');
+  assert.ok(ics.includes('Varaan pöydän: ravintola (https://ravintola.fi/a_b)'), ics);
+  assert.ok(!/\*\*|\]\(/.test(ics), 'no markers in the calendar file');
+
+  // caps: visible text (markers / link URLs don't count), raw text at most 3×
+  const withNote = (n) => ({ lang: 'fi', title: 'Raja', body: { note: n, answerBy: '', questions: [] } });
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: withNote('**' + 'a'.repeat(500) + '**') })).status, 201, '500 visible + markers is fine');
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: withNote('[' + 'a'.repeat(100) + '](https://ex.com/' + 'p'.repeat(400) + ')') })).status, 201, 'long link URL does not count');
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: withNote('a'.repeat(501)) })).status, 400, 'over 500 visible');
+  assert.equal((await call('POST', '/api/plans', { token: EPPU, body: withNote('**'.repeat(800)) })).status, 400, 'raw text over 3× the cap');
+});
+
+test('my notices open the app with my full access (Mini App when connected, else a full link)', async () => {
+  const { verifyToken } = await import('../src/token.js');
+  // not connected (like staging): the fallback chat gets a link with my *full* access, not a plan-scoped one
+  d1(`UPDATE members SET tg_dm = 0 WHERE id = '${eppu.id}'`);
+  try {
+    const id = await publish(quickPlan);
+    await reset();
+    await tap(SAM_TG, `v:${id}:y`);
+    const notice = to(await calls(), vars.TG_CHAT_ID)[0];
+    const url = notice.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url || notice.body.text.match(/https?:\/\/\S+/)[0];
+    const hp = new URLSearchParams(url.split('#')[1]);
+    assert.equal(hp.get('p'), id);
+    const claim = await verifyToken(vars.TOKEN_SECRET, hp.get('k'));
+    assert.deepEqual([claim.memberId, claim.scope], [eppu.id, '*'], 'full access, so the plan page has a way back');
+  } finally {
+    d1(`UPDATE members SET tg_dm = 1 WHERE id = '${eppu.id}'`);
+  }
+  // connected: the Mini App, no token in Telegram
+  const id2 = await publish(quickPlan);
+  await reset();
+  await tap(SAM_TG, `v:${id2}:y`);
+  const btn = to(await calls(), 7002)[0].body.reply_markup.inline_keyboard[0][0];
+  assert.ok(btn.web_app?.url.endsWith(`/?tg=1&p=${id2}`) && !JSON.stringify(btn).includes('#k='));
 });

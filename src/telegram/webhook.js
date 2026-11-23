@@ -11,6 +11,7 @@ import { applyAnswers } from '../plans.js';
 import { notify } from '../notify/index.js';
 import { telegramLinkedNotice } from '../messages.js';
 import { inviteParts } from '../../public/js/shared/plan.js';
+import { fitTelegramHtml } from '../../public/js/shared/richtext.js';
 import { VOTE, quickSlot, planDmText, planKeyboard, openButton, sendIcs, sendHtml, setMenuButton } from './bot.js';
 
 const te = new TextEncoder();
@@ -155,7 +156,7 @@ async function onCallback(env, cq, origin, exec) {
     const creator = members.find((x) => x.id === plan.creator_id);
     await tg(env, 'editMessageText', {
       chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: 'HTML',
-      text: planDmText(t, plan, body, creator?.name || '', current),
+      text: fitTelegramHtml(planDmText(t, plan, body, creator?.name || '', current)),
       link_preview_options: { is_disabled: true },
       // auto-confirmed → answer buttons go away (the "Sovittu!" DM follows)
       reply_markup: planKeyboard(t, env, origin, plan, body, current, { answerable: !r.confirmed }),
