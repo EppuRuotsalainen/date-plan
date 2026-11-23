@@ -5,7 +5,7 @@
 // Reschedule (new confirm_seq), cancel (not 'confirmed' any more) and a member turning reminders
 // off need no clean-up: the next run computes from the current state.
 import * as db from './db.js';
-import { reminderSchedule, dueAction, LOOKAHEAD_MS, planReminders, memberState } from '../public/js/shared/reminders.js';
+import { reminderSchedule, dueAction, LOOKAHEAD_MS, planReminders, memberState, memberReminderInfo } from '../public/js/shared/reminders.js';
 import { fmtTime } from '../public/js/shared/fmt.js';
 import { tFor, memberLang } from './i18n.js';
 import { escHtml } from './messages.js';
@@ -29,7 +29,11 @@ export function reminderText(t, title, c, kind) {
   return lines.join('\n');
 }
 
-const planOf = (p) => ({ creatorId: p.creator_id, confirmed: parse(p.confirmed), confirmedAt: p.confirmed_at, body: parse(p.body, {}) });
+// optedOut: from the cron query (no_remind, comma-separated) or given by the caller (p.optedOut)
+const planOf = (p) => ({
+  creatorId: p.creator_id, confirmed: parse(p.confirmed), confirmedAt: p.confirmed_at, body: parse(p.body, {}),
+  optedOut: p.optedOut || (p.no_remind ? String(p.no_remind).split(',') : []),
+});
 
 /** The 2-minute cron: send what is due. Returns how many went out. */
 export async function dueReminders(env, now = Date.now()) {
@@ -75,10 +79,18 @@ export async function reminderView(env, p, members, tz) {
       kind: it.kind, at: it.at, skip: it.skip, to: it.to,
       done: Object.fromEntries(done.filter((d) => d.kind === it.kind).map((d) => [d.member_id, d.status])),
     })),
-    members: members.map((m) => ({
-      id: m.id,
-      included: settings.who === 'both' || (settings.who === 'creator') === (m.id === p.creator_id),
-      state: memberState(m, { bot }),
-    })),
+    members: members.map((m) => {
+      const state = memberState(m, { bot });
+      return {
+        id: m.id,
+        included: settings.who === 'both' || (settings.who === 'creator') === (m.id === p.creator_id),
+        state: state === 'ok' && plan.optedOut.includes(m.id) ? 'opted_out' : state, // "Sam on ohittanut tämän muistutuksen"
+      };
+    }),
   };
+}
+
+/** One member's own view (the answering member's card): upcoming reminders, or why there are none. */
+export function myReminderView(env, p, members, memberId, tz) {
+  return memberReminderInfo(planOf(p), members, memberId, tz, { bot: !!env.TG_BOT_TOKEN });
 }

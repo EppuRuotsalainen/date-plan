@@ -201,3 +201,29 @@ test('settings and the builder: validated reminder settings', async () => {
   assert.equal((await p({ at: ['eve18', '2h', '1h'], who: 'both' })).status, 400);
   assert.deepEqual((await p({ at: ['1h', 'eve18'], who: 'answerer' })).data.plan.body.reminders, { at: ['eve18', '1h'], who: 'answerer' });
 });
+
+test('"Ei muistutusta minulle": her own, this plan only, reversible; the cron and my plan view respect it', async () => {
+  const id = await lockedIn({ title: 'Ohitettu' });
+  const me = (await call('GET', `/api/plans/${id}`, { token: SAM })).data.myReminders;
+  assert.equal(me.state, 'ok');
+  assert.equal(me.canOptOut, true);
+  assert.equal((await call('PUT', `/api/plans/${id}/remind-me`, { token: EPPU, body: { off: true } })).status, 403, 'the answering member only');
+  assert.equal((await call('PUT', `/api/plans/${id}/remind-me`, { token: SAM, body: { off: 'yes' } })).status, 400);
+  const r = await call('PUT', `/api/plans/${id}/remind-me`, { token: SAM, body: { off: true } });
+  assert.deepEqual([r.status, r.data.myReminders.state, r.data.myReminders.upcoming], [200, 'opted_out', []]);
+  const mine = (await call('GET', `/api/plans/${id}`, { token: EPPU })).data.reminders;
+  assert.equal(mine.members.find((m) => m.id === 'remTestSam').state, 'opted_out');
+  assert.deepEqual(mine.items[0].to, ['remTestEppu']);
+  await reset();
+  await cron();
+  assert.equal((await sent(7202)).length, 0, 'skipped for her');
+  assert.equal((await sent(7201)).length, 1, 'I still get mine');
+
+  // reversible: a plan of hers back on gets its reminder
+  const id2 = await lockedIn({ title: 'Takaisin' });
+  await call('PUT', `/api/plans/${id2}/remind-me`, { token: SAM, body: { off: true } });
+  await call('PUT', `/api/plans/${id2}/remind-me`, { token: SAM, body: { off: false } });
+  await reset();
+  await cron();
+  assert.equal((await sent(7202)).length, 1);
+});

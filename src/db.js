@@ -267,7 +267,8 @@ export const setMemberReminders = (DB, id, json) =>
 /** Locked-in plans starting in (from, to] (partial index plans_upcoming), with the pair's time zone. */
 export async function upcomingConfirmed(DB, from, to) {
   const { results } = await DB.prepare(
-    `SELECT p.id, p.pair_id, p.creator_id, p.lang, p.title, p.body, p.confirmed, p.confirmed_at, p.confirm_seq, pr.tz AS tz
+    `SELECT p.id, p.pair_id, p.creator_id, p.lang, p.title, p.body, p.confirmed, p.confirmed_at, p.confirm_seq, pr.tz AS tz,
+            (SELECT group_concat(r.member_id) FROM responses r WHERE r.plan_id = p.id AND r.no_remind = 1) AS no_remind
        FROM plans p JOIN pairs pr ON pr.id = p.pair_id
       WHERE p.state = 'confirmed' AND p.confirmed_start > ?1 AND p.confirmed_start <= ?2`,
   ).bind(from, to).all();
@@ -284,6 +285,10 @@ export const claimReminder = (DB, r) =>
 export const setReminderStatus = (DB, r) =>
   DB.prepare(`UPDATE reminder_log SET status = ?5, at = ?6 WHERE plan_id = ?1 AND member_id = ?2 AND kind = ?3 AND seq = ?4`)
     .bind(r.planId, r.memberId, r.kind, r.seq, r.status, r.now).run();
+
+/** "Ei muistutusta minulle" on one plan, for the answering member only (their response row). */
+export const setNoRemind = (DB, planId, memberId, off) =>
+  DB.prepare(`UPDATE responses SET no_remind = ?3 WHERE plan_id = ?1 AND member_id = ?2 RETURNING no_remind`).bind(planId, memberId, off ? 1 : 0).first('no_remind');
 
 /** What was done for a plan's current lock-in. */
 export async function reminderLog(DB, planId, seq) {

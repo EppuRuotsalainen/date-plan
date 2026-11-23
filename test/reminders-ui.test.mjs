@@ -115,3 +115,41 @@ test('plan view: "Muistutukset" (icon, no emoji), who is reminded, notes; "Muuta
   const r = (await api('GET', `/api/plans/${id}`, EPPU)).data.plan.body.reminders;
   assert.deepEqual([r.at, r.who], [['2h', '1h'], 'answerer']);
 });
+
+test('her card: "Muistutus: …", "Ei muistutusta minulle" (reversible, shown on my side), the reason when none, ⚙ Asetukset', async (t) => {
+  if (skip) return t.skip(skip);
+  const c = await api('POST', '/api/plans', EPPU, { lang: 'fi', title: 'Kahville', body: { note: '', answerBy: '', reminders: { at: ['morn9'], who: 'both' },
+    questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: day(4), start: '14:00' }] }] } });
+  const id = c.data.plan.id;
+  await api('POST', `/api/plans/${id}/publish`, EPPU, {});
+  await api('POST', `/api/plans/${id}/send`, SAM, { answers: { t1: { slots: { s1: 'yes' } } } });
+  await api('POST', `/api/plans/${id}/confirm`, EPPU, { timeId: 's1' });
+
+  await open(SAM, `&p=${id}`);
+  const box = page.locator('.datecard .dc-remind');
+  await box.waitFor();
+  assert.match(await box.locator('.dc-remind-line').innerText(), /^Muistutus: \S+ \d+\.\d+\. klo 9\.00$/);
+  assert.equal(await box.locator('.dc-remind-line svg').count(), 1, 'bell icon, no emoji');
+  await box.locator('label.switch').click(); // "Ei muistutusta minulle"
+  await page.waitForFunction(() => document.querySelector('.dc-remind-line')?.textContent.includes('Ei muistutuksia tästä suunnitelmasta.'));
+  assert.equal(await box.getByRole('switch').isChecked(), true);
+
+  await open(EPPU, `&p=${id}`);
+  await page.locator('.card.reminders').waitFor();
+  assert.match(await page.locator('.card.reminders').innerText(), /Muistutetaan: sinä\n[\s\S]*Sam on ohittanut tämän muistutuksen\./);
+
+  await open(SAM, `&p=${id}`);
+  await box.waitFor();
+  await box.locator('label.switch').click(); // back on
+  await page.waitForFunction(() => /^Muistutus: /.test(document.querySelector('.dc-remind-line')?.textContent || ''));
+
+  await api('PATCH', '/api/me', SAM, { reminders: { on: false, at: ['morn9'] } });
+  await open(SAM, `&p=${id}`);
+  await box.waitFor();
+  assert.equal(await box.locator('.dc-remind-line').innerText(), 'Ei muistutuksia: olet laittanut muistutukset pois.');
+  assert.equal(await box.locator('label.switch').count(), 0, 'no per-plan switch when they are off anyway');
+  await box.getByRole('button', { name: /Asetukset/ }).click();
+  await page.locator('dialog .set-reminders').waitFor();
+  assert.equal(await page.locator('dialog .set-reminders').getByRole('switch').isChecked(), false, 'her general settings');
+  await api('PATCH', '/api/me', SAM, { reminders: { on: true, at: ['morn9'] } });
+});

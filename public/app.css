@@ -512,6 +512,11 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .rem-status.ok { color: var(--yes-strong); font-weight: 650; }
 .rem-item.is-skipped .rem-when { color: var(--muted); font-weight: 600; text-decoration: line-through; }
 .rem-note { margin: 8px 0 0; font-size: .92rem; }
+/* her own reminders on the "Sovittu!" card */
+.dc-remind { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; }
+.dc-remind .dc-line { margin: 0; }
+.dc-switch { font-size: .95rem; }
+.dc-settings { background: none; border: 0; padding: 2px 0; font: inherit; font-size: .9rem; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* dialogs: the plan a question is about, on its own line */
 .dlg-subject { margin: -4px 0 0; font-size: 1.02rem; overflow-wrap: anywhere; }
 .ended-card p { margin: 0; color: var(--muted); }

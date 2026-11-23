@@ -512,5 +512,18 @@
   "r.youPaused": "Olet keskeyttänyt Telegram-viestit (/start jatkaa).",
   "r.change": "Muuta",
   "r.changeHint": "Muutos tulee voimaan seuraavalla kierroksella. Jo lähetetyt pysyvät lähetettyinä.",
-  "r.saved": "Muistutukset tallennettu"
+  "r.saved": "Muistutukset tallennettu",
+  "d.remind": {
+    "one": "Muistutus: {list}",
+    "other": "Muistutukset: {list}"
+  },
+  "d.remindNoneLeft": "Ei tulevia muistutuksia.",
+  "d.remindNotIncluded": "Ei muistutuksia: tämän suunnitelman muistutukset eivät ole sinulle.",
+  "d.remindOff": "Ei muistutuksia: olet laittanut muistutukset pois.",
+  "d.remindNoTg": "Ei muistutuksia: Telegram ei ole yhdistetty.",
+  "d.remindPaused": "Ei muistutuksia: Telegram-viestit ovat tauolla (/start jatkaa).",
+  "d.remindOptedOut": "Ei muistutuksia tästä suunnitelmasta.",
+  "d.remindMe": "Ei muistutusta minulle",
+  "r.OptedOut": "{name} on ohittanut tämän muistutuksen.",
+  "r.youOptedOut": "Olet ohittanut tämän muistutuksen."
 }

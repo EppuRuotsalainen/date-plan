@@ -11,6 +11,7 @@ import { fmtShortcuts } from '../fmt-edit.js';
 import { richPlain, rawCap } from '../shared/richtext.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 import { timingChips, whoSeg } from '../reminders-ui.js';
+import { settings } from './overview.js';
 
 const POLL_MS = 20000;
 // lock-in order: her yes, her own suggestions, maybe, not answered, no
@@ -41,7 +42,8 @@ export async function renderPlan(root, data) {
     }
     root.replaceChildren(h('main', { class: 'page' },
       topBar(tp, plan.title, true),
-      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl) })));
+      dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl),
+        extra: data.myReminders && myReminders(tp, plan, data.myReminders) })));
     return;
   }
   return creatorView(root, data, await tFor(app.lang));
@@ -78,8 +80,38 @@ function endedCard(t, plan, actions = null) {
 
 // ---------------- date card ----------------
 
-/** activityLine: plan title as the heading and the activity on its own line (public card). */
-export function dateCard({ t, plan, partnerName, actions, activityLine = false }) {
+/**
+ * The answering member's own reminders on their card: "Muistutus: la 4.12. klo 9.00" (or why there
+ * are none), "Ei muistutusta minulle" for this plan only, and a link to ⚙ Asetukset. Member-neutral:
+ * info comes from the server for whoever is looking (memberReminderInfo).
+ */
+function myReminders(t, plan, info) {
+  const box = h('div', { class: 'dc-remind' });
+  const id = 'remind-me-' + plan.id;
+  const reason = { not_included: 'd.remindNotIncluded', off: 'd.remindOff', no_tg: 'd.remindNoTg', paused: 'd.remindPaused', opted_out: 'd.remindOptedOut' };
+  const paint = (i) => {
+    const line = i.state !== 'ok' ? t(reason[i.state])
+      : i.upcoming.length ? t('d.remind', { n: i.upcoming.length, list: i.upcoming.map((ms) => fmtWhen(t, t.lang, ms, app.tz)).join(', ') })
+        : t('d.remindNoneLeft');
+    fill(box,
+      h('p', { class: 'dc-line dc-remind-line' }, icon('bell'), h('span', {}, line)),
+      i.canOptOut && h('label', { class: 'switch dc-switch', for: id },
+        h('input', { type: 'checkbox', role: 'switch', id, checked: i.state === 'opted_out', onchange: async (e) => {
+          const off = e.target.checked;
+          e.target.disabled = true;
+          try { paint((await api('PUT', `/api/plans/${plan.id}/remind-me`, { off })).myReminders); } catch (err) {
+            e.target.checked = !off; e.target.disabled = false; toast(errorText(t, err));
+          }
+        } }),
+        h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', {}, t('d.remindMe'))),
+      h('button', { type: 'button', class: 'dc-settings', onclick: async () => { await settings(await tFor(app.lang)); app.route(); } }, '⚙ ', t('set.title')));
+  };
+  paint(info);
+  return box;
+}
+
+/** activityLine: plan title as the heading and the activity on its own line (public card). extra: under the details. */
+export function dateCard({ t, plan, partnerName, actions, activityLine = false, extra = null }) {
   const c = plan.confirmed;
   const cancelled = plan.state === 'cancelled';
   const lang = t.lang;
@@ -95,6 +127,7 @@ export function dateCard({ t, plan, partnerName, actions, activityLine = false }
       c.link && h('p', { class: 'dc-line' }, icon('link'), h('a', { href: c.link, target: '_blank', rel: 'noopener noreferrer' }, shortUrl(c.link))),
       [c.note, c.slotNote, c.activityNote].filter(Boolean).map((n) => h('div', { class: 'dc-note rich' }, richBlocks(n))),
       partnerName && h('p', { class: 'dc-with' }, t('d.with', { name: partnerName })),
+      extra,
       actions && h('div', { class: 'dc-actions' }, actions)));
 }
 
@@ -253,7 +286,7 @@ function creatorView(root, initial, t) {
     };
     const notes = r.members.filter((m) => m.included && m.state !== 'ok').map((m) => {
       const mine = m.id === me;
-      const key = { off: 'Off', no_tg: 'NoTg', paused: 'Paused' }[m.state];
+      const key = { off: 'Off', no_tg: 'NoTg', paused: 'Paused', opted_out: 'OptedOut' }[m.state];
       return h('p', { class: 'rem-note muted' }, t((mine ? 'r.you' : 'r.') + key, { name: partner }));
     });
     const head = h('div', { class: 'card-head' },

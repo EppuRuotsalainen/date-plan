@@ -542,9 +542,12 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
 7. Lock in one more (start in ~1 h 15 min, 1 h ennen) and **Peru suunnitelma** before the hour.
 
    ✔ No reminder.
-8. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
+8. In the Mini App, open a locked-in plan (her "Sovittu!" card).
 
-   ✔ Eppu's plan view: "Sam on laittanut muistutukset pois." and no message. Turn them back on.
+   ✔ Under the details: "Muistutus: … klo …", the switch **Ei muistutusta minulle** and **⚙ Asetukset**. Switching it on: "Ei muistutuksia tästä suunnitelmasta.", Eppu's plan view: "Sam on ohittanut tämän muistutuksen.", and no reminder for her. Switch it back.
+9. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
+
+   ✔ Eppu's plan view: "Sam on laittanut muistutukset pois.", her card: "Ei muistutuksia: olet laittanut muistutukset pois.", and no message. Turn them back on.
 
 ## Wipe staging and start over
 

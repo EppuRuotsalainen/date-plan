@@ -7,6 +7,7 @@ All notable changes. Dates are when the change reached production.
 ### Reminders in Telegram
 - "⏰ Huomenna: … klo 18.00" / "Tänään klo …: …" / "2 tunnin päästä: …" with activity, place, link and **Avaa suunnitelma**, in each member's language, from the 2-minute cron. Up to two per plan: the evening before at 18, the same morning at 9 (the default, also for plans locked in before reminders), 2 h or 1 h before.
 - Per plan (builder → Lisäasetukset, and **Muuta** on a locked-in plan): timing and who (both / only me / only her). Per member (⚙ Asetukset): on/off and the default timing for new plans; a member's own "off" or /stop always wins.
+- The answering member's "Sovittu!" card: their upcoming reminders (or why none), **Ei muistutusta minulle** for that plan (migration `0005_remind_optout.sql`), and a link to ⚙ Asetukset.
 - Sent once (`reminder_log`), never late (a moment that passed before the lock-in or change is skipped; up to 20 min late if the cron was), reschedule gets a fresh set, cancel stops them. The plan view lists what's scheduled and sent. Migration `0004_reminders.sql`.
 
 

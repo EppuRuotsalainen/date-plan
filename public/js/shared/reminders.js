@@ -57,7 +57,8 @@ export function memberState(m, { bot = true } = {}) {
  * to: the members it goes to (the plan's "who", and memberState 'ok'). Two presets on the same
  * minute become one (the first in KINDS order). skip: never sent: 'passed' (the moment had passed
  * when the plan was locked in, or when its reminders were last changed) or 'after_start'.
- * plan: { creatorId, confirmed: {date, start}, confirmedAt, body }; members: [{ id, reminders, tg_chat_id, tg_dm }]
+ * plan: { creatorId, confirmed: {date, start}, confirmedAt, body, optedOut: [memberId…] ("Ei muistutusta
+ * minulle" on this plan) }; members: [{ id, reminders, tg_chat_id, tg_dm }]
  */
 export function reminderSchedule(plan, members, tz, { bot = true } = {}) {
   const c = plan.confirmed;
@@ -66,7 +67,8 @@ export function reminderSchedule(plan, members, tz, { bot = true } = {}) {
   const start = zonedToUtc(c.date, c.start, tz);
   const since = Math.max(plan.confirmedAt || 0, plan.body?.reminders?.changedAt || 0); // never send late
   const included = members.filter((m) => who === 'both' || (who === 'creator') === (m.id === plan.creatorId));
-  const to = included.filter((m) => memberState(m, { bot }) === 'ok').map((m) => m.id);
+  const optedOut = plan.optedOut || [];
+  const to = included.filter((m) => memberState(m, { bot }) === 'ok' && !optedOut.includes(m.id)).map((m) => m.id);
   const seen = new Set();
   const out = [];
   for (const kind of KINDS.filter((k) => at.includes(k))) {
@@ -84,4 +86,24 @@ export function reminderSchedule(plan, members, tz, { bot = true } = {}) {
 export function dueAction(item, now) {
   if (item.skip || now < item.at) return null;
   return now - item.at <= LATE_GRACE_MS ? 'send' : 'missed';
+}
+
+/**
+ * One member's reminders for one plan (whoever they are: today the answering member's card):
+ *   { state, upcoming: [ms…], canOptOut }
+ * state: 'ok' | 'not_included' (the plan's "who" leaves them out) | 'off' | 'no_tg' | 'paused' |
+ *        'opted_out' ("Ei muistutusta minulle"). upcoming: their reminders still ahead (state 'ok').
+ * canOptOut: the per-plan switch makes sense (included, and they could get reminders at all).
+ */
+export function memberReminderInfo(plan, members, memberId, tz, { bot = true, now = Date.now() } = {}) {
+  const m = members.find((x) => x.id === memberId);
+  const { who } = planReminders(plan.body);
+  const included = who === 'both' || (who === 'creator') === (memberId === plan.creatorId);
+  const general = m ? memberState(m, { bot }) : 'no_tg';
+  const optedOut = (plan.optedOut || []).includes(memberId);
+  const state = !included ? 'not_included' : general !== 'ok' ? general : optedOut ? 'opted_out' : 'ok';
+  const upcoming = state === 'ok'
+    ? reminderSchedule(plan, members, tz, { bot }).filter((it) => !it.skip && it.at > now && it.to.includes(memberId)).map((it) => it.at)
+    : [];
+  return { state, upcoming, canOptOut: included && general === 'ok' };
 }

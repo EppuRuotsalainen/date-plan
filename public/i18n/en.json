@@ -512,5 +512,18 @@
   "r.youPaused": "You've paused Telegram messages (/start resumes).",
   "r.change": "Change",
   "r.changeHint": "Applies from the next run. Reminders already sent stay sent.",
-  "r.saved": "Reminders saved"
+  "r.saved": "Reminders saved",
+  "d.remind": {
+    "one": "Reminder: {list}",
+    "other": "Reminders: {list}"
+  },
+  "d.remindNoneLeft": "No upcoming reminders.",
+  "d.remindNotIncluded": "No reminders: this plan's reminders aren't for you.",
+  "d.remindOff": "No reminders: you've turned reminders off.",
+  "d.remindNoTg": "No reminders: Telegram isn't connected.",
+  "d.remindPaused": "No reminders: Telegram messages are paused (/start resumes).",
+  "d.remindOptedOut": "No reminders for this plan.",
+  "d.remindMe": "Don't remind me",
+  "r.OptedOut": "{name} has skipped this plan's reminders.",
+  "r.youOptedOut": "You've skipped this plan's reminders."
 }

@@ -2,7 +2,7 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, richText, LIMITS, reminderInput } from './validate.js';
-import { reminderView } from './reminders.js';
+import { reminderView, myReminderView } from './reminders.js';
 import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink, suggestedTimes, ownOptions, nothingLockable } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
@@ -113,7 +113,11 @@ export async function get(ctx, req, id) {
     out.status = derivedStatus(plan.state, mine?.status, mine && mine.answers !== '{}');
   }
   if (plan.state === 'confirmed') out.icsUrl = await icsUrl(ctx.env, ctx.origin, plan, isCreator ? 'c' : 'a', ctx.me);
-  if (plan.state === 'confirmed' && isCreator) out.reminders = await reminderView(ctx.env, plan, ctx.members, ctx.tz);
+  if (plan.state === 'confirmed') {
+    const withOptOut = { ...plan, optedOut: rows.filter((r) => r.no_remind).map((r) => r.member_id) };
+    if (isCreator) out.reminders = await reminderView(ctx.env, withOptOut, ctx.members, ctx.tz);
+    else out.myReminders = myReminderView(ctx.env, withOptOut, ctx.members, ctx.me.id, ctx.tz); // her card
+  }
   if (plan.state !== 'draft') {
     const resp = others[0];
     const views = await db.planViews(ctx.env.DB, plan.id);
@@ -442,7 +446,24 @@ export async function setReminders(ctx, req, id) {
   const bodyJson = JSON.stringify({ ...body, reminders: { ...r, changedAt: t } });
   await db.setPlanBody(ctx.env.DB, plan.id, bodyJson, t);
   log('reminders', { plan: plan.id, at: r.at.join(','), who: r.who });
-  return json({ reminders: await reminderView(ctx.env, { ...plan, body: bodyJson }, ctx.members, ctx.tz) });
+  const optedOut = (await db.getResponses(ctx.env.DB, plan.id)).filter((x) => x.no_remind).map((x) => x.member_id);
+  return json({ reminders: await reminderView(ctx.env, { ...plan, body: bodyJson, optedOut }, ctx.members, ctx.tz) });
+}
+
+/**
+ * "Ei muistutusta minulle": the answering member skips this plan's reminders, for themselves only
+ * (their response row). Reversible. Member-neutral: whoever answers the plan.
+ */
+export async function remindMe(ctx, req, id) {
+  const { plan, isCreator } = await loadPlan(ctx, id);
+  if (isCreator) throw new HttpError(403, 'forbidden');
+  if (!['open', 'confirmed'].includes(plan.state)) throw new HttpError(409, 'locked');
+  const { off } = await readJson(req, 256);
+  if (typeof off !== 'boolean') throw new HttpError(400, 'invalid', { field: 'off' });
+  if ((await db.setNoRemind(ctx.env.DB, plan.id, ctx.me.id, off)) == null) throw new HttpError(404, 'not_found');
+  log('remind_me', { plan: plan.id, member: ctx.me.id, off });
+  const optedOut = (await db.getResponses(ctx.env.DB, plan.id)).filter((x) => x.no_remind).map((x) => x.member_id);
+  return json({ myReminders: myReminderView(ctx.env, { ...plan, optedOut }, ctx.members, ctx.me.id, ctx.tz) });
 }
 
 export async function cancel(ctx, req, id) {

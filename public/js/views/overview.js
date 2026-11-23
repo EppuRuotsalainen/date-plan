@@ -148,7 +148,8 @@ export async function renderOverview(root) {
   }
 }
 
-async function settings(t) {
+/** ⚙ Asetukset (also opened from a plan's reminder line). Resolves when it closes. */
+export async function settings(t) {
   const langSeg = h('div', { class: 'seg', role: 'group', 'aria-label': t('set.language') },
     ['fi', 'en'].map((l) => h('button', {
       type: 'button', class: 'seg-btn', 'aria-pressed': String(app.lang === l),
