@@ -93,6 +93,30 @@ P.sauna = await make(INV('sa', 'Saunailta la?', 'Lämmitän saunan seitsemäksi.
 await api(SAM, 'POST', `/api/plans/${P.sauna}/send`, { answers: { q1: { reply: 'r1' } } });
 P.kahvi = await make(INV('ka', 'Kahville tiistaina?', 'Uusi paahtimo avautui Kallioon.', { date: '2026-11-24', start: '16:30', place: 'Kallio', link: 'https://example.com/paahtimo' }, [['Lähden!', 'yes'], ['Lähden, jos ehdin', 'maybe'], ['En tällä kertaa', 'no']]));
 P.keikkaDraft = await make(INV('kd', 'Keikalle joulukuussa?', 'Liput myynnissä perjantaina.', { date: '2026-12-12', start: '20:00', end: '23:30', place: 'Tavastia', link: 'https://www.tavastiaklubi.fi' }, BASIC, { autoConfirm: false }), { publish: false });
+// her own suggestions: all "no" to my times, two times of her own + an own activity
+P.peli = await make({ lang: 'fi', title: 'Lautapeli-ilta?', body: { note: '', answerBy: '', questions: [
+  { id: 't', kind: 'time', allowOther: true, options: [T('a', '2026-12-03', '18:00'), T('b', '2026-12-04', '18:00')] },
+  { id: 'q', kind: 'choice', role: 'activity', allowOther: true, options: [O('p1', 'Meillä'), O('p2', 'Lautapelikahvila', { place: 'Kallio' })] }] } });
+await api(SAM, 'POST', `/api/plans/${P.peli}/send`, { answers: {
+  t: { slots: { a: 'no', b: 'no' }, sug: [T('hs1', '2026-12-05', '17:00'), T('hs2', '2026-12-06', '14:00', { end: '18:00' })], other: 'Viikolla on kiirettä, viikonloppu käy.' },
+  q: { own: [O('ho1', 'Pakohuone', { place: 'Kamppi', link: 'https://example.com/pakohuone' })] } } });
+// all "no", nothing suggested: nothing to lock in
+P.uinti = await make({ lang: 'fi', title: 'Uimaan?', body: { note: '', answerBy: '', questions: [
+  { id: 't', kind: 'time', options: [T('a', '2026-12-01', '17:00'), T('b', '2026-12-02', '17:00')] }] } });
+await api(SAM, 'POST', `/api/plans/${P.uinti}/send`, { answers: { t: { slots: { a: 'no', b: 'no' } } } });
+// an invite answered Maybe (asks before locking in)
+P.konsertti = await make(INV('ko', 'Konserttiin?', 'Sain kaksi lippua.', { date: '2026-12-10', start: '19:00', place: 'Musiikkitalo' }, BASIC, { autoConfirm: false }));
+await api(SAM, 'POST', `/api/plans/${P.konsertti}/send`, { answers: { q1: { reply: 'r2' } } });
+// closed ("Ei käynyt") and expired ("Vanhentunut")
+P.museo = await make({ lang: 'fi', title: 'Museoon?', body: { note: '', answerBy: '', questions: [{ id: 't', kind: 'time', options: [T('a', '2026-12-02', '12:00')] }] } });
+await api(SAM, 'POST', `/api/plans/${P.museo}/send`, { answers: { t: { slots: { a: 'no' } } } });
+await api(EPPU, 'POST', `/api/plans/${P.museo}/close`, {});
+P.luistelu = await make({ lang: 'fi', title: 'Luistelemaan', body: { note: '', answerBy: '', questions: [{ id: 't', kind: 'time', options: [T('a', '2026-12-01', '18:00')] }] } });
+d1(`UPDATE plans SET state = 'expired' WHERE id = '${P.luistelu}'`); // what the daily cron does once every time has passed
+// an invite that allows another time (the bot's "Ehdota muuta aikaa" opens the Mini App there)
+P.lounas = await make(INV('lo', 'Lounaalle ke?', '', { date: '2026-12-02', start: '11:30', place: 'Ravintola Savoy' }, BASIC));
+d1(`UPDATE plans SET body = json_set(body, '$.questions[0].allowOther', json('true')) WHERE id = '${P.lounas}'`);
+
 // public card link for the locked invite; a current Telegram invite for Sam (Settings shows its expiry)
 const CARD_URL = (await api(EPPU, 'POST', `/api/plans/${P.sauna}/card-link`, {})).url;
 await api(EPPU, 'POST', '/api/invites', { memberId: 'samSample01', replace: true });
@@ -200,6 +224,30 @@ for (const scheme of ['light', 'dark']) {
   await shoot('17-card-invite-hers');
   await open(EPPU, `&p=${P.joulu}`, '.datecard');
   await shoot('18-card-poll-mine');
+
+  // her own suggestions; nothing to lock in; asking before Maybe; closed
+  const toEl = (sel) => page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'start' }), sel);
+  await open(SAM, `&p=${P.peli}`, '.answer .suggest');
+  await toEl('.answer .suggest');
+  await page.screenshot({ path: n('23-her-suggestions') + '.png' });
+  await open(EPPU, `&p=${P.peli}`, '.creator .answers');
+  await toEl('.creator .answers');
+  await page.screenshot({ path: n('24-my-answers-suggestions') + '.png' });
+  await toEl('.lockin');
+  await page.screenshot({ path: n('25-lockin-suggestions') + '.png' });
+  await open(EPPU, `&p=${P.uinti}`, '.lockin');
+  await shoot('26-nothing-lockable', { full: false });
+  await page.locator('.lockin button', { hasText: 'Sulje suunnitelma' }).click();
+  await page.waitForSelector('dialog[open]');
+  await shoot('27-close-confirm', { full: false });
+  await open(EPPU, `&p=${P.konsertti}`, '.lockin');
+  await page.locator('.lockin button', { hasText: 'Lukitse' }).click();
+  await page.waitForSelector('dialog[open]');
+  await shoot('28-maybe-confirm', { full: false });
+  await open(EPPU, `&p=${P.museo}`, '.ended-card');
+  await shoot('29-closed-mine', { full: false });
+  await open(SAM, `&p=${P.museo}`, '.ended-card');
+  await shoot('30-closed-hers', { full: false });
   await ctx.close();
 
   // public read-only card (#c=…), opened in a browser with no member link
@@ -228,9 +276,9 @@ for (const scheme of ['light', 'dark']) {
   const tp = await tctx.newPage();
   tp.on('pageerror', (e) => errors.push(e.message));
   const hash = new URLSearchParams({ tgWebAppData: await initData({ id: 7001, first_name: 'Sam', language_code: 'fi' }), tgWebAppVersion: '8.0', tgWebAppPlatform: 'ios', tgWebAppThemeParams: JSON.stringify(TG_THEME[scheme]) }).toString();
-  for (const [name, id, sel] of [['19-miniapp-invite', P.leffaInv, '.reply-btn'], ['20-miniapp-poll', P.leffa, '.answer .slot']]) {
+  for (const [name, id, sel, extra = ''] of [['19-miniapp-invite', P.leffaInv, '.reply-btn'], ['20-miniapp-poll', P.leffa, '.answer .slot'], ['31-miniapp-suggest', P.lounas, '.suggest .sug-item', '&s=suggest']]) {
     await tp.goto('about:blank');
-    await tp.goto(`${BASE}/?tg=1&p=${id}#${hash}`);
+    await tp.goto(`${BASE}/?tg=1&p=${id}${extra}#${hash}`);
     await tp.waitForSelector(sel);
     await tp.waitForTimeout(350);
     await tp.screenshot({ path: `${OUT}${name}-${scheme}.png` });

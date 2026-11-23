@@ -35,7 +35,7 @@ export async function renderOverview(root) {
   function group(p) {
     const today = todayIn(app.tz);
     if (p.state === 'draft') return 'drafts';
-    if (p.state === 'cancelled') return 'past';
+    if (p.state === 'cancelled' || p.state === 'closed' || p.state === 'expired') return 'past';
     if (p.state === 'confirmed') return p.confirmed?.date >= today ? 'upcoming' : 'past';
     if (p.isCreator) return p.status === 'final' || p.status === 'updated' ? 'action' : 'open';
     return p.status === 'final' || p.status === 'updated' ? 'answered' : 'toAnswer';

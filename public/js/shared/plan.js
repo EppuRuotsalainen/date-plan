@@ -94,6 +94,24 @@ export function activityChoices(body, answers) {
   ];
 }
 
+/**
+ * Nothing to lock in: every one of the plan's times was answered "no" (an invite: a no-tagged
+ * button) and the responder suggested no time that is still ahead. Then the creator sees
+ * "Ehdota toista aikaa" / "Sulje suunnitelma" instead of the lock-in. Recomputed from the live
+ * answers, so a changed answer brings the lock-in back.
+ */
+export function nothingLockable(body, answers, opts) {
+  const all = timeChoices(body, answers, opts);
+  const mine = all.filter((c) => !c.suggested);
+  return mine.length > 0 && mine.every((c) => c.answer === 'no') && !all.some((c) => c.suggested && !c.past);
+}
+
+/** Every time (the plan's and the suggested ones) has started: the plan expires. No times: never. */
+export function allTimesPassed(body, answers, opts) {
+  const all = timeChoices(body, answers, opts);
+  return all.length > 0 && all.every((c) => c.past);
+}
+
 export function isAnswered(q, a) {
   if (!a) return false;
   if (a.other && a.other.trim()) return true;
@@ -166,7 +184,7 @@ export function normalizeLink(s) {
 /** Overview status derived from plan state + the answerer's response. */
 export function derivedStatus(state, responseStatus, hasAnswers, ready = false) {
   if (state === 'draft') return ready ? 'ready' : 'draft';
-  if (state === 'confirmed' || state === 'cancelled') return state;
+  if (state === 'confirmed' || state === 'cancelled' || state === 'closed' || state === 'expired') return state;
   if (responseStatus === 'final' || responseStatus === 'updated') return responseStatus;
   return hasAnswers ? 'in_progress' : 'waiting';
 }

@@ -33,8 +33,8 @@ function defaultDraft(lang, tz, tp) {
   };
 }
 
-/** existing: plan from the API (edit) or null (new). template: plan to duplicate. */
-export async function renderBuilder(root, existing, template = null) {
+/** existing: plan from the API (edit) or null (new). template: plan to duplicate (retime: with its time cleared). */
+export async function renderBuilder(root, existing, template = null, { retime = false } = {}) {
   const t = await tFor(app.lang);              // builder chrome in my language
   let tp = await tFor(existing?.lang || template?.lang || app.lang); // content defaults in plan language
 
@@ -46,6 +46,12 @@ export async function renderBuilder(root, existing, template = null) {
     : template
       ? { lang: template.lang, title: template.title, body: { ...structuredClone(template.body), answerBy: '' } }
       : defaultDraft(app.lang, app.tz, tp);
+  if (template) {
+    delete draft.body.shareVer; // a copy gets its own public card link
+    // "Ehdota toista aikaa": same plan, the time cleared (an invite keeps its one, empty, time)
+    const tq = retime && draft.body.questions.find((q) => q.kind === 'time');
+    if (tq) tq.options = [{ id: newId(), date: '', start: '' }];
+  }
   // Invites made before shared place/link kept them on their one time: lift them to the plan.
   if (isInvite(draft.body)) {
     const o = draft.body.questions[0]?.options[0];

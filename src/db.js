@@ -115,6 +115,21 @@ export const bumpShareVer = (DB, id, now) =>
      WHERE id = ?1 RETURNING json_extract(body, '$.shareVer') AS v`,
   ).bind(id, now).first('v');
 
+/** "Sulje suunnitelma" (Ei käynyt) or the daily expiry (Vanhentunut): only an open plan; returns the id or null. */
+export const endPlan = (DB, id, state, now) =>
+  DB.prepare(`UPDATE plans SET state = ?2, updated_at = ?3 WHERE id = ?1 AND state = 'open' RETURNING id`).bind(id, state, now).first('id');
+
+/** Open plans with the answers of the member who isn't the creator (for the daily expiry). */
+export async function openPlansWithAnswers(DB) {
+  const { results } = await DB.prepare(
+    `SELECT p.id, p.body, pr.tz AS tz, r.answers AS answers
+       FROM plans p JOIN pairs pr ON pr.id = p.pair_id
+       LEFT JOIN responses r ON r.plan_id = p.id AND r.member_id != p.creator_id
+      WHERE p.state = 'open'`,
+  ).all();
+  return results;
+}
+
 export const cancelPlan = (DB, id, now) =>
   DB.prepare(
     `UPDATE plans SET state = 'cancelled', confirm_seq = confirm_seq + 1, updated_at = ?2

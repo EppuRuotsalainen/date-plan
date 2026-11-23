@@ -30,6 +30,7 @@ const ROUTES = [
   ['POST', `/api/plans/${PID}/send`, plans.send],
   ['POST', `/api/plans/${PID}/confirm`, plans.confirm],
   ['POST', `/api/plans/${PID}/cancel`, plans.cancel],
+  ['POST', `/api/plans/${PID}/close`, plans.close],
   ['POST', `/api/plans/${PID}/ics-to-chat`, tgRoutes.icsToChat],
   ['POST', '/api/invites', tgRoutes.createInvite],
 ].map(([method, path, handler]) => [method, new RegExp(`^${path}$`), handler]);

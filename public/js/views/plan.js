@@ -3,7 +3,7 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink } from 
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS, suggestedTimes, ownOptions, timeChoices, activityChoices, isPastSlot } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS, suggestedTimes, ownOptions, timeChoices, activityChoices, isPastSlot, nothingLockable } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
 import { calendarButtons } from '../calendar.js';
 import { richBlocks } from '../rich.js';
@@ -34,6 +34,10 @@ export async function renderPlan(root, data) {
       onCleanup(v.dispose);
       return;
     }
+    if (isEnded(plan)) { // "Ei käynyt" / "Vanhentunut": nothing to answer any more
+      root.replaceChildren(h('main', { class: 'page' }, topBar(tp, '', true), planHead(tp, data.status, plan.title), endedCard(tp, plan)));
+      return;
+    }
     root.replaceChildren(h('main', { class: 'page' },
       topBar(tp, plan.title, true),
       dateCard({ t: tp, plan, partnerName: data.creatorName, actions: cardActions(tp, plan, data.creatorName, false, [], data.icsUrl) })));
@@ -57,6 +61,18 @@ function topBar(t, title, showBack = true, extra = null) {
     showBack ? navBack(t) : h('span', { class: 'topbar-spacer' }),
     h('span', { class: 'topbar-title' }, title),
     extra || h('span', { class: 'topbar-spacer' }));
+}
+
+// ---------------- ended plans ----------------
+
+/** Closed ("Ei käynyt", by me) or expired ("Vanhentunut", by the daily cron): no lock-in, no answering. */
+const isEnded = (plan) => plan.state === 'closed' || plan.state === 'expired';
+const planHead = (t, status, title) => h('div', { class: 'plan-head' },
+  h('span', { class: `pill pill-${status}` }, t('status.' + status)), h('h1', { class: 'plan-title' }, title));
+function endedCard(t, plan, actions = null) {
+  return h('section', { class: 'card ended-card' },
+    h('p', {}, t(plan.state === 'closed' ? 'd.closedLine' : 'd.expiredLine')),
+    actions && h('div', { class: 'row-actions' }, actions));
 }
 
 // ---------------- date card ----------------
@@ -190,6 +206,8 @@ function creatorView(root, initial, t) {
           plan.state === 'confirmed' && h('button', { type: 'button', class: 'btn ghost danger-text', onclick: () => cancelDate(plan) }, t('c.cancelDate')),
         ], data.icsUrl),
       }));
+    } else if (isEnded(plan)) {
+      children.push(endedCard(t, plan, retimeButton(plan, 'btn')));
     } else if (plan.state === 'draft') {
       children.push(
         h('p', { class: 'hint-box' }, t(plan.ready ? 'c.readyHint' : 'c.draftHint', { name: partner })),
@@ -342,6 +360,15 @@ function creatorView(root, initial, t) {
     const sec = h('section', { class: 'card lockin', 'aria-labelledby': 'lockin-h' }, h('h2', { id: 'lockin-h' }, t(rescheduling ? 'c.reschedule' : 'c.lockin')));
     if (!enabled) { sec.append(h('p', { class: 'muted' }, t('c.lockinWait', { name: partner }))); return sec; }
     if (!tq) { sec.append(h('p', { class: 'muted' }, t('c.noTimes'))); return sec; }
+    // every time "no" and nothing (still ahead) suggested by her: a new time, or close it
+    if (!rescheduling && plan.state === 'open' && nothingLockable(body, answers, { tz: app.tz })) {
+      sec.append(
+        h('p', { class: 'muted' }, t('c.nothingLockable', { name: partner })),
+        h('div', { class: 'row-actions' },
+          retimeButton(plan, 'btn primary'),
+          h('button', { type: 'button', class: 'btn ghost', onclick: () => closePlan(plan) }, t('c.closePlan'))));
+      return sec;
+    }
 
     // my times (with her answer) and the times she suggested; her suggestions that have passed aren't offered
     const slots = timeChoices(body, answers, { tz: app.tz }).filter((s) => !(s.suggested && s.past))
@@ -436,6 +463,12 @@ function creatorView(root, initial, t) {
 
   async function doConfirm(plan, btn) {
     if (!lock.timeId) { toast(t('c.pickTimeFirst')); return; }
+    // her answer to the chosen time was Maybe or No: ask first ("Sam vastasi Ehkä. Lukitaanko silti?")
+    if (plan.state === 'open') {
+      const answer = timeChoices(plan.body, data.responses?.[0]?.answers || {}, { tz: app.tz }).find((s) => s.id === lock.timeId)?.answer;
+      if ((answer === 'maybe' || answer === 'no')
+        && !(await confirmDialog(t, { title: t(answer === 'maybe' ? 'c.confirmMaybe' : 'c.confirmNo', { name: partner }), ok: t('c.confirm') }))) return;
+    }
     btn.disabled = true;
     try {
       const body = { timeId: lock.timeId, note: lock.note };
@@ -456,6 +489,23 @@ function creatorView(root, initial, t) {
       toast(errorText(t, e));
       btn.disabled = false;
     }
+  }
+
+  /** "Ehdota toista aikaa": the same plan as a new draft, its time cleared, in the builder. */
+  function retimeButton(plan, cls) {
+    return h('button', { type: 'button', class: cls, onclick: () => go({ p: 'new', from: plan.id, retime: '1' }) }, icon('calendar'), t('c.retime'));
+  }
+
+  /** "Sulje suunnitelma" → "Ei käynyt" (Menneet ja perutut). Nothing is sent to her. */
+  async function closePlan(plan) {
+    if (!(await confirmDialog(t, { title: t('c.closeConfirm', { title: plan.title }), body: t('c.closeConfirmBody'), ok: t('c.closePlan') }))) return;
+    try {
+      const r = await api('POST', `/api/plans/${plan.id}/close`, {});
+      data = { ...data, plan: r.plan, status: 'closed' };
+      render();
+      scrollTo(0, 0);
+      toast(t('c.closedToast'));
+    } catch (e) { toast(errorText(t, e)); }
   }
 
   async function cancelDate(plan) {

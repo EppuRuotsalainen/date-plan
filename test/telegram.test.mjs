@@ -529,6 +529,21 @@ test('another time allowed: "Ehdota muuta aikaa" opens the Mini App there; my no
   assert.match(notice, /\n💡 Sam ehdotti: Keilailu · 📍 Tapiola$/);
 });
 
+test('"Sulje suunnitelma": nothing is sent to her; her old buttons say it can\'t be answered any more', async () => {
+  await reset();
+  const id = await publish(quickPlan);
+  await tap(SAM_TG, `v:${id}:n`);
+  await reset();
+  const c = await call('POST', `/api/plans/${id}/close`, { token: EPPU, body: {} });
+  assert.equal(c.status, 200);
+  assert.equal((await calls()).length, 0, 'no message to anyone');
+  await tap(SAM_TG, `v:${id}:y`);
+  const cs = await calls();
+  assert.ok(cs.find((x) => x.method === 'answerCallbackQuery' && x.body.text === 'Tähän ei voi enää vastata.'));
+  assert.equal(toMe(cs).length, 0);
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.plan.state, 'closed');
+});
+
 test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, same .ics event with higher SEQUENCE', async () => {
   // inviteId was auto-confirmed above (seq 1): pe 4.12. 18.00–21.00, Tennispalatsi
   const moved = { date: '2026-12-11', start: '19:00', end: '22:00', place: 'Maxim', link: 'https://example.com/uusi' };

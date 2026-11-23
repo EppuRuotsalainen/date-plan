@@ -398,6 +398,18 @@ async function lockIn(env, origin, exec, { plan, members, confirmed, slot, tz, o
   return updated;
 }
 
+/**
+ * "Sulje suunnitelma": an open plan that didn't work out → "Ei käynyt" (Menneet ja perutut).
+ * Nothing is sent to her; her old Telegram buttons answer "Tähän ei voi enää vastata."
+ */
+export async function close(ctx, req, id) {
+  const { plan, isCreator } = await loadPlan(ctx, id);
+  requireCreator(isCreator);
+  if (!(await db.endPlan(ctx.env.DB, plan.id, 'closed', now()))) throw new HttpError(409, 'not_open');
+  log('close', { plan: plan.id });
+  return json({ plan: planOut({ ...plan, state: 'closed' }) });
+}
+
 export async function cancel(ctx, req, id) {
   const { plan, isCreator } = await loadPlan(ctx, id);
   requireCreator(isCreator);

@@ -131,3 +131,101 @@ test('my side: her suggestions marked "Sam ehdotti" in the answers and offered i
   assert.match(acts[0], /Keilailu\s+Sam ehdotti/);
   assert.ok(!/💡/.test(await page.locator('main').innerText()), 'no emoji in the web UI');
 });
+
+// ---------- B: lock-in when she says no ----------
+const send = (id, answers) => api('POST', `/api/plans/${id}/send`, SAM, { answers });
+const dlg = () => page.locator('dialog[open]');
+
+test('all "no", nothing suggested: no lock-in, "Ehdota toista aikaa" + "Sulje suunnitelma"; her change brings it back', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await publish(poll(), 'Ei käy?');
+  await send(id, { t1: { slots: { s1: 'no', s2: 'no' } } });
+  await open(EPPU, id);
+  const lockin = page.locator('.lockin');
+  await lockin.waitFor();
+  assert.match(await lockin.innerText(), /Sam ei päässyt ehdotettuihin aikoihin eikä ehdottanut omaa\./);
+  assert.equal(await lockin.locator('input[type="radio"]').count(), 0, 'nothing to pick');
+  assert.ok(await lockin.getByRole('button', { name: 'Ehdota toista aikaa' }).isVisible());
+  assert.ok(await lockin.getByRole('button', { name: 'Sulje suunnitelma' }).isVisible());
+
+  // she changes her answer before I close it → the lock-in is back
+  await send(id, { t1: { slots: { s1: 'no', s2: 'maybe' } } });
+  await open(EPPU, id);
+  await lockin.waitFor();
+  assert.equal(await lockin.locator('input[type="radio"]').count() > 0, true, 'lock-in again');
+  // …and her suggestion alone is enough too
+  await send(id, { t1: { slots: { s1: 'no', s2: 'no' }, sug: [{ id: 'hs9', date: day(8), start: '17:00' }] } });
+  await open(EPPU, id);
+  await lockin.waitFor();
+  assert.match((await lockin.locator('.radio-card').first().innerText()), /klo 17\.00\s+Sam ehdotti/);
+});
+
+test('"Sulje suunnitelma": asks first, then "Ei käynyt" for both of us, under Menneet ja perutut', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await publish(poll(), 'Suljettava');
+  await send(id, { t1: { slots: { s1: 'no', s2: 'no' } } });
+  await open(EPPU, id);
+  await page.locator('.lockin').getByRole('button', { name: 'Sulje suunnitelma' }).click();
+  assert.match(await dlg().innerText(), /Suljetaanko ”Suljettava”\?[\s\S]*Menneet ja perutut tilalla Ei käynyt\. Viestiä ei lähetetä\./);
+  await dlg().getByRole('button', { name: 'Peruuta' }).click();
+  assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.state, 'open', 'cancel keeps it open');
+  await page.locator('.lockin').getByRole('button', { name: 'Sulje suunnitelma' }).click();
+  await dlg().getByRole('button', { name: 'Sulje suunnitelma' }).click();
+  await page.locator('.ended-card').waitFor();
+  assert.equal(await page.locator('.plan-head .pill').innerText(), 'Ei käynyt');
+  assert.equal(await page.locator('.lockin').count(), 0);
+
+  await open(SAM, id);
+  await page.locator('.ended-card').waitFor();
+  assert.equal(await page.locator('.plan-head .pill').innerText(), 'Ei käynyt');
+  assert.match(await page.locator('.ended-card').innerText(), /Tälle ei löytynyt yhteistä aikaa\./);
+  assert.equal(await page.locator('.tri-btn').count(), 0, 'nothing to answer');
+
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/#k=${EPPU}`);
+  const past = page.locator('section', { has: page.getByRole('heading', { name: 'Menneet ja perutut' }) });
+  await past.waitFor();
+  assert.match(await past.locator('.plan-row', { hasText: 'Suljettava' }).innerText(), /Ei käynyt/);
+});
+
+test('Maybe asks before locking in; "no" times are marked and not preselected', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await publish(poll(), 'Ehkä?');
+  await send(id, { t1: { slots: { s1: 'no', s2: 'maybe' } } });
+  await open(EPPU, id);
+  const times = page.locator('.lockin fieldset').first().locator('.radio-card');
+  await times.first().waitFor();
+  assert.equal(await times.count(), 2);
+  assert.ok(await times.nth(0).locator('input').isChecked(), 'the maybe time first and preselected');
+  assert.equal(await times.nth(1).locator('.chip-no').count(), 1, 'the no time is marked…');
+  assert.equal(await times.nth(1).locator('input').isChecked(), false, '…and not preselected');
+
+  await page.locator('.lockin').getByRole('button', { name: 'Lukitse' }).click();
+  assert.equal(await dlg().locator('h2, .dlg-title, #dlg-title').first().innerText(), 'Sam vastasi Ehkä. Lukitaanko silti?');
+  await dlg().getByRole('button', { name: 'Peruuta' }).click();
+  assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.state, 'open');
+
+  await times.nth(1).click(); // the "no" time: asks too
+  await page.locator('.lockin').getByRole('button', { name: 'Lukitse' }).click();
+  assert.match(await dlg().innerText(), /Sam vastasi Ei tähän aikaan\. Lukitaanko silti\?/);
+  await dlg().getByRole('button', { name: 'Lukitse' }).click();
+  await page.locator('.datecard').waitFor();
+  assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.confirmed.timeId, 's1');
+});
+
+test('"Ehdota toista aikaa" opens the same plan as a new draft with the time cleared', async (t) => {
+  if (skip) return t.skip(skip);
+  const inv = { type: 'invite', autoConfirm: true, note: 'Dune 3', answerBy: '', place: 'Tennari', questions: [
+    { id: 'q1', kind: 'time', allowOther: true, options: [{ id: 'mine1', date: day(2), start: '18:00' }],
+      replies: [{ id: 'ry', label: 'Joo', tag: 'yes' }, { id: 'rn', label: 'Ei käy', tag: 'no' }] }] };
+  const id = await publish(inv, 'Leffaan?');
+  await send(id, { q1: { reply: 'rn' } });
+  await open(EPPU, id);
+  await page.locator('.lockin').getByRole('button', { name: 'Ehdota toista aikaa' }).click();
+  await page.locator('.builder').waitFor();
+  assert.match(page.url(), /p=new&from=\w+&retime=1/);
+  assert.equal(await page.locator('.builder .input-title').inputValue(), 'Leffaan?');
+  assert.equal(await page.locator('.builder input[type="date"]').first().inputValue(), '', 'the time is cleared');
+  assert.equal(await page.locator('.builder .slot-caption').first().innerText(), '—');
+  assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.state, 'open', 'the original stays as it was');
+});

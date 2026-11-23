@@ -146,3 +146,52 @@ test('invite: "no" + her suggested time → lock in her time; a later reschedule
   assert.equal(m.status, 200, JSON.stringify(m.data));
   assert.deepEqual(m.data.plan.body.questions[0].options.map((o) => [o.id, o.date, o.start]), [['mine1', day(4), '19:00']]);
 });
+
+// ---------- B: when she says no — close ("Ei käynyt") and expiry ("Vanhentunut") ----------
+
+test('close: only my open plan; "Ei käynyt" in the list; she can no longer answer; no lock-in after', async () => {
+  const id = await publish(poll(), 'Ei käy?');
+  assert.equal((await send(id, { t1: { slots: { s1: 'no', s2: 'no' } } })).status, 200);
+  assert.equal((await call('POST', `/api/plans/${id}/close`, { token: SAM, body: {} })).status, 403, 'only the creator');
+  const c = await call('POST', `/api/plans/${id}/close`, { token: EPPU, body: {} });
+  assert.equal(c.status, 200);
+  assert.equal(c.data.plan.state, 'closed');
+  assert.equal((await call('POST', `/api/plans/${id}/close`, { token: EPPU, body: {} })).status, 409, 'only an open plan');
+  const mine = (await call('GET', '/api/plans', { token: EPPU })).data.plans.find((p) => p.id === id);
+  const hers = (await call('GET', '/api/plans', { token: SAM })).data.plans.find((p) => p.id === id);
+  assert.deepEqual([mine.state, mine.status, hers.status], ['closed', 'closed', 'closed']);
+  assert.equal((await save(id, { t1: { slots: { s1: 'yes' } } })).status, 409, 'she can no longer answer');
+  assert.equal((await call('POST', `/api/plans/${id}/confirm`, { token: EPPU, body: { timeId: 's1' } })).status, 409, 'no lock-in');
+  assert.equal((await call('PUT', `/api/plans/${id}`, { token: EPPU, body: { lang: 'fi', title: 'x', body: poll(), rev: 2 } })).status, 409, 'no edits');
+
+  const draft = await call('POST', '/api/plans', { token: EPPU, body: { lang: 'fi', title: 'Luonnos', body: poll() } });
+  assert.equal((await call('POST', `/api/plans/${draft.data.plan.id}/close`, { token: EPPU, body: {} })).status, 409, 'not a draft');
+});
+
+test('daily cron: expires open plans whose times (mine and hers) have all started; nothing else', async () => {
+  const pastPoll = () => ({ note: '', answerBy: '', questions: [
+    { id: 't1', kind: 'time', allowOther: true, options: [{ id: 's1', date: day(-2), start: '18:00' }] }] });
+  const allPast = await publish(pastPoll(), 'Kaikki ohi');
+  const herAhead = await publish(pastPoll(), 'Ehdotus edessä');
+  const herPast = await publish(pastPoll(), 'Ehdotuskin ohi');
+  const ahead = await publish(poll(), 'Tulossa');
+  const noTimes = await publish({ note: '', answerBy: '', questions: [{ id: 'c1', kind: 'choice', options: [{ id: 'f1', label: 'Pizza' }] }] }, 'Ei aikoja');
+  const draft = (await call('POST', '/api/plans', { token: EPPU, body: { lang: 'fi', title: 'Luonnos', body: pastPoll() } })).data.plan.id;
+  const locked = await publish(pastPoll(), 'Sovittu jo');
+  await send(locked, { t1: { slots: { s1: 'yes' } } });
+  await call('POST', `/api/plans/${locked}/confirm`, { token: EPPU, body: { timeId: 's1' } });
+  // her suggestions (stored directly: the API refuses new times in the past)
+  const setSug = (id, date) => d1(`INSERT OR REPLACE INTO responses (plan_id, member_id, answers, status, updated_at)
+    VALUES ('${id}', 'sugTestSam', '${JSON.stringify({ t1: { slots: { s1: 'no' }, sug: [{ id: 'hx1', date, start: '18:00' }] } })}', 'final', 0)`);
+  setSug(herAhead, day(2));
+  setSug(herPast, day(-1));
+
+  await fetch(BASE + '/__scheduled?cron=' + encodeURIComponent('0 5 * * *'));
+  const state = async (id) => (await call('GET', `/api/plans/${id}`, { token: EPPU })).data.plan.state;
+  assert.deepEqual(
+    [await state(allPast), await state(herPast), await state(herAhead), await state(ahead), await state(noTimes), await state(draft), await state(locked)],
+    ['expired', 'expired', 'open', 'open', 'open', 'draft', 'confirmed']);
+  const row = (await call('GET', '/api/plans', { token: SAM })).data.plans.find((p) => p.id === allPast);
+  assert.equal(row.status, 'expired', 'her list: "Vanhentunut"');
+  assert.equal((await save(allPast, { t1: { slots: { s1: 'yes' } } })).status, 409);
+});

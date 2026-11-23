@@ -460,6 +460,60 @@ Use Eppu's builder (a new plan) in the Mini App, then once more in Safari or Chr
 
    ✔ Same behavior.
 
+## T. Her own suggestions
+
+As Eppu (web link), create a poll with two times (switch **Voi ehdottaa muuta aikaa** on) and an activity question with **Voi lisätä omia ehdotuksia** on, and send it. Then a second plan: an invite with **Lisäasetukset → Voi ehdottaa muuta aikaa** on.
+
+1. In the test bot, open the invite DM.
+
+   ✔ Below the answer buttons: **Ehdota muuta aikaa**, then **Avaa suunnitelma**.
+2. Tap **Ehdota muuta aikaa**.
+
+   ✔ The Mini App opens at "Joku muu aika?" with one empty time open (date, start, end).
+3. Pick a date and time, close the Mini App, open the invite again.
+
+   ✔ The time is still there. A time left without a date isn't kept.
+4. Tap **Ehdota aika** twice more.
+
+   ✔ Each new one starts the day after the previous; at 3 the button disappears. 🗑 removes one and the button comes back.
+5. Pick today with an hour that has passed.
+
+   ✔ "Tämä aika on jo mennyt. Valitse tuleva aika." under it; it isn't saved.
+6. Open the poll, answer "Ei" to both times, add a time of your own, write a **Lisätieto**, add an **Oma ehdotus** with a place, and send.
+
+   ✔ Eppu's notice: "💡 Sam ehdotti: …" with the time formatted, "Lisätieto: …", and "💡 Sam ehdotti: … · 📍 …".
+7. As Eppu, open the poll.
+
+   ✔ Answers: her time and option with a small speech icon and the chip **Sam ehdotti** (no 💡 in the app). Lock-in: her time first and preselected, your "Ei" times last with ✕, her option among the activities with the same chip.
+8. Lock in her time and option.
+
+   ✔ Same "🍻 Sovittu!" DM, calendar button and `.ics` as with your own; place and link are hers (or the plan's shared ones for a time).
+
+## U. Lock-in when she says no
+
+1. Send a poll with two times. In the test bot, answer "Ei" to both, suggest nothing, send. As Eppu, open it.
+
+   ✔ No time list. "Sam ei päässyt ehdotettuihin aikoihin eikä ehdottanut omaa." with **Ehdota toista aikaa** and **Sulje suunnitelma**.
+2. In the test bot, change one answer to "Ehkä". Wait ~20 s on Eppu's page (or reopen it).
+
+   ✔ The lock-in is back; the "Ehkä" time is preselected, the "Ei" time is marked ✕ and not selected.
+3. Tap **Lukitse**.
+
+   ✔ "Sam vastasi Ehkä. Lukitaanko silti?" **Peruuta** keeps it open. Select the "Ei" time and **Lukitse**: "Sam vastasi Ei tähän aikaan. Lukitaanko silti?"; **Peruuta**.
+4. Change the answer back to "Ei" for both. As Eppu, tap **Ehdota toista aikaa**.
+
+   ✔ The builder opens with the same title and description and an empty time (an invite: its one time empty). The original plan is unchanged.
+5. Go back to the plan and tap **Sulje suunnitelma**.
+
+   ✔ "Suljetaanko ”…”? Se siirtyy kohtaan Menneet ja perutut tilalla Ei käynyt. Viestiä ei lähetetä." **Sulje suunnitelma** → the plan shows **Ei käynyt** and "Tälle ei löytynyt yhteistä aikaa."; no message in the test bot.
+6. In the test bot, tap an old answer button of that plan.
+
+   ✔ "Tähän ei voi enää vastata."
+7. Both overviews.
+
+   ✔ The plan is under **Menneet ja perutut** with a neutral **Ei käynyt** badge. In the Mini App, opening it shows the same "Ei käynyt" card, nothing to answer.
+8. Expiry (once, optional): a plan whose times (and her suggestions) have all passed becomes **Vanhentunut** after the next 05:00 UTC run, with no messages.
+
 ## Wipe staging and start over
 
 ```bash

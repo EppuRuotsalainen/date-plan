@@ -2,6 +2,21 @@
 
 All notable changes. Dates are when the change reached production.
 
+## Unreleased
+
+### Answering
+- **Her own suggestions:** up to 3 times on the time question (the builder's date / start / end picker, plus an optional note) and up to 3 own options per choice question (label, place, link, note), where the plan allows another answer. Stored in her answers; older free-text answers still show.
+- Telegram: invites that allow another time get an **Ehdota muuta aikaa** button that opens the Mini App at that section.
+
+### Lock-in
+- Her suggested times and options are normal lock-in choices, marked "{name} ehdotti"; locking one in works like the proposer's own (DM, `.ics`, calendar, reschedule). Notices list them ("💡 Sam ehdotti: …").
+- Locking in a time she answered Maybe or No asks first; "no" times are marked and never preselected.
+- Nothing to lock in (no to every time, nothing suggested): **Ehdota toista aikaa** (new draft, time cleared) or **Sulje suunnitelma** ("Ei käynyt", nothing sent). Her changed answer brings the lock-in back.
+- Open plans whose times have all passed become "Vanhentunut" with the daily cron, without messages.
+
+### Internals
+- Shared time and option editors (`public/js/editors.js`) for the builder and her suggestions.
+
 ## [1.0.0] – 2026-11-23
 
 First tagged release: everything built so far.

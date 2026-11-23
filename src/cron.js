@@ -1,17 +1,20 @@
 // Cron Triggers (UTC):
 //   */2 * * * *  → delayed "updated" notifications (partial index: ~0 rows read when idle),
 //                  then the Healthchecks.io ping (HC_PING_URL, production only)
-//   0 5 * * *    → "answer by" reminders (07:00 Helsinki in winter, 08:00 in summer)
+//   0 5 * * *    → open plans whose times have all passed → "Vanhentunut" (no messages), then
+//                  "answer by" reminders (07:00 Helsinki in winter, 08:00 in summer)
 import * as db from './db.js';
 import { notify } from './notify/index.js';
 import { responseNotice, reminderNotice } from './messages.js';
 import { todayIn } from '../public/js/shared/fmt.js';
+import { allTimesPassed } from '../public/js/shared/plan.js';
+import { log } from './log.js';
 import { pingHealthcheck } from './healthcheck.js';
 
 export const DAILY_CRON = '0 5 * * *';
 
 export async function runCron(event, env) {
-  if (event.cron === DAILY_CRON) return answerByReminders(env);
+  if (event.cron === DAILY_CRON) { await expirePlans(env); return answerByReminders(env); }
   let sent;
   try {
     sent = await dueNotifications(env);
@@ -45,6 +48,22 @@ export async function dueNotifications(env, now = Date.now()) {
     sent++;
   }
   return sent;
+}
+
+/**
+ * Open plans whose times (mine and the ones she suggested) have all started without a lock-in
+ * → "Vanhentunut". No messages. A plan without times never expires.
+ */
+export async function expirePlans(env, now = Date.now()) {
+  const rows = await db.openPlansWithAnswers(env.DB);
+  let expired = 0;
+  for (const r of rows) {
+    let body, answers;
+    try { body = JSON.parse(r.body); answers = JSON.parse(r.answers || '{}'); } catch { continue; }
+    if (!allTimesPassed(body, answers, { tz: r.tz || env.TZ || 'Europe/Helsinki', now })) continue;
+    if (await db.endPlan(env.DB, r.id, 'expired', now)) { expired++; log('expire', { plan: r.id }); }
+  }
+  return expired;
 }
 
 export async function answerByReminders(env, now = Date.now()) {

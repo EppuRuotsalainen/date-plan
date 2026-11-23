@@ -26,9 +26,11 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 **Answering**
 - In the browser (personal link), in the **Telegram Mini App**, or straight from the chat (invite buttons).
 - A progress line ("Vastaamatta: 2 aikaa ja 1 kysymys", tap to jump), a check before sending with gaps, and autosave on every tap. Edits after sending notify the proposer once, a couple of minutes later.
+- **Her own suggestions** where the plan allows another answer: up to 3 times ("Joku muu aika?", the same date / start / end picker as the builder) with an optional note, and up to 3 own options per question ("Oma ehdotus", label plus place, link and note). They are stored in her answers, shown to the proposer as "{name} ehdotti" and listed in notices ("💡 Sam ehdotti: la 6.12. klo 18.00"). An invite that allows another time gets an **Ehdota muuta aikaa** button in Telegram that opens the Mini App there.
 
 **Lock-in and calendar**
-- The proposer locks in a time (and activity and note); she gets "🍻 Sovittu!" in Telegram. Rescheduling and cancelling update the same calendar event.
+- The proposer locks in a time (and activity and note), one of theirs or one she suggested; she gets "🍻 Sovittu!" in Telegram. Rescheduling and cancelling update the same calendar event.
+- Locking in a time she answered Maybe or No asks first. When she said no to every time and suggested none, the lock-in is replaced by **Ehdota toista aikaa** (the plan as a new draft, time cleared) and **Sulje suunnitelma** ("Ei käynyt", nothing sent). Open plans whose times have all passed become "Vanhentunut" with the daily cron.
 - **Add to calendar:** the Worker serves the `.ics` file (`/ics/<token>.ics`), so phones show their own add-event view; Android gets a Google Calendar link; links handed over by Telegram go through a static landing page (`/cal`).
 - **Public card links** share a read-only "Sovittu!" card with anyone, revocable, without names, notes or answers.
 
@@ -80,7 +82,7 @@ flowchart LR
 
 - **Static assets** (the app shell, `/cal`, icons, i18n) are served by Cloudflare directly and never invoke the Worker. Only `/api/*`, `/ics/*` and `/tg/webhook` reach it.
 - **The Worker** checks every credential (HMAC link token, Telegram `initData`, card/calendar token, webhook secret) before touching D1, then reads or writes a few rows.
-- **Cron:** every 2 minutes delivers delayed "updated" notices and pings Healthchecks; at 05:00 UTC it sends "answer by" reminders.
+- **Cron:** every 2 minutes delivers delayed "updated" notices and pings Healthchecks; at 05:00 UTC it marks open plans whose times have all passed as "Vanhentunut" (no messages) and sends "answer by" reminders.
 - **Telegram:** the Worker calls the Bot API to send and edit messages; Telegram calls the webhook for `/start`, `/stop`, invite codes and button taps.
 
 ## Layout

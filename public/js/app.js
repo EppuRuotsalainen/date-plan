@@ -1,7 +1,7 @@
 // Boot + hash router.
 //   #k=<token>               overview
 //   #k=<token>&p=<planId>    plan (answer form / live answers / date card)
-//   #k=…&p=new[&from=<id>]   builder (new / duplicate)
+//   #k=…&p=new[&from=<id>[&retime=1]]   builder (new / duplicate / "Ehdota toista aikaa": time cleared)
 //   #k=…&p=<id>&v=edit       builder (edit)
 //   #c=<card token>          public read-only "Sovittu!" card (no member identity)
 // Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
@@ -67,7 +67,7 @@ async function route() {
       const from = hp.get('from');
       const template = from ? (await api('GET', `/api/plans/${from}`)).plan : null;
       if (my !== routing) return;
-      return renderBuilder(root, null, template);
+      return renderBuilder(root, null, template, { retime: hp.get('retime') === '1' });
     }
     if (p) {
       const data = await api('GET', `/api/plans/${encodeURIComponent(p)}`);

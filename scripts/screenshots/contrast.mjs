@@ -21,6 +21,9 @@ const screens = [
   ['my-view-invite', E, `&p=${id('Leffaan perjantaina?')}`], ['my-view+lockin', E, `&p=${id('Perjantai-ilta?')}`],
   ['card-invite-mine', E, `&p=${id('Saunailta la?')}`], ['card-invite-hers', A, `&p=${id('Saunailta la?')}`],
   ['date-card-mine', E, `&p=${id('Joulumarkkinoille')}`], ['cancelled', E, `&p=${id('Keilailua?')}`],
+  ['her-suggestions', A, `&p=${id('Lautapeli-ilta?')}`], ['my-suggestions', E, `&p=${id('Lautapeli-ilta?')}`],
+  ['nothing-lockable', E, `&p=${id('Uimaan?')}`], ['closed-mine', E, `&p=${id('Museoon?')}`], ['closed-hers', A, `&p=${id('Museoon?')}`],
+  ['expired', E, `&p=${id('Luistelemaan')}`],
 ];
 const b = await chromium.launch();
 let total = 0;
