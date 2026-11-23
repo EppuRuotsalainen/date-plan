@@ -1,0 +1,55 @@
+# Runs the whole test suite (npm test) against a local Worker: wrangler dev with a local D1
+# database, throwaway secrets and the mock Telegram API. No deploy step, no Cloudflare account.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' # Playwright is only for the screenshot script
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - name: Throwaway local secrets (.dev.vars)
+        run: |
+          {
+            echo "APP_URL=http://localhost:8787"
+            echo "TG_API_BASE=http://127.0.0.1:8789"
+            echo "TG_CHAT_ID=1001"
+            echo "TG_WEBHOOK_SECRET=$(openssl rand -hex 24)"
+            echo "TOKEN_SECRET=$(openssl rand -hex 32)"
+          } > .dev.vars
+
+      - name: Local database and the test pair
+        run: |
+          npx wrangler d1 migrations apply dates --local
+          node scripts/setup.mjs init --local > /dev/null
+
+      - name: Start the mock Telegram API and the Worker
+        run: |
+          node test/mock-telegram.mjs > mock.log 2>&1 &
+          npx wrangler dev --test-scheduled --var TG_BOT_TOKEN:123456:fake-test-token --var BOT_USERNAME:dates_test_bot > dev.log 2>&1 &
+          for i in $(seq 120); do curl -sf -o /dev/null http://localhost:8787/ && exit 0; sleep 1; done
+          echo "wrangler dev did not start"; tail -50 dev.log; exit 1
+
+      - run: npm test
+
+      - name: Worker log (on failure)
+        if: failure()
+        run: tail -150 dev.log; tail -20 mock.log

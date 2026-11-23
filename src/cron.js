@@ -1,16 +1,26 @@
 // Cron Triggers (UTC):
-//   */2 * * * *  → delayed "updated" notifications (partial index: ~0 rows read when idle)
+//   */2 * * * *  → delayed "updated" notifications (partial index: ~0 rows read when idle),
+//                  then the Healthchecks.io ping (HC_PING_URL, production only)
 //   0 5 * * *    → "answer by" reminders (07:00 Helsinki in winter, 08:00 in summer)
 import * as db from './db.js';
 import { notify } from './notify/index.js';
 import { responseNotice, reminderNotice } from './messages.js';
 import { todayIn } from '../public/js/shared/fmt.js';
+import { pingHealthcheck } from './healthcheck.js';
 
 export const DAILY_CRON = '0 5 * * *';
 
 export async function runCron(event, env) {
   if (event.cron === DAILY_CRON) return answerByReminders(env);
-  return dueNotifications(env);
+  let sent;
+  try {
+    sent = await dueNotifications(env);
+  } catch (e) {
+    await pingHealthcheck(env, false); // report the failed run, then fail as before
+    throw e;
+  }
+  await pingHealthcheck(env, true);
+  return sent;
 }
 
 export async function dueNotifications(env, now = Date.now()) {

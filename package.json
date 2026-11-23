@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Tiny self-hosted date planner for two (Cloudflare Workers + D1, vanilla JS)",
+  "license": "MIT",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

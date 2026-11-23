@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes. Dates are when the change reached production.
+
+## [1.0.0] – 2026-11-23
+
+First tagged release: everything built so far.
+
+### Planning
+- Plans for two: the proposer creates, the other answers; roles are per plan.
+- **Invites** as the default plan type: one time, place and link, and the proposer's own answer buttons tagged yes / maybe / no, with presets; optional auto-confirm on a yes.
+- **Polls** with several times, activities and custom questions ("+ Lisää kysymys"); place and link once for all times, with per-time exceptions.
+- **Drafts:** saving and sending are separate; drafts can be marked ready and sent together; warnings for past dates and unreachable Telegram.
+- **Formatting** (Markdown subset) in descriptions, option notes and lock-in notes, with a toolbar, preview and keyboard shortcuts; safe rendering for the web, Telegram and calendar files.
+
+### Answering
+- Answer in the browser, in the Telegram Mini App, or with invite buttons in the chat; autosave on every tap.
+- Progress line ("Vastaamatta: 2 aikaa ja 1 kysymys"), highlight of open items, and a check before sending with gaps.
+- Repeat sends and later edits notify the proposer once ("päivitti vastauksensa", delayed "muutti vastauksiaan").
+
+### Lock-in and calendar
+- "Sovittu!" card; reschedule and cancel keep one calendar event (same UID, higher SEQUENCE).
+- Calendar files served by the Worker (`/ics/<token>.ics`) with per-device "Lisää kalenteriin" (iOS add-event view, Google Calendar on Android, a menu elsewhere) and the static `/cal` landing page for links opened from Telegram.
+- **Public card links**: read-only "Sovittu!" card for anyone, revocable, without names, notes or answers.
+
+### Telegram
+- Bot with one-time invites (latest one only, expiry shown, confirmation before moving a connection), plan / lock-in / reschedule / cancel DMs, Mini App, `/start` `/stop` `/help`.
+- Warm welcome; one neutral, rate-limited reply for non-members.
+- Notices to the proposer open the Mini App when connected (else a full-access link); every plan view has a way back.
+
+### Observability and operations
+- Delivery status per plan, blocked-bot detection (messages off, web link offered), and "Avattu" (first/last open, mutual "näki vastauksesi").
+- Privacy-safe structured Workers Logs; Healthchecks.io ping from the 2-minute cron.
+- Staging environment with its own Worker, database and test bot, plus a step-by-step test script.
+- Test suite (node:test) with a mock Telegram API, run by GitHub Actions; screenshot and contrast-check script.
+
+### Design
+- NEIPAlle? look: magenta and gold, beer-foam card, Bricolage Grotesque headings, light and dark (also following Telegram's theme), WCAG AA contrast.
+- Finnish and English throughout, neutral wording (not only dates), no spaced dashes in copy, hyphenation for long words.
+- Phone details: keyboard-safe bottom bars, compact send bar, toolbar above the keyboard.
+
+[1.0.0]: https://github.com/EppuRuotsalainen/date-plan/releases/tag/v1.0.0
