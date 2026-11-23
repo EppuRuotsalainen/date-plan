@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' # Playwright is only for the screenshot script
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v5
@@ -25,6 +24,17 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Headless Chromium for the browser test (test/paste.test.mjs), cached per Playwright version
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
+      - name: Headless Chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Throwaway local secrets (.dev.vars)
         run: |
