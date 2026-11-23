@@ -46,7 +46,17 @@ const inMin = (mins) => {
   return { date: todayIn(tz, ms), start: new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms) };
 };
 const reset = () => fetch(MOCK + '/__reset', { method: 'POST' });
-const cron = async () => { await fetch(BASE + '/__scheduled?cron=' + encodeURIComponent('*/2 * * * *')); await new Promise((r) => setTimeout(r, 900)); };
+/** Run the 2-minute cron and wait until it's done: the mock Telegram API got no new call for 1 s (at most 8 s). */
+const cron = async () => {
+  await fetch(BASE + '/__scheduled?cron=' + encodeURIComponent('*/2 * * * *'));
+  const t0 = Date.now();
+  let last = -1, since = t0;
+  while (Date.now() - t0 < 8000) {
+    await new Promise((r) => setTimeout(r, 250));
+    const n = (await (await fetch(MOCK + '/__calls')).json()).length;
+    if (n !== last) { last = n; since = Date.now(); } else if (Date.now() - since >= 1000 && Date.now() - t0 >= 1200) break;
+  }
+};
 const sent = async (chat) => (await (await fetch(MOCK + '/__calls')).json()).filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(chat));
 const earlier = (id, ms = 2 * 3600e3) => d1(`UPDATE plans SET confirmed_at = confirmed_at - ${ms} WHERE id = '${id}'`); // "locked in earlier"
 
