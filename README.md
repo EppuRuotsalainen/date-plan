@@ -42,6 +42,8 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 - Per plan: whether the Telegram message went through ("Lähetetty Telegramiin tänään klo 23.16" / "Ei mennyt perille"), and when she opened it ("Sam avasi suunnitelman …"); she sees when you opened her answer. A blocked bot turns her messages off and offers the web link instead.
 - Privacy-safe Workers Logs and a [Healthchecks.io](https://healthchecks.io) ping from the cron.
 
+Coming next: [ROADMAP.md](ROADMAP.md).
+
 ## Architecture
 
 ![NEIPAlle? architecture: browser and Telegram Mini App call one Cloudflare Worker (static assets, API, card, calendar files, Telegram webhook, cron) backed by D1, with Workers Logs and a Healthchecks.io ping](docs/neipalle-architecture.png)
@@ -293,6 +295,8 @@ Mini App sessions aren't tokens: they rely on the bot token and Telegram's signa
 **Abuse protection:** bodies capped at 16 KB (enforced while streaming); plans capped at 10 questions, 12 options and 14 times plus text limits (`public/js/shared/plan.js → LIMITS`); at most 300 plans per pair; Workers Rate Limiting at 120 requests a minute per member, 20 failed logins a minute per IP (invalid tokens never reach D1), per-IP limits on public card and calendar endpoints and 3 replies a minute to Telegram non-members. Enforcement is approximate (counters per Cloudflare location); the daily request cap is the hard backstop. Responses send `Referrer-Policy: no-referrer`, a strict CSP and `X-Robots-Tag: noindex`.
 
 ## Ready for v2
+
+What's planned, in order: [ROADMAP.md](ROADMAP.md). Already prepared in the code:
 
 - **Proposing back:** set `can_propose = 1` for her. Answers are stored per `(plan, member)`, and notices go to whoever created the plan.
 - **Swipe game:** tables `decks`, `cards`, `swipe_sessions`, with swipes as one JSON row per member per session; the same auth works in the Mini App.
