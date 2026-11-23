@@ -531,3 +531,21 @@ The wipe script only runs against an environment and database whose names contai
 npm run staging:migrate         # if there are new migrations
 npm run staging:deploy
 ```
+
+## Branches
+
+- **`staging`**: what is on staging. New work is committed here, deployed with `npm run staging:deploy` and pushed, so it lives on GitHub (and CI runs on it) before it reaches production.
+- **`master`**: only what is in production.
+
+After the phone test passes:
+
+```bash
+git switch master
+git merge --ff-only staging     # master catches up with staging, no merge commit
+npm run db:migrate:remote       # if there are new migrations (before the code)
+npm run deploy                  # production
+git push origin master
+git switch staging              # carry on there
+```
+
+If `--ff-only` refuses, `master` got a commit of its own (a hotfix): run `git switch staging && git merge master` first, test, then merge again.

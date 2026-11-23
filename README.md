@@ -227,7 +227,7 @@ The description (Kuvaus), option notes and the lock-in note accept a small Markd
 
 ## Staging
 
-A full copy for end-to-end testing: the `dates-staging` Worker and D1 database, its own secrets and a Telegram test bot; same code, deployed with `--env staging`. The flow for every change is **local tests → staging (phone test) → production**.
+A full copy for end-to-end testing: the `dates-staging` Worker and D1 database, its own secrets and a Telegram test bot; same code, deployed with `--env staging`. The flow for every change is **local tests → staging (phone test) → production**. Work happens on the `staging` branch; `master` is what's in production and catches up with a fast-forward merge after the phone test (see [docs/STAGING.md → Branches](docs/STAGING.md#branches)).
 
 ```bash
 npm run staging:migrate      # D1 migrations on staging
