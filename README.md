@@ -3,10 +3,10 @@
 [![tests](https://github.com/EppuRuotsalainen/date-plan/actions/workflows/test.yml/badge.svg)](https://github.com/EppuRuotsalainen/date-plan/actions/workflows/test.yml)
 ![neipalle-prod](https://healthchecks.io/b/2/12837428-4959-444f-bfa0-f4aa268494a2.svg)
 
-A tiny, free, self-hosted planner for two, with Telegram built in. One person proposes ("Leffaan perjantaina?"), the other answers with a tap, and the plan ends as a **"Sovittu!"** card with an **Add to calendar** button.
+A tiny, self-hosted planner for two, with Telegram built in. One person proposes ("Leffaan perjantaina?"), the other answers with a tap, and the plan ends as a **"Sovittu!"** card with an **Add to calendar** button.
 
 - **Stack:** one Cloudflare Worker (static assets + JSON API + Telegram webhook + cron), Cloudflare D1 (SQLite), and vanilla HTML/CSS/JS with no framework and no build step.
-- **Cost:** made for the Workers **Free** plan with no payment method. Limits fail closed and nothing is ever billed (see [Free-tier limits](#free-tier-limits)).
+- **Limits:** sized to stay well within Cloudflare's daily request and database limits, and fails closed if one is reached (see [Platform limits](#platform-limits)).
 - **Languages:** Finnish and English everywhere (UI, bot messages, notifications, calendar files). Strings live in `public/i18n/{fi,en}.json`.
 
 | Overview | Builder (invite) | Her view |
@@ -49,7 +49,7 @@ flowchart LR
     miniapp["Telegram Mini App<br/>(signed initData)"]
     chat["Telegram chat<br/>DMs and buttons"]
   end
-  assets["Static assets<br/>public/ (free, no Worker)"]
+  assets["Static assets<br/>public/ (served without the Worker)"]
   worker["Cloudflare Worker<br/>src/index.js"]
   d1[("D1 (SQLite)<br/>pairs, members, plans,<br/>responses, plan_views, …")]
   tgapi["Telegram Bot API"]
@@ -128,7 +128,7 @@ More in [SECURITY.md](SECURITY.md).
 
 ## First-time setup
 
-Requirements: **Node 22 LTS or newer** and a Cloudflare account (free). If your shell uses nvm, run `source ~/.nvm/nvm.sh` first.
+Requirements: **Node 22 LTS or newer** and a Cloudflare account. If your shell uses nvm, run `source ~/.nvm/nvm.sh` first.
 
 ```bash
 npm install
@@ -205,7 +205,7 @@ The description (Kuvaus), option notes and the lock-in note accept a small Markd
 
 - **Delivery per plan** (your plan view): "Lähetetty Telegramiin tänään klo 23.16", or "Ei mennyt perille…" / "Ei lähetetty Telegramiin…" next to the share-link button. If Telegram reports that she blocked the bot, her messages are turned off, Settings shows "Botti estetty: käytä verkkolinkkiä" and the send dialog offers the web link; her next `/start` clears it.
 - **"Avattu"**: the first and last time each member opened each plan (Mini App or web link), written at most every 5 minutes. You see "Sam avasi suunnitelman …" and "Avattu … / Ei vielä avattu"; she sees "Eppu näki vastauksesi …" once you've opened the plan after her answer.
-- **Workers Logs** (production and staging; Free plan: 200k events a day, kept 3 days, never billed): only our own JSON lines from `src/log.js`, with event types, plan/member ids and outcomes (`publish`, `dm`, `notify`, `send`, `save`, `confirm`, `open`, `tg_*`, `healthcheck`, `error`). Never URLs, tokens, plan text, answers or names; request logs are off because request paths can carry tokens. Read them in the dashboard (Workers → dates → Logs) or live with `npx wrangler tail`.
+- **Workers Logs** (production and staging, kept 3 days): only our own JSON lines from `src/log.js`, with event types, plan/member ids and outcomes (`publish`, `dm`, `notify`, `send`, `save`, `confirm`, `open`, `tg_*`, `healthcheck`, `error`). Never URLs, tokens, plan text, answers or names; request logs are off because request paths can carry tokens. Read them in the dashboard (Workers → dates → Logs) or live with `npx wrangler tail`.
 - **Healthchecks.io:** the 2-minute cron pings `HC_PING_URL` after delivering due notices (or `…/fail` if that failed), with a 5 s timeout; a failed ping never fails the cron, and without the secret nothing is sent. Suggested check: **period 2 minutes, grace 10 minutes** (Cloudflare can delay or skip a cron run now and then, and a deploy can briefly skip one).
 
 ## Notifications
@@ -228,7 +228,7 @@ npm run staging:telegram     # test bot token (hidden prompt), webhook, commands
 npm run staging:wipe         # delete all staging data (type "wipe"; refuses anything not named staging)
 ```
 
-Staging shares the account's free daily limits and uses 2 cron triggers (4 of the account's 5 in total). You play both roles: your Telegram is **Sam** on staging and you use Eppu's web link. The step-by-step test script is [docs/STAGING.md](docs/STAGING.md).
+Staging shares the account's daily limits and uses 2 cron triggers (4 of the account's 5 in total). You play both roles: your Telegram is **Sam** on staging and you use Eppu's web link. The step-by-step test script is [docs/STAGING.md](docs/STAGING.md).
 
 ## Local development and tests
 
@@ -266,19 +266,19 @@ npx wrangler deploy --env staging   # staging
 
 Mini App sessions aren't tokens: they rely on the bot token and Telegram's signature. See [SECURITY.md](SECURITY.md).
 
-## Free-tier limits
+## Platform limits
 
-| Resource | Free plan | What this app uses |
+| Resource | Limit | What this app uses |
 |---|---|---|
-| Worker requests | 100,000 / day | API calls only. Pages, JS, CSS, i18n and `/cal` are **static assets, free and unlimited**. The creator view polls every 20 s only while visible; the 2-minute cron runs about 720 times a day per environment. |
+| Worker requests | 100,000 / day | API calls only. Pages, JS, CSS, i18n and `/cal` are static assets, served without the Worker. The creator view polls every 20 s only while visible; the 2-minute cron runs about 720 times a day per environment. |
 | Worker CPU | 10 ms / request | HMAC checks and JSON take well under 1 ms. |
 | D1 reads | 5 M rows / day | A few rows per request; the idle cron reads ~0 rows thanks to partial indexes. |
 | D1 writes | 100 k rows / day | One row per autosave (debounced); "Avattu" at most one row per member and plan every 5 minutes. |
 | D1 storage | 5 GB | Kilobytes. |
 | Cron Triggers | 5 per account | 2 per environment, 4 in total. |
-| Workers Logs | 200 k events / day | A few lines per action; over the limit logs are dropped, never billed. |
+| Workers Logs | 200 k events / day | A few lines per action; over the limit, logs are dropped. |
 
-**When a limit is hit**, Cloudflare stops serving the Worker or D1 until the daily reset at 00:00 UTC: API calls fail, the app shows "The app is taking a break", static pages still load. There is no payment method, so **nothing can ever be billed**.
+**When a limit is hit**, Cloudflare stops serving the Worker or D1 until the daily reset at 00:00 UTC: API calls fail, the app shows "The app is taking a break", static pages still load.
 
 **Abuse protection:** bodies capped at 16 KB (enforced while streaming); plans capped at 10 questions, 12 options and 14 times plus text limits (`public/js/shared/plan.js → LIMITS`); at most 300 plans per pair; Workers Rate Limiting at 120 requests a minute per member, 20 failed logins a minute per IP (invalid tokens never reach D1), per-IP limits on public card and calendar endpoints and 3 replies a minute to Telegram non-members. Enforcement is approximate (counters per Cloudflare location); the daily request cap is the hard backstop. Responses send `Referrer-Policy: no-referrer`, a strict CSP and `X-Robots-Tag: noindex`.
 
