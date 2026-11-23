@@ -568,9 +568,9 @@ Your Telegram is Sam here; Eppu uses the web link (so Eppu's notices go to the s
 3. **Peru suunnitelma**.
 
    ✔ "Uusi aika:" disappears; "Peruttu:" stays, with **Poista kalenterista** and **Avaa suunnitelma**.
-4. **iOS check (decides whether the button stays):** before step 3, add the event to your calendar from "Lisää kalenteriin". After step 3, tap **Poista kalenterista**.
+4. Before step 3, add the event to your calendar from "Lisää kalenteriin". After step 3, tap **Poista kalenterista**.
 
-   ✔ Note what iOS does: removes the event, marks it cancelled, offers to add a copy, or nothing useful. Tell me; if it doesn't help, the button goes.
+   ✔ iOS marks the event as cancelled (checked on production, 23.11.2026; that's why the button stays).
 5. Send another plan, lock it in, then **⋯ → Poista** while its time is still ahead.
 
    ✔ The test bot gets "Peruttu:" (the event can still be removed from the calendar with its button); the other messages of the plan disappear; the plan is gone from both apps.
