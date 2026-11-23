@@ -56,13 +56,21 @@ async function published() {
 }
 
 test('per-member rate limit kicks in (429)', async () => {
+  await notAtMinuteEnd();
   const results = await Promise.all(Array.from({ length: 140 }, () => call('GET', '/api/me', { token: tokens.eppu })));
   assert.ok(results.some((r) => r.status === 429), 'expected at least one 429');
 });
 
+/** Local rate-limit windows are whole wall-clock minutes: start a burst early in one, so it isn't split. */
+async function notAtMinuteEnd(spareMs = 8000) {
+  const left = 60000 - (Date.now() % 60000);
+  if (left < spareMs) await new Promise((r) => setTimeout(r, left + 200));
+}
+
 // Public card and calendar file endpoints: per-IP limit (binding only, never D1), before the token check.
 test('per-IP rate limit on the public card and calendar file endpoints', async () => {
   for (const [path, headers] of [['/api/card', { 'x-card-token': 'c1.bad.token' }], ['/ics/i1.bad.token.ics', {}]]) {
+    await notAtMinuteEnd();
     const statuses = [];
     for (let i = 0; i < 25; i++) statuses.push((await fetch(BASE + path, { headers })).status);
     assert.ok(statuses.includes(429), `${path}: limited after ~20 requests a minute`);
