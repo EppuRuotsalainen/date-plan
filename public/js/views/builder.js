@@ -3,10 +3,11 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, savedIndicator, makeSaver
 import { api, errorText } from '../api.js';
 import { app, tFor, go, setUrlSilently, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, addDays, weekdayIndex } from '../shared/fmt.js';
-import { newId, cleanBody, normalizeLink, LIMITS, isInvite } from '../shared/plan.js';
+import { newId, cleanBody, LIMITS, isInvite } from '../shared/plan.js';
 import { visibleLength, rawCap } from '../shared/richtext.js';
-import { fmtEditor, fmtShortcuts } from '../fmt-edit.js';
-import { renderAnswer, autoGrow } from './answer.js';
+import { fmtEditor } from '../fmt-edit.js';
+import { renderAnswer } from './answer.js';
+import { makeEditors, autoGrow, nid } from '../editors.js';
 
 function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
   const d = (idx - weekdayIndex(from) + 7) % 7;
@@ -83,18 +84,9 @@ export async function renderBuilder(root, existing, template = null) {
   const main = h('main', { class: 'page builder' });
   root.replaceChildren(main);
 
-  // ---------- generic bits ----------
-  const field = (label, input, hint) => h('div', { class: 'field' }, h('label', { for: input.id }, label, hint && h('span', { class: 'opt-hint' }, ' · ', hint)), input);
-  let uid = 0;
-  const nid = (p) => `${p}-${++uid}`;
-  function text(value, set, { ph = '', max = 80, multiline = false, cls = '', label } = {}) {
-    const el = h(multiline ? 'textarea' : 'input', {
-      id: nid('f'), class: 'input ' + cls, value: value || '', placeholder: ph, maxlength: max,
-      'aria-label': label, rows: multiline ? 1 : null, type: multiline ? null : 'text', autocomplete: 'off',
-      oninput: (e) => { set(e.target.value); if (multiline) autoGrow(e.target); changed(); },
-    });
-    return el;
-  }
+  // ---------- generic bits (shared with her suggestions in the answer form: ../editors.js) ----------
+  const ed = makeEditors({ t, tp: () => tp, changed });
+  const { field, text, linkField } = ed;
   function toggle(label, checked, set) {
     const id = nid('sw');
     return h('label', { class: 'switch', for: id },
@@ -108,32 +100,8 @@ export async function renderBuilder(root, existing, template = null) {
       iconBtn('down', t('common.moveDown'), () => move(arr, i, 1), i === arr.length - 1 ? 'is-disabled' : ''),
       iconBtn('trash', t('common.remove'), onRemove));
   }
-  function linkField(o) {
-    const linkInput = text(o.link, (v) => { o.link = v; }, { ph: 'https://…', max: LIMITS.link });
-    linkInput.type = 'url'; linkInput.inputMode = 'url';
-    linkInput.addEventListener('blur', () => {
-      const n = normalizeLink(linkInput.value);
-      linkInput.setCustomValidity(linkInput.value && !n ? t('b.linkInvalid') : '');
-      if (linkInput.value && !n) linkInput.reportValidity();
-      o.link = n; if (n) linkInput.value = n;
-      changed();
-    });
-    return linkInput;
-  }
-  /** shared: a time's overrides ("Vain tälle ajalle"), placeholders show the shared values. */
-  const withShortcuts = (ta) => { fmtShortcuts(ta, tp); return ta; }; // formatted field: Ctrl/Cmd+B / I / K
-
-  function details(o, { shared = false } = {}) {
-    const open = !!(o.place || o.link || o.note);
-    const linkInput = linkField(o);
-    if (shared && draft.body.link) linkInput.placeholder = draft.body.link;
-    return h('details', { class: 'opt-details', open },
-      h('summary', {}, shared ? t('b.onlyThisTime') : t('common.details')),
-      h('div', { class: 'details-grid' },
-        field(t('b.place'), text(o.place, (v) => { o.place = v; }, { max: LIMITS.place, ph: shared ? draft.body.place || '' : '' })),
-        field(t('b.link'), linkInput),
-        field(t('b.optNote'), withShortcuts(text(o.note, (v) => { o.note = v; }, { max: rawCap(LIMITS.optNote), multiline: true })))));
-  }
+  /** A time's own place / link / note ("Vain tälle ajalle"); placeholders show the shared values. */
+  const slotDetails = (o) => ed.details(o, { summary: t('b.onlyThisTime'), placeholders: { place: draft.body.place, link: draft.body.link } });
   const qs = () => draft.body.questions;
   function removeQuestion(i) {
     confirmDialog(t, { title: t('b.removeConfirm'), ok: t('common.remove'), danger: true }).then((ok) => {
@@ -205,20 +173,10 @@ export async function renderBuilder(root, existing, template = null) {
   }
 
   function timeCard(q, qi) {
-    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => {
-      const caption = h('div', { class: 'slot-caption' }, o.date && o.start ? fmtSlot(t, t.lang, o) : '—');
-      const upd = () => { caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o) : '—'; changed(); };
-      const date = h('input', { type: 'date', class: 'input', value: o.date, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
-      const start = h('input', { type: 'time', class: 'input', value: o.start, step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => { o.start = e.target.value; upd(); } });
-      const end = h('input', { type: 'time', class: 'input', value: o.end || '', step: 300, 'aria-label': t('b.end'), onchange: (e) => { o.end = e.target.value; upd(); } });
-      return h('li', { class: 'b-item' },
-        h('div', { class: 'b-item-head' }, caption, rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); })),
-        h('div', { class: 'time-grid' },
-          h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
-          h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
-          h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
-        details(o, { shared: true }));
-    }));
+    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => ed.timeEditor(o, {
+      tools: rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); }),
+      after: slotDetails(o),
+    })));
     const today = todayIn(app.tz);
     const quick = [[4, '18:00'], [5, '12:00'], [5, '18:00'], [6, '14:00']].map(([wd, time]) => ({ date: nextWeekday(addDays(today, 1), wd), start: time }))
       .filter((s) => !q.options.some((o) => o.date === s.date && o.start === s.start));
@@ -240,11 +198,9 @@ export async function renderBuilder(root, existing, template = null) {
   function choiceCard(q, qi) {
     const isAct = q.role === 'activity';
     const ideas = isAct ? tp('starter.activities') : [];
-    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => h('li', { class: 'b-item' },
-      h('div', { class: 'b-item-head' },
-        text(o.label, (v) => { o.label = v; }, { ph: tp('b.optionPh'), max: LIMITS.label, label: t('b.optionPh') }),
-        rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); })),
-      details(o))));
+    const list = h('ol', { class: 'b-list' }, q.options.map((o, i) => ed.optionEditor(o, {
+      tools: rowTools(q.options, i, () => { q.options.splice(i, 1); changed(); render(); }),
+    })));
     const full = q.options.length >= LIMITS.options;
     const unusedIdeas = (Array.isArray(ideas) ? ideas : []).filter((x) => !q.options.some((o) => o.label === x));
     return h('section', { class: 'card b-q' },
@@ -286,22 +242,13 @@ export async function renderBuilder(root, existing, template = null) {
 
   function inviteTimeCard(q) {
     const o = q.options[0];
-    const caption = h('div', { class: 'slot-caption' });
-    const paint = () => { caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o) : '—'; };
-    const upd = () => { paint(); changed(); };
-    paint();
-    const date = h('input', { type: 'date', class: 'input', value: o.date, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
-    const start = h('input', { type: 'time', class: 'input', value: o.start, step: 300, 'aria-label': t('b.start'), required: true, onchange: (e) => { o.start = e.target.value; upd(); } });
-    const end = h('input', { type: 'time', class: 'input', value: o.end || '', step: 300, 'aria-label': t('b.end'), onchange: (e) => { o.end = e.target.value; upd(); } });
+    const { caption, grid } = ed.timeFields(o);
     const chips = quickTimes().filter((x) => !(x.date === o.date && x.start === o.start))
       .map((x) => h('button', { type: 'button', class: 'chip', onclick: () => { o.date = x.date; o.start = x.start; changed(); render(); } }, fmtSlot(t, t.lang, x)));
     return h('section', { class: 'card b-q' },
       h('div', { class: 'card-head' }, h('h2', {}, icon('calendar'), t('b.time'))),
       caption,
-      h('div', { class: 'time-grid' },
-        h('label', { class: 'mini' }, h('span', {}, t('b.date')), date),
-        h('label', { class: 'mini' }, h('span', {}, t('b.start')), start),
-        h('label', { class: 'mini' }, h('span', {}, t('b.end')), end)),
+      grid,
       h('div', { class: 'chips' }, chips),
       field(t('b.place'), text(draft.body.place, (v) => { draft.body.place = v; }, { max: LIMITS.place }), t('common.optional')),
       field(t('b.link'), linkField(draft.body), t('common.optional')));
