@@ -523,7 +523,7 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
 
 1. In the test bot's Mini App, **⚙ Asetukset**.
 
-   ✔ **Muistutukset Telegramissa** on, **Edellisenä iltana klo 18** selected. With two chips selected the others are disabled. The switch off hides the timing.
+   ✔ **Muistutukset Telegramissa** on, **Samana aamuna klo 9** selected (the default). With two chips selected the others are disabled. The switch off hides the timing.
 2. As Eppu, a new invite starting **about 1 h 15 min from now**. **Lisäasetukset → Muistutus**: only **1 h ennen**; **Kenelle: Molemmat**. Send it; in the test bot tap the yes button (auto-confirm).
 
    ✔ Eppu's plan view, under the card: **Muistutukset** (bell icon, no ⏰) with "… klo HH.MM · Muistutetaan: Sam" and "Telegramiasi ei ole yhdistetty, joten sinulle ei tule muistutuksia."

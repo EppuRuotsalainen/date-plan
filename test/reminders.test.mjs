@@ -67,10 +67,11 @@ test('due now: on time and up to 20 min late; later is "missed"; skipped ones ne
   assert.equal(dueAction({ ...it, skip: 'passed' }, it.at), null);
 });
 
-test('defaults: members on with "the evening before"; plans from before reminders: the evening before, both', () => {
-  assert.deepEqual(memberReminders(null), { on: true, at: ['eve18'] });
+test('defaults: members on with "the same morning at 9"; plans from before reminders: the same morning, both', () => {
+  assert.deepEqual(memberReminders(null), { on: true, at: ['morn9'] });
   assert.deepEqual(memberReminders('{"on":false,"at":["1h","morn9"]}'), { on: false, at: ['morn9', '1h'] }, 'presets in their own order');
-  assert.deepEqual(planReminders({}), { at: ['eve18'], who: 'both' });
+  assert.deepEqual(planReminders({}), { at: ['morn9'], who: 'both' });
+  assert.deepEqual(planReminders({ reminders: { at: ['eve18'], who: 'both' } }), { at: ['eve18'], who: 'both' }, 'a stored setting is kept');
   assert.deepEqual(planReminders({ reminders: { at: ['2h'], who: 'creator' } }), { at: ['2h'], who: 'creator' });
   assert.deepEqual(planReminders({ reminders: { at: ['eve18', 'morn9', '2h'], who: 'x' } }), { at: ['eve18', 'morn9'], who: 'both' }, 'never more than 2');
 });

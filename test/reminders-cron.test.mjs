@@ -190,13 +190,13 @@ test('"Muuta" on a locked-in plan: creator only, validated; applies from now on,
 });
 
 test('settings and the builder: validated reminder settings', async () => {
-  assert.deepEqual((await call('GET', '/api/me', { token: EPPU })).data.me.reminders, { on: true, at: ['eve18'] }, 'default');
+  assert.deepEqual((await call('GET', '/api/me', { token: EPPU })).data.me.reminders, { on: true, at: ['morn9'] }, 'default: the same morning at 9');
   for (const bad of [{ on: 'yes', at: [] }, { on: true, at: ['eve18', 'morn9', '1h'] }, { on: true }, 'off']) {
     assert.equal((await call('PATCH', '/api/me', { token: EPPU, body: { reminders: bad } })).status, 400, JSON.stringify(bad));
   }
   assert.equal((await call('PATCH', '/api/me', { token: EPPU, body: { reminders: { on: true, at: ['1h', 'morn9'] } } })).status, 200);
   assert.deepEqual((await call('GET', '/api/me', { token: EPPU })).data.me.reminders, { on: true, at: ['morn9', '1h'] });
-  await call('PATCH', '/api/me', { token: EPPU, body: { reminders: { on: true, at: ['eve18'] } } });
+  await call('PATCH', '/api/me', { token: EPPU, body: { reminders: { on: true, at: ['morn9'] } } });
   const p = (reminders) => call('POST', '/api/plans', { token: EPPU, body: { lang: 'fi', title: 'x', body: { note: '', answerBy: '', reminders, questions: [] } } });
   assert.equal((await p({ at: ['eve18', '2h', '1h'], who: 'both' })).status, 400);
   assert.deepEqual((await p({ at: ['1h', 'eve18'], who: 'answerer' })).data.plan.body.reminders, { at: ['eve18', '1h'], who: 'answerer' });

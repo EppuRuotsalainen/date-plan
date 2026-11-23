@@ -12,8 +12,9 @@ export const MAX_AT = 2;
 export const WHO = ['both', 'creator', 'answerer'];
 export const LOOKAHEAD_MS = 32 * 3600e3;   // eve18 can be ~30 h before the start (DST included)
 export const LATE_GRACE_MS = 20 * 60e3;    // a late cron may still send this much after the moment
-export const DEFAULT_MEMBER = Object.freeze({ on: true, at: ['eve18'] });
-export const DEFAULT_PLAN = Object.freeze({ at: ['eve18'], who: 'both' });
+// the same morning at 9: for members without a saved setting, new plans, and plans from before reminders
+export const DEFAULT_MEMBER = Object.freeze({ on: true, at: ['morn9'] });
+export const DEFAULT_PLAN = Object.freeze({ at: ['morn9'], who: 'both' });
 
 const parse = (v) => { if (v && typeof v === 'object') return v; try { return v ? JSON.parse(v) : null; } catch { return null; } };
 const cleanAt = (at) => (Array.isArray(at) ? KINDS.filter((k) => at.includes(k)).slice(0, MAX_AT) : null);
@@ -23,7 +24,7 @@ export function memberReminders(raw) {
   const v = parse(raw);
   return { on: v?.on !== false, at: cleanAt(v?.at) ?? [...DEFAULT_MEMBER.at] };
 }
-/** A plan's reminder settings with defaults (plans from before reminders: the evening before, both). */
+/** A plan's reminder settings with defaults (plans from before reminders: DEFAULT_PLAN, the same morning, both). */
 export function planReminders(body) {
   const v = body?.reminders;
   return { at: cleanAt(v?.at) ?? [...DEFAULT_PLAN.at], who: WHO.includes(v?.who) ? v.who : DEFAULT_PLAN.who };

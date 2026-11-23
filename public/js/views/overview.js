@@ -5,6 +5,7 @@ import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, fmtWhen as fmtWhenShared } from '../shared/fmt.js';
 import { sendPlans } from '../send.js';
 import { timingChips } from '../reminders-ui.js';
+import { DEFAULT_MEMBER } from '../shared/reminders.js';
 
 const ORDER = ['action', 'toAnswer', 'answered', 'upcoming', 'open', 'drafts', 'past'];
 
@@ -181,7 +182,7 @@ async function settings(t) {
   };
 
   // my own reminders: on/off and the default timing of my new plans
-  const rem = { ...(app.me.reminders || { on: true, at: ['eve18'] }) };
+  const rem = { on: true, ...(app.me.reminders || DEFAULT_MEMBER), at: [...(app.me.reminders || DEFAULT_MEMBER).at] };
   const saveRem = async () => {
     try { await api('PATCH', '/api/me', { reminders: rem }); app.me.reminders = { ...rem }; } catch (e) { toast(errorText(t, e)); }
   };

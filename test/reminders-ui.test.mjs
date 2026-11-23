@@ -48,18 +48,19 @@ test('⚙ Asetukset: reminders on/off and up to 2 default timings, saved for me'
   const box = page.locator('dialog .set-reminders');
   await box.waitFor();
   const chip = (name) => box.getByRole('button', { name });
-  assert.equal(await chip('Edellisenä iltana klo 18').getAttribute('aria-pressed'), 'true', 'default');
-  await chip('Samana aamuna klo 9').click();
-  assert.equal(await chip('2 h ennen').isDisabled(), true, 'at 2 the others are disabled');
+  assert.equal(await chip('Samana aamuna klo 9').getAttribute('aria-pressed'), 'true', 'default: the same morning at 9');
+  assert.equal(await chip('Edellisenä iltana klo 18').getAttribute('aria-pressed'), 'false');
   await chip('Edellisenä iltana klo 18').click();
+  assert.equal(await chip('2 h ennen').isDisabled(), true, 'at 2 the others are disabled');
+  await chip('Samana aamuna klo 9').click();
   await chip('1 h ennen').click();
   await page.waitForTimeout(400);
-  assert.deepEqual((await api('GET', '/api/me', EPPU)).data.me.reminders, { on: true, at: ['morn9', '1h'] });
+  assert.deepEqual((await api('GET', '/api/me', EPPU)).data.me.reminders, { on: true, at: ['eve18', '1h'] });
   await box.locator('label.switch').click(); // tapping the switch, like on a phone
   assert.equal(await box.locator('.set-rem-timing').isVisible(), false, 'timing hidden when off');
   await page.waitForTimeout(400);
   assert.equal((await api('GET', '/api/me', EPPU)).data.me.reminders.on, false);
-  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['eve18'] } });
+  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['morn9'] } });
 });
 
 test('builder → Lisäasetukset: a new plan starts from my default timing; "Kenelle" saved in the plan', async (t) => {
@@ -75,7 +76,7 @@ test('builder → Lisäasetukset: a new plan starts from my default timing; "Ken
   const plans = (await api('GET', '/api/plans', EPPU)).data.plans;
   const id = plans.find((p) => p.title === 'Muistutustesti').id;
   assert.deepEqual((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.body.reminders, { at: ['eve18', '2h'], who: 'creator' });
-  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['eve18'] } });
+  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['morn9'] } });
 });
 
 test('plan view: "Muistutukset" (icon, no emoji), who is reminded, notes; "Muuta" saves timing and who', async (t) => {

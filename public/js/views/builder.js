@@ -9,7 +9,7 @@ import { fmtEditor } from '../fmt-edit.js';
 import { renderAnswer } from './answer.js';
 import { makeEditors, autoGrow, nid } from '../editors.js';
 import { timingChips, whoSeg } from '../reminders-ui.js';
-import { planReminders } from '../shared/reminders.js';
+import { planReminders, DEFAULT_MEMBER } from '../shared/reminders.js';
 
 function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
   const d = (idx - weekdayIndex(from) + 7) % 7;
@@ -27,7 +27,7 @@ function defaultDraft(lang, tz, tp) {
     lang, title: '',
     body: {
       type: 'invite', note: '', answerBy: '', autoConfirm: true,
-      reminders: { at: [...(app.me?.reminders?.at || ['eve18'])], who: 'both' }, // my own default timing
+      reminders: { at: [...(app.me?.reminders?.at || DEFAULT_MEMBER.at)], who: 'both' }, // my own default timing
       questions: [
         { id: newId(), kind: 'time', label: '', multi: false, allowOther: false, options: [{ id: newId(), date: fri, start: '18:00' }],
           replies: presetReplies(presetsOf(tp)[0] || { replies: [] }) },
