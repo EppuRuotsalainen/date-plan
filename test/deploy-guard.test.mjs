@@ -1,7 +1,7 @@
 // The deploy guard's rules (scripts/deploy-guard.mjs), without git.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productionProblems, stagingWarning } from '../scripts/deploy-guard.mjs';
+import { productionProblems, stagingWarning, confirmsDatabase, migratePrompt } from '../scripts/deploy-guard.mjs';
 
 const ok = { branch: 'master', changes: [], head: 'a'.repeat(40), remote: 'a'.repeat(40) };
 
@@ -23,4 +23,11 @@ test('production refuses with a reason: wrong branch, dirty tree, ahead / behind
 test('staging: only a warning off the staging branch', () => {
   assert.equal(stagingWarning('staging'), null);
   assert.match(stagingWarning('master'), /Deploying 'master' to staging.*Continuing/);
+});
+
+test('production migrations: the prompt names the database; only its exact name confirms', () => {
+  assert.match(migratePrompt('dates'), /PRODUCTION database 'dates'.*Type dates to continue/);
+  assert.equal(confirmsDatabase('dates', 'dates'), true);
+  assert.equal(confirmsDatabase(' dates\n', 'dates'), true);
+  for (const a of ['', 'y', 'yes', 'dates-staging', 'Dates']) assert.equal(confirmsDatabase(a, 'dates'), false, a);
 });

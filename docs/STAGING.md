@@ -543,6 +543,7 @@ npm run staging:deploy
 ### Guards
 
 - **`npm run deploy`** (production) runs `scripts/deploy-guard.mjs` first and refuses, with the reason, unless you're on `master`, the working tree is clean (untracked files count too: wrangler uploads `public/` as it is on disk) and `master` is exactly `origin/master` (it fetches first). So production only ever gets what's merged and pushed.
+- **`npm run db:migrate:remote`** (the production database) runs the same checks, then asks you to type the database's name (`dates`) before wrangler applies anything. Without a terminal it refuses.
 - **`npm run staging:deploy`** only warns when you're not on `staging` and deploys anyway (handy for trying a branch).
 - Plain `npx wrangler deploy` skips the guard: use the npm scripts.
 
