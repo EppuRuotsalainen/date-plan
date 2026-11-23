@@ -617,5 +617,7 @@ body { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 /* …but not inside compact controls, where breaking would squeeze them */
 .pill, .btn, .seg-btn, .chip, .tri-btn, .fmt-btn, .icon-btn, .ans-chip, .tag, .live, .q-num,
 input, textarea, select, code, a[href^="http"] { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; }
+/* a textarea must wrap a pasted URL: unwrapped, it runs past the clipped right edge with the caret */
+textarea { overflow-wrap: break-word; }
 .pill, .chip { white-space: nowrap; }
 .rich a, .meta-link { overflow-wrap: anywhere; }

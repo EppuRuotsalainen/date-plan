@@ -346,5 +346,22 @@ export function renderAnswer(opts) {
   return { el, dispose() { saver?.flush(); saver?.dispose(); } };
 }
 
-export function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 240) + 'px'; }
+const GROW_MAX = 240;
+const grownLen = new WeakMap();
+/** Fit a textarea to its text (up to GROW_MAX px, then it scrolls). Growing never collapses the
+ *  field first; shrinking does, and puts the page back if that moved it, so the focused field and
+ *  its caret stay put. */
+export function autoGrow(ta) {
+  const shorter = ta.value.length < (grownLen.get(ta) ?? Infinity);
+  grownLen.set(ta, ta.value.length);
+  if (shorter || !ta.style.height) {
+    const x = scrollX, y = scrollY;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight + 2, GROW_MAX) + 'px';
+    if (scrollX !== x || scrollY !== y) scrollTo(x, y);
+  } else if (ta.scrollHeight > ta.clientHeight) {
+    ta.style.height = Math.min(ta.scrollHeight + 2, GROW_MAX) + 'px';
+  }
+  ta.style.overflowY = ta.scrollHeight > ta.clientHeight ? 'auto' : ''; // at the cap: scrollable, so the caret stays reachable
+}
 export function shortUrl(u) { try { const x = new URL(u); return x.hostname.replace(/^www\./, ''); } catch { return u; } }

@@ -9,8 +9,10 @@ import { richBlocks } from './rich.js';
 
 /** The three actions, shared by the toolbar and the shortcuts. */
 function fmtActions(ta, tp) {
-  const done = () => { ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true })); };
-  const range = () => [ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length];
+  // Focus first (without scrolling the page), then edit and select: focusing afterwards can
+  // move the caret again on iOS.
+  const range = () => { ta.focus({ preventScroll: true }); return [ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length]; };
+  const done = () => ta.dispatchEvent(new Event('input', { bubbles: true }));
   const wrap = (before, after) => () => {
     const [a, b] = range();
     const sel = ta.value.slice(a, b) || tp('b.fmtText');
@@ -36,8 +38,21 @@ function fmtActions(ta, tp) {
   return { bold: wrap('**', '**'), italic: wrap('*', '*'), link };
 }
 
+/** A URL pasted into a link's address (the "https://" the link button selected) completes the
+ *  link: the caret moves past its ")" so what follows is normal text, not part of the address. */
+function leaveLinkAfterPaste(ta) {
+  ta.addEventListener('input', (e) => {
+    if (e.inputType !== 'insertFromPaste') return;
+    const i = ta.selectionStart;
+    if (i !== ta.selectionEnd || ta.value[i] !== ')') return;
+    const open = ta.value.lastIndexOf('](', i);
+    if (open >= 0 && /^https:\/\/\S+$/i.test(ta.value.slice(open + 2, i))) ta.setSelectionRange(i + 1, i + 1);
+  });
+}
+
 /** Ctrl/Cmd+B / I / K in this field only (the browser's own shortcuts work everywhere else). */
 export function fmtShortcuts(ta, tp) {
+  leaveLinkAfterPaste(ta);
   const act = fmtActions(ta, tp);
   ta.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -81,15 +96,20 @@ export function fmtEditor(ta, t, tp) {
   const preview = h('div', { class: 'fmt-preview rich', hidden: true, 'aria-live': 'polite' });
   const modeBtn = (key, on) => h('button', { type: 'button', class: 'seg-btn', 'aria-pressed': String(on), onclick: () => setMode(key) }, t(key === 'write' ? 'b.fmtWrite' : 'b.fmtPreview'));
   const writeBtn = modeBtn('write', true), previewBtn = modeBtn('preview', false);
+  let caret = null; // the selection when switching to the preview, put back on "Kirjoita"
   function setMode(mode) {
     const show = mode === 'preview';
+    if (show && !ta.hidden) caret = [ta.selectionStart, ta.selectionEnd, ta.selectionDirection];
     writeBtn.setAttribute('aria-pressed', String(!show));
     previewBtn.setAttribute('aria-pressed', String(show));
     if (show) preview.replaceChildren(...(ta.value.trim() ? richBlocks(ta.value) : [h('p', { class: 'muted' }, t('b.fmtEmpty'))]));
     preview.hidden = !show;
     ta.hidden = show;
     bar.hidden = show;
-    if (!show) ta.focus();
+    if (!show) {
+      ta.focus({ preventScroll: true });
+      if (caret) ta.setSelectionRange(...caret);
+    }
   }
   return h('div', { class: 'fmt-editor' },
     h('div', { class: 'fmt-head' }, slot, h('div', { class: 'seg seg-small', role: 'group', 'aria-label': t('b.fmtMode') }, writeBtn, previewBtn)),

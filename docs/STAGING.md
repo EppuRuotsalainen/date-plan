@@ -437,6 +437,29 @@ Use a plan with 2–3 times and one other question.
 
    ✔ The button says **Lähetä muutokset nyt**, the line shows what's open, and sending asks the same question.
 
+## S. Pasting into Kuvaus
+
+Use Eppu's builder (a new plan) in the Mini App, then once more in Safari or Chrome. Copy a long link first, for example a Finnkino event page.
+
+1. Type `Liput: ` in Kuvaus, then paste the link (long-press → Paste).
+
+   ✔ The link wraps onto several lines inside the field; nothing runs past the right edge. The caret blinks right after the link. Typing `X` puts it right there.
+2. On a new line, type `Kino`, select it and tap the link button, then paste the link.
+
+   ✔ `[Kino](https://…)`: the caret is after the `)`. Typing ` jee` puts it after the link, not inside the address.
+3. Tap the link button with nothing selected and type an address by hand.
+
+   ✔ The caret stays inside the `( )` while you type.
+4. Paste the link about 15 times (or any long text) so the field stops growing.
+
+   ✔ The field stops at about a third of the screen and scrolls inside; the caret stays visible above the toolbar and keyboard, and the toolbar sits right above the keyboard.
+5. Put the caret in the middle of the text, tap **Esikatsele**, then **Kirjoita**.
+
+   ✔ Back with the caret where it was.
+6. When locking in a plan, repeat step 1 in its **Lisätieto** field (no toolbar there).
+
+   ✔ Same behavior.
+
 ## Wipe staging and start over
 
 ```bash

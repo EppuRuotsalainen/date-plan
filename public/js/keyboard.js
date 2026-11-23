@@ -39,7 +39,22 @@ export function initKeyboard() {
     // focus moving between fields keeps the bar out of the way
     setTimeout(() => { if (!focused()) root.classList.remove('kb-open'); }, 0);
   });
-  document.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') soon(); }, true); // auto-growing textareas
+  // Auto-growing textareas: re-check only when the field's height changed. Scrolling the page while
+  // typing is what can leave iOS drawing the caret away from the text.
+  // (Checked after the field's own input handler has resized it.)
+  const heights = new WeakMap();
+  document.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') heights.set(e.target, e.target.offsetHeight); });
+  let growTimer;
+  document.addEventListener('input', (e) => {
+    const ta = e.target;
+    if (ta.tagName !== 'TEXTAREA') return;
+    clearTimeout(growTimer);
+    growTimer = setTimeout(() => {
+      if (heights.get(ta) === ta.offsetHeight) return;
+      heights.set(ta, ta.offsetHeight);
+      ensureVisible();
+    }, 60);
+  }, true);
   vv?.addEventListener('resize', () => soon());
   app.tg?.onEvent?.('viewportChanged', (e) => { if (!e || e.isStateStable) soon(); });
 }
