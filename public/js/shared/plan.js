@@ -5,6 +5,7 @@ export const LIMITS = {
   bodyBytes: 16384, questions: 10, options: 12, timeSlots: 14,
   title: 80, note: 500, label: 80, qLabel: 120, place: 120, link: 300, optNote: 300, text: 300,
   plansPerPair: 300, replies: 4, minReplies: 2, replyLabel: 40, replyLabelSoft: 30,
+  suggestions: 3, // her own times (time question) or own options (choice question), per question
 };
 
 export const TAGS = ['yes', 'maybe', 'no'];
@@ -54,12 +55,51 @@ export function questionLabel(t, q) {
 export const answerableQuestions = (body) =>
   (body?.questions || []).filter((q) => q.options.length || q.allowOther);
 
+/**
+ * The responder's own suggestions, stored in their answers (never in the plan body):
+ *   time question:   answers[q].sug = [{ id, date, start, end? }]                  (≤ LIMITS.suggestions)
+ *   choice question: answers[q].own = [{ id, label, place?, link?, note? }]       (≤ LIMITS.suggestions)
+ * Same shape as the plan's own times and options. answers[q].other stays: on a time question it is
+ * the note to the suggestions, on a choice question older free text (still shown, no longer written).
+ * Nothing here says "creator" or "answerer": a suggestion belongs to whoever's answers it is in.
+ */
+export const suggestedTimes = (a) => (Array.isArray(a?.sug) ? a.sug : []);
+export const ownOptions = (a) => (Array.isArray(a?.own) ? a.own : []);
+
+/** Has this time started already (in the pair's timezone)? */
+export const isPastSlot = (o, tz, now = Date.now()) => !!(o?.date && o.start) && zonedToUtc(o.date, o.start, tz) < now;
+
+/**
+ * Every time that can be locked in: the plan's own (with the answer to it: yes / maybe / no / null;
+ * an invite: its reply's tag) and the responder's suggestions (suggested: true). past: already started.
+ */
+export function timeChoices(body, answers, { tz = 'Europe/Helsinki', now = Date.now() } = {}) {
+  const q = body?.questions?.find((x) => x.kind === 'time');
+  if (!q) return [];
+  const a = answers?.[q.id] || {};
+  return [
+    ...q.options.map((o) => ({ ...o, suggested: false, answer: a.slots?.[o.id] || null, past: isPastSlot(o, tz, now) })),
+    ...suggestedTimes(a).map((o) => ({ ...o, suggested: true, answer: null, past: isPastSlot(o, tz, now) })),
+  ];
+}
+
+/** Activity choices: the plan's options (picked: chosen in the answers) and the responder's own (suggested: true). */
+export function activityChoices(body, answers) {
+  const q = body?.questions?.find((x) => x.role === 'activity');
+  if (!q) return [];
+  const a = answers?.[q.id] || {};
+  return [
+    ...q.options.map((o) => ({ ...o, suggested: false, picked: (a.sel || []).includes(o.id) })),
+    ...ownOptions(a).map((o) => ({ ...o, suggested: true, picked: true })),
+  ];
+}
+
 export function isAnswered(q, a) {
   if (!a) return false;
   if (a.other && a.other.trim()) return true;
   if (q.kind === 'time' && q.replies) return !!a.reply;
-  if (q.kind === 'time') return q.options.length > 0 && q.options.every((o) => a.slots?.[o.id]);
-  return (a.sel?.length || 0) > 0;
+  if (q.kind === 'time') return q.options.length > 0 ? q.options.every((o) => a.slots?.[o.id]) : suggestedTimes(a).length > 0;
+  return (a.sel?.length || 0) > 0 || ownOptions(a).length > 0;
 }
 /**
  * Everything she still has to answer, one item each: every time slot without yes/maybe/no, and
@@ -76,7 +116,8 @@ export function unansweredItems(body, answers) {
       for (const o of q.options) if (!a.slots?.[o.id]) items.push({ kind: 'time', qId: q.id, slotId: o.id });
       continue;
     }
-    if (!(a.sel?.length) && !own) items.push({ kind: 'question', qId: q.id }); // incl. a time question with only "own time"
+    // incl. a time question with only "another time": her suggested times answer it
+    if (!(a.sel?.length) && !ownOptions(a).length && !suggestedTimes(a).length && !own) items.push({ kind: 'question', qId: q.id });
   }
   return items;
 }

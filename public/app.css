@@ -224,7 +224,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .slot[data-state="yes"] { border-color: var(--yes); }
 .slot[data-state="maybe"] { border-color: var(--maybe); }
 .slot[data-state="no"] { border-color: var(--no); }
-.slot.flash { animation: flash .9s ease; }
+.slot.flash, .suggest.flash { animation: flash .9s ease; }
 .slot-when { font-weight: 750; font-size: 1.05rem; }
 .tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tri-btn {
@@ -265,6 +265,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .opt-link { align-self: center; border: 1.5px solid var(--line); }
 
 .other { display: flex; flex-direction: column; gap: 6px; }
+/* her own suggestions in the answer form (the builder's editors) */
+.suggest { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.suggest > .label { font-weight: 650; font-size: .95rem; margin: 0; }
+.suggest > .hint { margin: -4px 0 0; }
+.suggest > .btn { align-self: flex-start; }
+.suggest .other { margin-top: 4px; }
+.sug-past { margin: 0; }
+.legacy-other { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; background: var(--surface-2); padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; }
+.legacy-other p { margin: 0; }
 .other label { font-weight: 650; font-size: .95rem; }
 
 .input {
@@ -324,6 +333,13 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .chip-yes, .ans-item.on .ans-chip { background: var(--yes-soft); color: var(--yes-strong); }
 .chip-maybe { background: var(--maybe-soft); color: var(--maybe-strong); }
 .chip-no { background: var(--no-soft); color: var(--no-strong); }
+.chip-sug { background: var(--primary-soft); color: var(--primary); }
+/* "{name} ehdotti": her own times and options (answers view, lock-in) */
+.sug-chip { display: inline-block; flex: none; padding: 2px 8px; border-radius: 999px; font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap; background: var(--primary-soft); color: var(--primary); }
+.sug-chip.past { background: var(--surface-2); color: var(--muted); }
+.ans-item .sug-chip { margin-left: auto; }
+.ans-item .sug-chip + .sug-chip { margin-left: 0; }
+.sug-list { margin-top: 4px; }
 .ans-other { display: flex; gap: 8px; align-items: flex-start; background: var(--surface-2); padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; }
 .ans-other .ic { color: var(--muted); margin-top: 2px; }
 

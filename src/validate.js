@@ -1,6 +1,6 @@
 // Server-side validation and hard caps. Everything stored passes through here.
 import { parseDate } from '../public/js/shared/fmt.js';
-import { LIMITS, TAGS } from '../public/js/shared/plan.js';
+import { LIMITS, TAGS, isPastSlot } from '../public/js/shared/plan.js';
 import { visibleLength, rawCap } from '../public/js/shared/richtext.js';
 import { HttpError } from './http.js';
 
@@ -43,6 +43,29 @@ function link(v, field) {
 }
 
 export const lang = (v, field = 'lang') => (v === 'fi' || v === 'en' ? v : bad(field));
+
+/** date / start (required when strict) and an optional end: a plan's time or a suggested one. */
+function timeFields(o, fo, strict, out) {
+  for (const k of ['date', 'start']) {
+    const v = o[k] || '';
+    if (v === '' && !strict) { out[k] = ''; continue; }
+    if (k === 'date' ? !parseDate(v) : !TIME.test(v)) bad(`${fo}.${k}`);
+    out[k] = v;
+  }
+  if (o.end) { if (!TIME.test(o.end)) bad(fo + '.end'); out.end = o.end; }
+  return out;
+}
+
+/** An option's place / link / note (the plan's options and suggested ones). */
+function optionExtras(o, fo, out) {
+  const place = str(o.place, LIMITS.place, fo + '.place');
+  if (place) out.place = place;
+  const l = link(o.link, fo + '.link');
+  if (l) out.link = l;
+  const n = richText(o.note, LIMITS.optNote, fo + '.note');
+  if (n) out.note = n;
+  return out;
+}
 
 /**
  * Validate a plan from the builder. strict = published plan (complete content required);
@@ -96,25 +119,12 @@ export function validatePlan(input, { strict }) {
       const fo = `${f}.o${j}`;
       if (!isObj(o)) bad(fo);
       const opt = { id: uid(o.id, fo + '.id') };
-      if (kind === 'time') {
-        for (const k of ['date', 'start']) {
-          const v = o[k] || '';
-          if (v === '' && !strict) { opt[k] = ''; continue; }
-          if (k === 'date' ? !parseDate(v) : !TIME.test(v)) bad(`${fo}.${k}`);
-          opt[k] = v;
-        }
-        if (o.end) { if (!TIME.test(o.end)) bad(fo + '.end'); opt.end = o.end; }
-      } else {
+      if (kind === 'time') timeFields(o, fo, strict, opt);
+      else {
         opt.label = str(o.label, LIMITS.label, fo + '.label');
         if (strict && !opt.label) bad(fo + '.label');
       }
-      const place = str(o.place, LIMITS.place, fo + '.place');
-      if (place) opt.place = place;
-      const l = link(o.link, fo + '.link');
-      if (l) opt.link = l;
-      const n = richText(o.note, LIMITS.optNote, fo + '.note');
-      if (n) opt.note = n;
-      return opt;
+      return optionExtras(o, fo, opt);
     });
     if (invite) oq.replies = replies(q.replies, f, strict, uid);
     return oq;
@@ -151,10 +161,50 @@ function replies(list, f, strict, uid) {
   return out;
 }
 
-/** Validate answers against the plan body. Unknown questions/options (stale after edits) are dropped. */
-export function validateAnswers(body, input) {
+/** Every id in a plan body (questions, options, invite replies): suggestions may not reuse them. */
+function bodyIds(body) {
+  const ids = new Set();
+  for (const q of body.questions || []) {
+    ids.add(q.id);
+    for (const o of q.options || []) ids.add(o.id);
+    for (const r of q.replies || []) ids.add(r.id);
+  }
+  return ids;
+}
+
+/**
+ * Her own suggestions on one question (only where the plan allows another answer): ≤ 3, complete,
+ * ids unique across the plan and her answers. A suggested time may not be in the past, unless it
+ * was saved before unchanged (a stored suggestion whose time has since passed is kept).
+ */
+function suggestions(list, f, kind, ids, prev, { tz, now }) {
+  if (list == null) return null;
+  if (!Array.isArray(list) || list.length > LIMITS.suggestions) bad(f);
+  const out = list.map((o, j) => {
+    const fo = `${f}${j}`;
+    if (!isObj(o) || typeof o.id !== 'string' || !OPT_ID.test(o.id) || ids.has(o.id)) bad(fo);
+    ids.add(o.id);
+    if (kind === 'time') {
+      const t = timeFields(o, fo, true, { id: o.id });
+      const was = (prev || []).find((p) => p.id === t.id);
+      if (isPastSlot(t, tz, now) && !(was && was.date === t.date && was.start === t.start)) bad(fo + '.past');
+      return t;
+    }
+    const label = str(o.label, LIMITS.label, fo + '.label');
+    if (!label) bad(fo + '.label');
+    return optionExtras(o, fo, { id: o.id, label });
+  });
+  return out.length ? out : null;
+}
+
+/**
+ * Validate answers against the plan body. Unknown questions/options (stale after edits) are dropped.
+ * prev: the stored answers (for suggested times that have passed since). tz: the pair's timezone.
+ */
+export function validateAnswers(body, input, { prev = {}, tz = 'Europe/Helsinki', now = Date.now() } = {}) {
   if (!isObj(input)) bad('answers');
   const out = {};
+  const ids = bodyIds(body);
   for (const q of body.questions) {
     if (!Object.prototype.hasOwnProperty.call(input, q.id)) continue;
     const a = input[q.id];
@@ -193,6 +243,11 @@ export function validateAnswers(body, input) {
     if (q.allowOther && a.other != null) {
       const o = str(a.other, LIMITS.text, f + '.other', { multiline: true });
       if (o) ans.other = o;
+    }
+    if (q.allowOther) {
+      const key = q.kind === 'time' ? 'sug' : 'own';
+      const list = suggestions(a[key], `${f}.${key}`, q.kind, ids, prev?.[q.id]?.[key], { tz, now });
+      if (list) ans[key] = list;
     }
     if (Object.keys(ans).length) out[q.id] = ans;
   }

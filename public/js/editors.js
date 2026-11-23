@@ -99,10 +99,11 @@ export function makeEditors({ t, tp = () => t, changed }) {
   }
 
   /** One option as a list item: the label + tools on top, then its place / link / note. */
-  function optionEditor(o, { tools = null, cls = '' } = {}) {
+  function optionEditor(o, { tools = null, cls = '', ph } = {}) {
+    const label = ph || tp()('b.optionPh');
     return h('li', { class: 'b-item ' + cls },
       h('div', { class: 'b-item-head' },
-        text(o.label, (v) => { o.label = v; }, { ph: tp()('b.optionPh'), max: LIMITS.label, label: t('b.optionPh') }),
+        text(o.label, (v) => { o.label = v; }, { ph: label, max: LIMITS.label, label }),
         tools),
       details(o));
   }

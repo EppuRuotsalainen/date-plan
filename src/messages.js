@@ -1,7 +1,7 @@
 // Builds notification messages (Telegram HTML + plain text) in the recipient's language.
 import { tFor, memberLang } from './i18n.js';
 import { fmtSlot } from '../public/js/shared/fmt.js';
-import { questionLabel, isInvite, chosenReply } from '../public/js/shared/plan.js';
+import { questionLabel, isInvite, chosenReply, suggestedTimes, ownOptions } from '../public/js/shared/plan.js';
 import { signToken } from './token.js';
 
 export const escHtml = (s) =>
@@ -36,14 +36,30 @@ export async function openTarget(env, origin, member, planId) {
   return { url: `${baseUrl(env, origin)}/#k=${tok}&p=${planId}` };
 }
 
-export function answerSummary(t, lang, body, answers) {
+/**
+ * Her suggestions, one line ("💡 Sam ehdotti: la 6.12. klo 18.00") or a short list:
+ * "💡 Sam ehdotti:" then "• …" per item. Times formatted, options with their place.
+ */
+function suggestionLines(t, lang, name, a) {
+  const items = [
+    ...suggestedTimes(a).map((o) => escHtml(fmtSlot(t, lang, o))),
+    ...ownOptions(a).map((o) => escHtml(o.label) + (o.place ? ` · 📍 ${escHtml(o.place)}` : '')),
+  ];
+  if (!items.length) return [];
+  const head = `💡 ${t('n.suggested', { name: escHtml(name) })}:`;
+  return items.length === 1 ? [`${head} ${items[0]}`] : [head, ...items.map((x) => `• ${x}`)];
+}
+
+/** name: who answered (for "Sam ehdotti"). */
+export function answerSummary(t, lang, body, answers, name = '') {
   const lines = [];
   if (isInvite(body)) {
     // Invite: her button with its tag icon (the tag must be visible in my notices).
     const r = chosenReply(body, answers);
     lines.push(r ? `${ICON[r.tag]} ${escHtml(r.label)}` : '▫️');
-    const other = answers?.[body.questions[0]?.id]?.other;
-    if (other) lines.push(`<i>${t('n.own')}:</i> ${escHtml(other)}`);
+    const a = answers?.[body.questions[0]?.id];
+    lines.push(...suggestionLines(t, lang, name, a));
+    if (a?.other) lines.push(`<i>${t('n.note')}:</i> ${escHtml(a.other)}`); // the note to her suggestions
     return lines.join('\n');
   }
   for (const q of body.questions) {
@@ -57,7 +73,9 @@ export function answerSummary(t, lang, body, answers) {
       const sel = (a?.sel || []).map((id) => q.options.find((o) => o.id === id)?.label).filter(Boolean);
       lines.push(`<b>${label}</b>: ${sel.length ? escHtml(sel.join(', ')) : '–'}`);
     }
-    if (a?.other) lines.push(`<i>${t('n.own')}:</i> ${escHtml(a.other)}`);
+    lines.push(...suggestionLines(t, lang, name, a));
+    // time question: the note to her suggestions; choice question: older free text
+    if (a?.other) lines.push(`<i>${t(q.kind === 'time' ? 'n.note' : 'n.own')}:</i> ${escHtml(a.other)}`);
   }
   return lines.join('\n');
 }
@@ -71,7 +89,7 @@ export async function responseNotice(env, origin, { kind, plan, body, recipient,
   const lang = memberLang(env, recipient);
   const t = tFor(lang);
   const head = t({ sent: 'n.sent', resent: 'n.resent', updated: 'n.updated' }[kind], { name: escHtml(responder.name), title: escHtml(plan.title) });
-  const html = `<b>${head}</b>\n\n${answerSummary(t, lang, body, answers)}`;
+  const html = `<b>${head}</b>\n\n${answerSummary(t, lang, body, answers, responder.name)}`;
   return finish(t, html, plain(head), await openTarget(env, origin, recipient, plan.id));
 }
 

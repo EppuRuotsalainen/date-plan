@@ -20,6 +20,7 @@ export async function initTelegram(qs) {
   app.tg = W;
   app.initData = W.initData;
   app.startPlan = qs.get('p') || W.initDataUnsafe?.start_param || null;
+  app.startSection = qs.get('s') || null; // 'suggest': the bot's "Ehdota muuta aikaa" button
   // Drop Telegram's #tgWebAppData… fragment; our router uses the fragment.
   history.replaceState(null, '', location.pathname + location.search);
 

@@ -85,6 +85,8 @@ export function planKeyboard(t, env, origin, plan, body, current, { answerable =
       callback_data: `v:${plan.id}:${k}`,
     })));
   }
+  // an invite that allows another time: straight to "Joku muu aika?" in the Mini App
+  if (answerable && inv?.q.allowOther) rows.push([{ text: t('tg.suggestTime'), web_app: { url: `${miniAppUrl(env, origin, plan.id)}&s=suggest` } }]);
   rows.push([openButton(t, env, origin, plan.id)]);
   return { inline_keyboard: rows };
 }

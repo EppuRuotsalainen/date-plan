@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { signToken, hmac } from '../src/token.js';
+import { todayIn, addDays } from '../public/js/shared/fmt.js';
 import { fetchMember } from './fetch-member.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:8787';
@@ -493,6 +494,39 @@ test('invite via the app: Send with a yes auto-confirms (Mini App path)', async 
   assert.match(to(cs, 7001)[0].body.text, /^🍻 Sovittu!/);
   assert.match(toMe(cs)[0].body.text, /^<b>🍻 Sovittu:/);
   assert.ok(cs.some((c) => c.method === 'editMessageReplyMarkup'), 'buttons removed from the invite DM');
+});
+
+test('another time allowed: "Ehdota muuta aikaa" opens the Mini App there; my notice lists her suggestions', async () => {
+  const day = (n) => addDays(todayIn('Europe/Helsinki'), n);
+  const inv = invitePlan();
+  inv.body.questions[0].allowOther = true;
+  await reset();
+  const id = await publish(inv);
+  const kb = to(await calls(), 7001)[0].body.reply_markup.inline_keyboard;
+  assert.deepEqual(kb.map((row) => row[0].text), ['Kyllä, tulen mukaan!', 'Ehkä, kerron myöhemmin', 'En pääse, mulla on muuta', 'Ehdota muuta aikaa', 'Avaa suunnitelma']);
+  assert.match(kb[3][0].web_app.url, new RegExp(`/\\?tg=1&p=${id}&s=suggest$`), 'straight to "Joku muu aika?"');
+
+  // one suggested time: one line, then her note
+  await reset();
+  const init = await initData(SAM_TG);
+  let s = await call('POST', `/api/plans/${id}/send`, { init, body: { answers: { q1: { reply: 'r3', sug: [{ id: 'hs1', date: day(5), start: '20:00' }], other: 'käy myöhemminkin' } } } });
+  assert.equal(s.status, 200);
+  let notice = toMe(await calls())[0].body.text;
+  assert.match(notice, /\n❌ En pääse, mulla on muuta\n💡 Sam ehdotti: \S+ \d+\.\d+\. klo 20\.00\n<i>Lisätieto:<\/i> käy myöhemminkin$/);
+
+  // a poll: two times → a short list; her own activity with its place
+  const poll = { lang: 'fi', title: 'Viikonloppu?', body: { note: '', answerBy: '', questions: [
+    { id: 't1', kind: 'time', allowOther: true, options: [{ id: 's1', date: day(3), start: '12:00' }] },
+    { id: 'a1', kind: 'choice', role: 'activity', allowOther: true, options: [{ id: 'o1', label: 'Sauna' }] }] } };
+  const pid = await publish(poll);
+  await reset();
+  s = await call('POST', `/api/plans/${pid}/send`, { init, body: { answers: {
+    t1: { slots: { s1: 'no' }, sug: [{ id: 'hs1', date: day(4), start: '18:00' }, { id: 'hs2', date: day(5), start: '14:00', end: '16:00' }] },
+    a1: { own: [{ id: 'ho1', label: 'Keilailu', place: 'Tapiola' }] } } } });
+  assert.equal(s.status, 200);
+  notice = toMe(await calls())[0].body.text;
+  assert.match(notice, /❌ \S+ [\d.]+ klo 12\.00\n💡 Sam ehdotti:\n• \S+ [\d.]+ klo 18\.00\n• \S+ [\d.]+ klo 14\.00–16\.00\n/);
+  assert.match(notice, /\n💡 Sam ehdotti: Keilailu · 📍 Tapiola$/);
 });
 
 test('invite reschedule: edit the one time + place/link → "Uusi aika:" DM, same .ics event with higher SEQUENCE', async () => {

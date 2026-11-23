@@ -25,6 +25,12 @@ test('each unanswered time slot counts separately, plus each unanswered question
   assert.equal(unansweredCount(body, all), 0);
   // her own time suggestion doesn't answer the listed times
   assert.equal(unansweredSummary(body, { t: { other: 'Ma klo 18?' } }).times, 3);
+  assert.equal(unansweredSummary(body, { t: { sug: [{ id: 'x1', date: '2026-12-07', start: '18:00' }] } }).times, 3);
+  // her own option answers a choice question; suggested times answer a time question with only "another time"
+  assert.equal(unansweredSummary(body, { act: { own: [{ id: 'x2', label: 'Keilailu' }] } }).questions, 1);
+  const onlyOther = { questions: [{ id: 'q', kind: 'time', allowOther: true, options: [] }] };
+  assert.equal(unansweredCount(onlyOther, {}), 1);
+  assert.equal(unansweredCount(onlyOther, { q: { sug: [{ id: 'x3', date: '2026-12-07', start: '18:00' }] } }), 0);
   // an invite: its one reply
   const invite = { type: 'invite', questions: [{ id: 'q1', kind: 'time', options: [{ id: 's1' }], replies: [{ id: 'r1', label: 'Joo', tag: 'yes' }] }] };
   assert.deepEqual(unansweredItems(invite, {}), [{ kind: 'question', qId: 'q1' }]);

@@ -2,7 +2,7 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, richText, LIMITS } from './validate.js';
-import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink } from '../public/js/shared/plan.js';
+import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink, suggestedTimes, ownOptions } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
 import { randomId } from './token.js';
@@ -248,9 +248,9 @@ async function writeResponse(ctx, req, id, sending) {
  */
 export async function applyAnswers(env, origin, exec, { plan, body, me, members, answers: input, sending }) {
   if (plan.state !== 'open') throw new HttpError(409, 'locked');
-  const answers = validateAnswers(body, input);
   const rows = await db.getResponses(env.DB, plan.id);
   const cur = rows.find((r) => r.member_id === me.id);
+  const answers = validateAnswers(body, input, { prev: parse(cur?.answers, {}), tz: me.tz || env.TZ || 'Europe/Helsinki' });
   const t = now();
   const wasSent = cur && (cur.status === 'final' || cur.status === 'updated');
   const sentBefore = !!cur?.sent_at; // a repeat Send → "päivitti vastauksensa", not a second "vastasi"
@@ -316,7 +316,8 @@ export async function confirm(ctx, req, id) {
   const answers = parse(resp?.answers, {});
 
   const tq = body.questions.find((q) => q.kind === 'time');
-  let slot = tq?.options.find((o) => o.id === input.timeId);
+  // one of my times, or one she suggested (stored in her answers)
+  let slot = tq?.options.find((o) => o.id === input.timeId) || suggestedTimes(answers[tq?.id]).find((o) => o.id === input.timeId);
   if (!slot) throw new HttpError(400, 'invalid', { field: 'timeId' });
 
   // Rescheduling an invite: it has one time, so the time itself (and place/link) is edited.
@@ -325,8 +326,10 @@ export async function confirm(ctx, req, id) {
   if (input.slot != null) {
     if (!isInvite(body) || typeof input.slot !== 'object') throw new HttpError(400, 'invalid', { field: 'slot' });
     if (plan.state === 'open') throw new HttpError(409, 'not_confirmed');
-    // date/start/end move the time; place/link are the invite's (shared) place and link
-    const moved = { id: slot.id, note: slot.note };
+    // date/start/end move the invite's one time (also when the locked time was her suggestion);
+    // place/link are the invite's (shared) place and link
+    const own = tq.options[0];
+    const moved = { id: own.id, note: own.note };
     for (const k of ['date', 'start', 'end']) moved[k] = input.slot[k] ?? '';
     const v = validatePlan({ lang: plan.lang, title: plan.title, body: {
       ...body, place: input.slot.place ?? '', link: input.slot.link ?? '', questions: [{ ...tq, options: [moved] }],
@@ -338,7 +341,7 @@ export async function confirm(ctx, req, id) {
   const aq = body.questions.find((q) => q.role === 'activity');
   let activity = null;
   if (input.activityId) {
-    const o = aq?.options.find((x) => x.id === input.activityId);
+    const o = aq && (aq.options.find((x) => x.id === input.activityId) || ownOptions(answers[aq.id]).find((x) => x.id === input.activityId));
     if (!o) throw new HttpError(400, 'invalid', { field: 'activityId' });
     activity = o;
   } else if (input.activityOther) {

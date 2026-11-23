@@ -3,7 +3,7 @@ import { h, fill, icon, iconBtn, toast, confirmDialog, dialog, shareLink } from 
 import { api, errorText } from '../api.js';
 import { app, tFor, go, onCleanup } from '../state.js';
 import { fmtSlot, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, cleanBody, isInvite, chosenReply, normalizeLink, LIMITS, suggestedTimes, ownOptions, timeChoices, activityChoices, isPastSlot } from '../shared/plan.js';
 import { sendPlans } from '../send.js';
 import { calendarButtons } from '../calendar.js';
 import { richBlocks } from '../rich.js';
@@ -12,7 +12,8 @@ import { richPlain, rawCap } from '../shared/richtext.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
 
 const POLL_MS = 20000;
-const RANK = { yes: 0, maybe: 1, undefined: 2, no: 3 };
+// lock-in order: her yes, her own suggestions, maybe, not answered, no
+const rankOf = (s) => (s.suggested ? 1 : ({ yes: 0, maybe: 2, no: 4 }[s.answer] ?? 3));
 
 export async function renderPlan(root, data) {
   const { plan, role } = data;
@@ -26,7 +27,9 @@ export async function renderPlan(root, data) {
         onSend: (answers) => api('POST', `/api/plans/${plan.id}/send`, { answers }),
         onConfirmed: () => app.route(), // invite auto-confirmed by her Yes → reload into the "Sovittu!" card
         nav: navBack(tp),
+        focus: app.startSection,
       });
+      app.startSection = null;
       root.replaceChildren(v.el);
       onCleanup(v.dispose);
       return;
@@ -286,6 +289,7 @@ function creatorView(root, initial, t) {
               return h('li', { class: 'ans-item', 'data-state': v || '' },
                 answerChip(t, v), h('span', {}, fmtSlot(t, lang, s)));
             })),
+            suggestionList(a),
             a.other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, a.other)));
         }
         return h('div', { class: 'ans-block' }, label,
@@ -295,8 +299,24 @@ function creatorView(root, initial, t) {
               h('span', { class: 'ans-chip', 'aria-hidden': 'true' }, on ? icon('check') : ''), h('span', { class: on ? 'strong' : 'muted' }, o.label),
               h('span', { class: 'sr-only' }, on ? ` (${t('a.yes')})` : ''));
           })),
+          suggestionList(a),
           a.other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, a.other)));
       }));
+  }
+
+  /** "{name} ehdotti" — her own times and options, marked by the chip (no inflected names). */
+  const sugChip = () => h('span', { class: 'sug-chip' }, t('a.suggestedBy', { name: partner }));
+  function suggestionList(a) {
+    const times = suggestedTimes(a), own = ownOptions(a);
+    if (!times.length && !own.length) return null;
+    return h('ul', { class: 'ans-list sug-list' },
+      times.map((s) => h('li', { class: 'ans-item', 'data-state': 'suggested' },
+        h('span', { class: 'ans-chip chip-sug', 'aria-hidden': 'true' }, icon('speech')),
+        h('span', { class: 'strong' }, fmtSlot(t, lang, s)), sugChip(),
+        isPastSlot(s, app.tz) && h('span', { class: 'sug-chip past' }, t('c.passed')))),
+      own.map((o) => h('li', { class: 'ans-item', 'data-state': 'suggested' },
+        h('span', { class: 'ans-chip chip-sug', 'aria-hidden': 'true' }, icon('speech')),
+        h('span', { class: 'strong' }, o.label, o.place ? h('span', { class: 'muted' }, ` · ${o.place}`) : null), sugChip())));
   }
 
   /** Invite: the time and her chosen button (tag color + label). */
@@ -310,6 +330,7 @@ function creatorView(root, initial, t) {
       h('ul', { class: 'ans-list' },
         h('li', { class: 'ans-item', 'data-state': r?.tag || '' },
           answerChip(t, r?.tag), h('span', { class: r ? 'strong' : 'muted' }, r ? r.label : '–'))),
+      suggestionList(answers[q?.id]),
       other && h('p', { class: 'ans-other' }, icon('speech'), h('span', {}, other)));
   }
 
@@ -322,19 +343,22 @@ function creatorView(root, initial, t) {
     if (!enabled) { sec.append(h('p', { class: 'muted' }, t('c.lockinWait', { name: partner }))); return sec; }
     if (!tq) { sec.append(h('p', { class: 'muted' }, t('c.noTimes'))); return sec; }
 
-    const ta = answers[tq.id]?.slots || {};
-    const slots = [...tq.options].sort((x, y) => (RANK[ta[x.id]] - RANK[ta[y.id]]) || (x.date + x.start).localeCompare(y.date + y.start));
+    // my times (with her answer) and the times she suggested; her suggestions that have passed aren't offered
+    const slots = timeChoices(body, answers, { tz: app.tz }).filter((s) => !(s.suggested && s.past))
+      .sort((x, y) => (rankOf(x) - rankOf(y)) || (x.date + x.start).localeCompare(y.date + y.start));
     const c = plan.confirmed;
-    const sel = aq ? answers[aq.id]?.sel || [] : [];
+    // activities: mine she picked first, then her own, then the rest of mine
+    const acts = activityChoices(body, answers).sort((x, y) => (y.picked - x.picked) || (x.suggested - y.suggested));
     const other = aq ? answers[aq.id]?.other : '';
-    const actValid = (v) => v === 'none' || (v === 'other' && !!other) || (v?.startsWith('o:') && aq?.options.some((o) => 'o:' + o.id === v));
+    const actValid = (v) => v === 'none' || (v === 'other' && !!other) || (v?.startsWith('o:') && acts.some((o) => 'o:' + o.id === v));
+    const firstPicked = acts.find((o) => o.picked);
 
     // Defaults from the saved lock-in (reschedule) or from her current answers (first lock-in).
     const def = {
-      timeId: c?.timeId && slots.some((s) => s.id === c.timeId) ? c.timeId : (ta[slots[0].id] !== 'no' ? slots[0].id : null),
+      timeId: c?.timeId && slots.some((s) => s.id === c.timeId) ? c.timeId : (slots.find((s) => s.answer !== 'no')?.id || null),
       activity: c
         ? (c.activityId ? 'o:' + c.activityId : c.activityOther ? 'other' : 'none')
-        : sel[0] ? 'o:' + sel[0] : other ? 'other' : aq?.options.length ? 'o:' + aq.options[0].id : 'none',
+        : firstPicked ? 'o:' + firstPicked.id : other ? 'other' : acts.length ? 'o:' + acts[0].id : 'none',
       note: c?.note || '',
     };
     if (!actValid(def.activity)) def.activity = other ? 'other' : 'none';
@@ -349,17 +373,19 @@ function creatorView(root, initial, t) {
     const paintSummary = () => {
       const s = lock.slot ? (lock.slot.date && lock.slot.start ? lock.slot : null) : slots.find((x) => x.id === lock.timeId);
       const act = lock.activity === 'other' ? other
-        : lock.activity?.startsWith('o:') ? aq.options.find((o) => 'o:' + o.id === lock.activity)?.label : '';
+        : lock.activity?.startsWith('o:') ? acts.find((o) => 'o:' + o.id === lock.activity)?.label : '';
       summary.textContent = s ? [fmtSlot(t, lang, s), act].filter(Boolean).join(' · ') : t('c.pickTimeFirst');
     };
     const choose = (key, value) => () => { pick[key] = value; lock[key] = value; paintSummary(); };
 
-    // An invite has exactly one time: no picker. Rescheduling edits that time (and place/link).
-    if (isInvite(body)) {
-      lock.timeId = slots[0].id;
+    // An invite has one time of mine: no picker, unless she suggested times of her own.
+    // Rescheduling an invite edits that one time (and place/link).
+    const mine = tq.options[0];
+    if (isInvite(body) && (rescheduling || slots.length === 1)) {
+      lock.timeId = mine.id;
       lock.slot = null;
       if (rescheduling) {
-        const base = { date: c?.date || slots[0].date, start: c?.start || slots[0].start, end: c?.end || '', place: c?.place || '', link: c?.link || '' };
+        const base = { date: c?.date || mine.date, start: c?.start || mine.start, end: c?.end || '', place: c?.place || '', link: c?.link || '' };
         lock.slot = { ...base, ...(pick.slot || {}) };
         const set = (k) => (e) => { pick.slot = { ...(pick.slot || {}), [k]: e.target.value }; lock.slot[k] = e.target.value; paintSummary(); };
         const input = (k, type, extra = {}) => h('input', { id: 'lock-' + k, type, class: 'input', value: lock.slot[k], oninput: set(k), onchange: set(k), ...extra });
@@ -382,14 +408,13 @@ function creatorView(root, initial, t) {
     } else sec.append(h('fieldset', { class: 'pick' },
       h('legend', {}, t('c.pickTime')),
       slots.map((s) => radioCard('lock-time', s.id, lock.timeId === s.id, choose('timeId', s.id),
-        h('span', { class: 'pick-main' }, fmtSlot(t, lang, s)), answerChip(t, ta[s.id])))));
+        h('span', { class: 'pick-main' }, fmtSlot(t, lang, s)), s.suggested ? sugChip() : answerChip(t, s.answer)))));
 
-    if (aq && (aq.options.length || other)) {
-      const opts = [...aq.options].sort((x, y) => (sel.includes(y.id) - sel.includes(x.id)));
+    if (aq && (acts.length || other)) {
       sec.append(h('fieldset', { class: 'pick' },
         h('legend', {}, t('c.pickActivity')),
-        opts.map((o) => radioCard('lock-act', 'o:' + o.id, lock.activity === 'o:' + o.id, choose('activity', 'o:' + o.id),
-          h('span', { class: 'pick-main' }, o.label), sel.includes(o.id) ? answerChip(t, 'yes') : null)),
+        acts.map((o) => radioCard('lock-act', 'o:' + o.id, lock.activity === 'o:' + o.id, choose('activity', 'o:' + o.id),
+          h('span', { class: 'pick-main' }, o.label), o.suggested ? sugChip() : o.picked ? answerChip(t, 'yes') : null)),
         other && radioCard('lock-act', 'other', lock.activity === 'other', choose('activity', 'other'),
           h('span', { class: 'pick-main' }, t('c.ownIdea', { text: other })), answerChip(t, 'yes')),
         radioCard('lock-act', 'none', lock.activity === 'none', choose('activity', 'none'),

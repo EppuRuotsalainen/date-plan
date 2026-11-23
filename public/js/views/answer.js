@@ -1,10 +1,10 @@
 // The answer form (her view). Also used for the builder's preview (preview: true → nothing is saved).
-import { h, icon, brandIcon, savedIndicator, makeSaver, toast, dialog } from '../ui.js';
+import { h, fill, icon, iconBtn, brandIcon, savedIndicator, makeSaver, toast, dialog } from '../ui.js';
 import { errorText } from '../api.js';
 import { fmtSlot, fmtWeekdayShort, mondayOf, addDays, parseDate, isoWeek, todayIn, fmtMonth, fmtWhen } from '../shared/fmt.js';
-import { questionLabel, answerableQuestions, unansweredSummary, inviteParts, slotPlace, slotLink } from '../shared/plan.js';
+import { questionLabel, answerableQuestions, unansweredSummary, inviteParts, slotPlace, slotLink, newId, LIMITS, suggestedTimes, ownOptions, isPastSlot } from '../shared/plan.js';
 import { richBlocks, richInline } from '../rich.js';
-import { autoGrow } from '../editors.js';
+import { autoGrow, makeEditors } from '../editors.js';
 
 export { autoGrow }; // used by the plan view
 
@@ -45,7 +45,24 @@ export function renderAnswer(opts) {
   function change() {
     if (status === 'final') status = 'updated';
     refreshFooter();
-    saver?.schedule(structuredClone(answers));
+    saver?.schedule(cleanAnswers());
+  }
+
+  // ---- her own suggestions (same editors as the builder) ----
+  const tz = opts.tz || 'Europe/Helsinki';
+  const ed = makeEditors({ t, tp: () => t, changed: change });
+  // suggested times saved before: kept even once their time has passed (the server allows that too)
+  const keyOf2 = (o) => `${o.id}|${o.date}|${o.start}`;
+  const savedSug = new Set(Object.values(opts.answers || {}).flatMap((a) => suggestedTimes(a).map(keyOf2)));
+  const newPast = (o) => isPastSlot(o, tz) && !savedSug.has(keyOf2(o));
+  /** What is saved: without unfinished suggestions (no date / time / label) or new ones in the past. */
+  function cleanAnswers() {
+    const out = structuredClone(answers);
+    for (const a of Object.values(out)) {
+      if (a.sug) { a.sug = a.sug.filter((o) => o.date && o.start && !newPast(o)); if (!a.sug.length) delete a.sug; }
+      if (a.own) { a.own = a.own.filter((o) => o.label?.trim()); if (!a.own.length) delete a.own; }
+    }
+    return out;
   }
 
   // ---- header ----
@@ -127,7 +144,7 @@ export function renderAnswer(opts) {
     const shared = (body.place || body.link) && h('div', { class: 'shared-meta' }, meta({ place: body.place, link: body.link }));
     return section(q, idx, t('a.timeHint'), [
       shared, strip, list,
-      q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
+      q.allowOther && suggestTimes(q),
     ]);
   }
 
@@ -156,8 +173,68 @@ export function renderAnswer(opts) {
       o.link && h('a', { class: 'icon-btn opt-link', href: o.link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': t('common.openLink') + ': ' + o.label }, icon('link'))));
     return section(q, idx, q.multi ? t('a.pickSeveral') : t('a.pickOne'), [
       h('div', { class: 'opts', role: 'group', 'aria-label': questionLabel(t, q) }, rows),
-      q.allowOther && otherInput(q, t('a.other'), t('a.otherPh')),
+      q.allowOther && ownChoices(q),
     ]);
+  }
+
+  /** "Joku muu aika?": up to 3 times of her own (date / start / end, as in the builder) + one note. */
+  function suggestTimes(q) {
+    const box = h('div', { class: 'suggest', id: 'suggest-' + q.id });
+    const min = todayIn(tz);
+    const note = otherInput(q, t('a.suggestNote'), t('a.suggestNotePh'), t('common.optional'));
+    function paint(focusLast = false) {
+      const list = suggestedTimes(ans(q));
+      const items = list.map((o, i) => {
+        const warn = h('p', { class: 'notice warn sug-past', hidden: !newPast(o) }, t('a.pastSuggestion'));
+        return ed.timeEditor(o, {
+          min, cls: 'sug-item', after: warn, onChange: () => { warn.hidden = !newPast(o); },
+          tools: iconBtn('trash', t('common.remove'), () => { list.splice(i, 1); if (!list.length) delete ans(q).sug; change(); paint(); }),
+        });
+      });
+      fill(box,
+        h('p', { class: 'label' }, t('a.otherTime')),
+        h('p', { class: 'hint' }, t('a.suggestHint')),
+        items.length ? h('ol', { class: 'b-list sug-list' }, items) : null,
+        list.length < LIMITS.suggestions && h('button', { type: 'button', class: 'btn small add-sug', onclick: () => {
+          // the day after her latest suggestion (or tomorrow), same start time
+          const a = ans(q); const last = suggestedTimes(a).filter((o) => o.date).at(-1);
+          (a.sug ||= []).push({ id: newId(), date: addDays(last?.date || min, 1), start: last?.start || '18:00' });
+          change(); paint(true);
+        } }, icon('plus'), t('a.addSuggestion')),
+        note);
+      if (focusLast) box.querySelector('.sug-item:last-child input[type="date"]')?.focus();
+    }
+    paint();
+    box.paint = paint;
+    return box;
+  }
+
+  /** "Oma ehdotus": up to 3 options of her own (label + place / link / note, as in the builder). */
+  function ownChoices(q) {
+    const box = h('div', { class: 'suggest own' });
+    function paint(focusLast = false) {
+      const a = ans(q);
+      const list = ownOptions(a);
+      const items = list.map((o, i) => ed.optionEditor(o, {
+        ph: t('a.ownPh'), cls: 'own-item',
+        tools: iconBtn('trash', t('common.remove'), () => { list.splice(i, 1); if (!list.length) delete a.own; change(); paint(); }),
+      }));
+      fill(box,
+        h('p', { class: 'label' }, t('a.other')),
+        h('p', { class: 'hint' }, t('a.ownHint')),
+        // free text from before suggestions had a shape: shown, can be removed, not editable
+        a.other ? h('div', { class: 'legacy-other' },
+          h('p', { class: 'muted' }, t('a.legacyOther')),
+          h('p', {}, a.other),
+          h('button', { type: 'button', class: 'btn small ghost', onclick: () => { delete a.other; change(); paint(); } }, t('common.remove'))) : null,
+        items.length ? h('ol', { class: 'b-list own-list' }, items) : null,
+        list.length < LIMITS.suggestions && h('button', { type: 'button', class: 'btn small', onclick: () => {
+          (a.own ||= []).push({ id: newId(), label: '' }); paint(true); // saved once it has a label
+        } }, icon('plus'), t('a.addOwn')));
+      if (focusLast) box.querySelector('.own-item:last-child input')?.focus();
+    }
+    paint();
+    return box;
   }
 
   function meta(o, withLink = true) {
@@ -169,10 +246,10 @@ export function renderAnswer(opts) {
     return parts.length ? h('span', { class: 'meta' }, parts) : null;
   }
 
-  function otherInput(q, label, ph) {
+  function otherInput(q, label, ph, hint) {
     const id = 'other-' + q.id;
     return h('div', { class: 'other' },
-      h('label', { for: id }, label),
+      h('label', { for: id }, label, hint && h('span', { class: 'opt-hint' }, ' · ', hint)),
       h('textarea', {
         id, class: 'input', rows: 1, maxlength: 300, placeholder: ph, value: ans(q).other || '',
         oninput: (e) => {
@@ -256,13 +333,13 @@ export function renderAnswer(opts) {
     sendBtn.disabled = true;
     try {
       await saver.settle();
-      const r = await opts.onSend(structuredClone(answers));
+      const r = await opts.onSend(cleanAnswers());
       status = r.status;
       saved.set('idle');
       showSent();
     } catch (e) {
       toast(errorText(t, e));
-      saver.schedule(structuredClone(answers));
+      saver.schedule(cleanAnswers());
     } finally {
       sendBtn.disabled = false;
       refreshFooter();
@@ -292,7 +369,7 @@ export function renderAnswer(opts) {
         status2.replaceChildren(t('a.inviteSending'));
         try {
           await saver.settle();
-          const res = await opts.onSend(structuredClone(answers));
+          const res = await opts.onSend(cleanAnswers());
           status = res.status;
           if (res.confirmed) { opts.onConfirmed?.(); return; } // auto-confirmed → show the "Sovittu!" card
         } catch (e) {
@@ -315,7 +392,7 @@ export function renderAnswer(opts) {
         h('p', { class: 'hint' }, t('a.inviteHint')),
         h('div', { class: 'replies', role: 'group' }, btns),
         body.autoConfirm && yesList && h('p', { class: 'hint' }, t('a.autoHint', { labels: yesList })),
-        q.allowOther && otherInput(q, t('a.otherTime'), t('a.otherTimePh')),
+        q.allowOther && suggestTimes(q),
         h('div', { class: 'invite-status' }, status2, saved.el), seenSlot),
     ];
   }
@@ -346,6 +423,16 @@ export function renderAnswer(opts) {
 
   refreshFooter();
   queueMicrotask(() => el.querySelectorAll('textarea').forEach(autoGrow));
+  // Opened from "Ehdota muuta aikaa" in Telegram: to "Joku muu aika?" with one time open
+  // (empty, so nothing is saved until she picks a date and time).
+  if (opts.focus === 'suggest') setTimeout(() => {
+    const q = inv?.slot ? inv.q : qs.find((x) => x.kind === 'time');
+    const box = q?.allowOther && el.querySelector('#suggest-' + q.id);
+    if (!box) return;
+    if (!suggestedTimes(ans(q)).length) { (ans(q).sug ||= []).push({ id: newId(), date: '', start: '' }); box.paint(); }
+    box.scrollIntoView({ block: 'center' });
+    box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
+  }, 0);
   return { el, dispose() { saver?.flush(); saver?.dispose(); } };
 }
 
