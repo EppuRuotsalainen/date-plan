@@ -18,7 +18,8 @@
   // "Avaa NEIPAlle?": back to the bot when we came from Telegram, else to the app
   if (/^[A-Za-z0-9_]{5,32}$/.test(bot)) back.href = `https://t.me/${bot}`;
 
-  fetch(`/i18n/${lang}.json`).then((r) => r.json()).then((t) => {
+  // relative to this script (a classic script: document.currentScript), so it works from /v/<hash>/js/ too
+  fetch(new URL(`../i18n/${lang}.json`, document.currentScript?.src || location.href)).then((r) => r.json()).then((t) => {
     add.textContent = t['d.addToCal'];
     back.textContent = t['cal.back'];
     hint.textContent = valid ? t['cal.hint'] : t['cal.invalid'];

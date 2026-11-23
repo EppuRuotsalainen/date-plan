@@ -56,5 +56,7 @@ export function initKeyboard() {
     }, 60);
   }, true);
   vv?.addEventListener('resize', () => soon());
-  app.tg?.onEvent?.('viewportChanged', (e) => { if (!e || e.isStateStable) soon(); });
+  // Telegram's viewport events, once its script is there (the Mini App doesn't wait for it)
+  const attachTg = () => app.tg?.onEvent?.('viewportChanged', (e) => { if (!e || e.isStateStable) soon(); });
+  if (app.tg) attachTg(); else document.addEventListener('tgready', attachTg, { once: true });
 }

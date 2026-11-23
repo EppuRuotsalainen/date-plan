@@ -185,7 +185,7 @@ export async function settings(t, { section = null } = {}) {
         member.telegram?.blocked ? t('set.tgBlocked') : member.telegram?.linked ? '✓ ' + t('set.tgLinked') : t('set.tgNotLinked')),
       app.telegramBot && invite,
       h('div', { class: 'link-row-btns' },
-        !app.tg && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
+        !app.inTelegram && h('button', { type: 'button', class: 'btn small', onclick: () => memberLink(t, member.id, false, label) }, icon('share'), t('common.share')),
         app.telegramBot && h('button', { type: 'button', class: 'btn small', onclick: () => tgInvite(t, member, paintInvite) }, icon('send'), t('set.tgInvite')),
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
   };

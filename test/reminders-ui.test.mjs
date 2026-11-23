@@ -217,17 +217,31 @@ test('⚙ Asetukset opens over the page (heading focused, no outline); closing k
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
-/** A browser context with a stand-in for telegram-web-app.js: signed initData for Sam, and a back button the test can press. */
-async function miniApp() {
+/** Signed Telegram initData for Sam (the test bot token). */
+async function signedInitData() {
   const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
   const params = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), query_id: 'AAHtest', user: JSON.stringify({ id: 7312, first_name: 'Sam' }) });
   params.set('hash', hex(await hmac(await hmac('WebAppData', '123456:fake-test-token'), [...params].map(([k, v]) => `${k}=${v}`).sort().join('\n'))));
+  return params.toString();
+}
+
+/**
+ * A browser context with a stand-in for telegram-web-app.js: signed initData for Sam, and a back
+ * button the test can press. script: 'now' (default), a delay in ms, 'fail' (network error) or 'hang'.
+ */
+async function miniApp({ script = 'now' } = {}) {
+  const params = new URLSearchParams(await signedInitData());
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fi-FI', timezoneId: 'Europe/Helsinki' });
-  await ctx.route('https://telegram.org/js/telegram-web-app.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `
+  await ctx.route('https://telegram.org/js/telegram-web-app.js', async (route) => {
+    if (script === 'fail') return route.abort();
+    if (script === 'hang') return; // never answered
+    if (typeof script === 'number') await new Promise((r) => setTimeout(r, script));
+    return route.fulfill({ contentType: 'text/javascript', body: `
     window.Telegram = { WebApp: { initData: ${JSON.stringify(params.toString())}, initDataUnsafe: {}, colorScheme: 'light', platform: 'ios',
       isVersionAtLeast: () => true, setHeaderColor() {}, setBackgroundColor() {}, setBottomBarColor() {}, onEvent() {}, ready() {}, expand() {},
       openLink() {}, openTelegramLink() {},
-      BackButton: { isVisible: false, cb: null, show() { this.isVisible = true; }, hide() { this.isVisible = false; }, onClick(cb) { this.cb = cb; } } } };` }));
+      BackButton: { isVisible: false, cb: null, show() { this.isVisible = true; }, hide() { this.isVisible = false; }, onClick(cb) { this.cb = cb; } } } };` });
+  });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => { throw e; });
   return { ctx, p };
@@ -342,4 +356,39 @@ test('deep link: a plan opened straight from a Telegram button (or a plan link),
   assert.equal(await page.locator('.card.my-reminders').count(), 1);
   assert.equal(await page.evaluate(() => scrollY), y);
   await page.setViewportSize({ width: 390, height: 844 });
+});
+
+// Telegram opens the Mini App with the launch data in the URL: #tgWebAppData=…&tgWebAppPlatform=…
+const launchHash = async () => '#' + new URLSearchParams({ tgWebAppData: await signedInitData(), tgWebAppVersion: '8.0', tgWebAppPlatform: 'ios',
+  tgWebAppThemeParams: JSON.stringify({ bg_color: '#1c1c1d', text_color: '#ffffff' }) }).toString();
+
+test('Mini App start: from the URL\'s launch data, without waiting for Telegram\'s script (it attaches when it arrives)', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Nopea alku', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  const { ctx, p } = await miniApp({ script: 2500 }); // Telegram's script takes 2.5 s
+  const t0 = Date.now();
+  await p.goto(`${BASE}/?tg=1&p=${id}${await launchHash()}`);
+  await p.locator('.card.my-reminders').waitFor();
+  const shown = Date.now() - t0;
+  assert.ok(shown < 2500, `the plan showed before the script arrived (${shown} ms)`);
+  assert.equal(await p.evaluate(() => !!window.Telegram), false, 'script not there yet');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark', 'theme from the launch data');
+  assert.equal(await p.evaluate(() => location.hash.includes('tgWebAppData')), false, 'URL cleaned');
+  assert.match(await p.evaluate(() => sessionStorage.getItem('__telegram__initParams')), /tgWebAppData/, 'kept where the script reads it');
+  await p.waitForFunction(() => window.Telegram?.WebApp?.BackButton.isVisible, null, { timeout: 5000 }); // attached once it arrived
+  assert.equal(await p.locator('.nav-back').isVisible(), false);
+  await ctx.close();
+});
+
+test('Mini App start: Telegram\'s script fails or never answers → the app still works, with its own back arrow', async (t) => {
+  if (skip) return t.skip(skip);
+  const id = await lockedFor('Ilman skriptiä', { date: day(6), start: '12:00' }, { at: ['morn9'], who: 'both' });
+  for (const script of ['fail', 'hang']) {
+    const { ctx, p } = await miniApp({ script });
+    await p.goto(`${BASE}/?tg=1&p=${id}${await launchHash()}`);
+    await p.locator('.card.my-reminders').waitFor({ timeout: 3000 }); // signed in from the URL, no script needed
+    await p.waitForFunction(() => !('tg' in document.documentElement.dataset), null, { timeout: 6000 }); // after the 4 s limit at most
+    assert.equal(await p.locator('.nav-back').isVisible(), true, `${script}: the in-page back arrow is back`);
+    await ctx.close();
+  }
 });

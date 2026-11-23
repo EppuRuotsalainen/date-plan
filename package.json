@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "node scripts/deploy-guard.mjs && wrangler deploy --env=\"\"",
+    "deploy": "node scripts/deploy-guard.mjs && node scripts/build-assets.mjs && wrangler deploy --env=\"\" --assets=./dist",
     "release": "node scripts/release.mjs",
     "db:migrate:local": "wrangler d1 migrations apply dates --local",
     "db:migrate:remote": "node scripts/deploy-guard.mjs --migrate dates && wrangler d1 migrations apply dates --remote --env=\"\"",
@@ -16,7 +16,7 @@
     "telegram:setup": "node scripts/telegram-setup.mjs",
     "mock:telegram": "node test/mock-telegram.mjs",
     "staging:migrate": "wrangler d1 migrations apply dates-staging --remote --env staging",
-    "staging:deploy": "node scripts/deploy-guard.mjs --staging && wrangler deploy --env staging",
+    "staging:deploy": "node scripts/deploy-guard.mjs --staging && node scripts/build-assets.mjs && wrangler deploy --env staging --assets=./dist",
     "staging:setup": "node scripts/setup.mjs init --remote --env staging",
     "staging:telegram": "node scripts/telegram-setup.mjs --env staging",
     "staging:wipe": "node scripts/wipe-staging.mjs",

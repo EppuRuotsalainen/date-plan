@@ -27,7 +27,7 @@ export function lsSet(k, v) {
 // ---- i18n ----
 async function loadDict(lang) {
   if (!app.dicts[lang]) {
-    const r = await fetch(`/i18n/${lang}.json`);
+    const r = await fetch(new URL(`../i18n/${lang}.json`, import.meta.url)); // relative: also from /v/<hash>/js/
     app.dicts[lang] = await r.json();
   }
   return app.dicts[lang];

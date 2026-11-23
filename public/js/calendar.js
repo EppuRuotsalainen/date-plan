@@ -8,7 +8,7 @@ import { app } from './state.js';
 import { slotRange } from './shared/fmt.js';
 
 export function calendarPlatform() {
-  const tp = app.tg?.platform;
+  const tp = app.tg?.platform || app.tgPlatform; // the launch data has it before Telegram's script
   if (tp === 'ios') return 'apple';
   if (tp === 'android' || tp === 'android_x') return 'android';
   if (tp) return 'other'; // Telegram Desktop / macOS / web: the browser that opens may not be Safari
@@ -28,7 +28,7 @@ export function calPage(icsUrl, lang) {
   const u = new URL(icsUrl, location.href);
   const m = /^\/ics\/(i1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22})\.ics$/.exec(u.pathname);
   if (!m) return icsUrl;
-  const bot = app.tg && app.botUsername ? `&b=${app.botUsername}` : ''; // "Avaa NEIPAlle?" → back to the bot
+  const bot = app.inTelegram && app.botUsername ? `&b=${app.botUsername}` : ''; // "Avaa NEIPAlle?" → back to the bot
   return `${u.origin}/cal#t=${m[1]}&l=${lang === 'en' ? 'en' : 'fi'}${bot}`;
 }
 
@@ -64,7 +64,7 @@ export function calendarButtons(t, { icsUrl, title, confirmed, tz, details }) {
   if (platform === 'android') {
     return [
       primary(() => openUrl(google(), { newTab: true })),
-      app.tg
+      app.inTelegram
         ? h('button', { type: 'button', class: 'btn small ghost', onclick: () => openUrl(icsUrl, { lang }) }, t('d.downloadIcs'))
         : h('a', { class: 'btn small ghost', href: icsUrl, download: '' }, t('d.downloadIcs')),
     ];

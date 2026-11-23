@@ -6,3 +6,4 @@ node_modules/
 *.log
 /screenshots/
 !.dev.vars.example
+/dist/

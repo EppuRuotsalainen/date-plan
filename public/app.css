@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: "Bricolage Grotesque";
-  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  src: url("fonts/bricolage-grotesque-latin.woff2") format("woff2"); /* relative: also from /v/<hash>/ */
   font-weight: 700 800;
   font-style: normal;
   font-display: swap;

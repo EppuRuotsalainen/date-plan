@@ -54,7 +54,7 @@ export async function renderPlan(root, data) {
  * plan-scoped link (it can't open the overview) a small "Avaa kaikki suunnitelmat" to the bot.
  */
 export function navBack(t) {
-  if (app.scope === '*' || app.tg) return iconBtn('back', t('common.back'), () => go({}), 'nav-back'); // hidden in the Mini App (Telegram's BackButton)
+  if (app.scope === '*' || app.inTelegram) return iconBtn('back', t('common.back'), () => go({}), 'nav-back'); // hidden in the Mini App (Telegram's BackButton)
   if (app.botUsername) return h('a', { class: 'all-plans-link', href: `https://t.me/${app.botUsername}`, target: '_blank', rel: 'noopener noreferrer' }, t('nav.allPlans'));
   return h('span', { class: 'topbar-spacer' });
 }
