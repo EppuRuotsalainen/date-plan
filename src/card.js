@@ -10,7 +10,9 @@ import * as db from './db.js';
 import { icsUrl, shareVerOf } from './ics.js';
 
 const parse = (s, d = null) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
-const LOCKED = new Set(['confirmed', 'cancelled']);
+// 'deleted': a tombstone (a deleted locked-in plan): its card shows as cancelled until it's purged,
+// then the link is simply unknown (the neutral invalid-link page)
+const LOCKED = new Set(['confirmed', 'cancelled', 'deleted']);
 
 export async function publicCard(req, env) {
   if (req.method !== 'GET') throw new HttpError(405, 'method_not_allowed');
@@ -24,7 +26,7 @@ export async function publicCard(req, env) {
     throw new HttpError(404, 'not_found'); // unknown, never locked, or revoked: all look the same
   }
   const card = {
-    id: plan.id, lang: plan.lang, title: plan.title, state: plan.state,
+    id: plan.id, lang: plan.lang, title: plan.title, state: plan.state === 'deleted' ? 'cancelled' : plan.state,
     date: c.date, start: c.start, end: c.end || null, seq: plan.confirm_seq, tz: env.TZ || 'Europe/Helsinki',
   };
   if (plan.state === 'confirmed') { // a cancelled card stays neutral
@@ -39,7 +41,7 @@ export async function publicCard(req, env) {
 /** Creator: the public card link of a locked plan; { rotate: true } revokes the old one first. */
 export async function cardLink(ctx, req, id) {
   const plan = await db.getPlan(ctx.env.DB, id);
-  if (!plan || plan.pair_id !== ctx.pairId || (ctx.scope !== '*' && ctx.scope !== id)) throw new HttpError(404, 'not_found');
+  if (!plan || plan.pair_id !== ctx.pairId || plan.state === 'deleted' || (ctx.scope !== '*' && ctx.scope !== id)) throw new HttpError(404, 'not_found');
   if (plan.creator_id !== ctx.me.id) throw new HttpError(403, 'forbidden');
   if (!LOCKED.has(plan.state)) throw new HttpError(409, 'not_confirmed');
   const { rotate } = await readJson(req, 256);

@@ -213,8 +213,8 @@ test('lock-in → her DM with date card + calendar button; .ics as document', as
   const icsRes = await fetch(BASE + new URL(herIcs).pathname);
   assert.equal(icsRes.headers.get('content-type'), 'text/calendar; charset=utf-8');
   assert.ok((await icsRes.text()).includes('Seurana Eppu'), 'her copy of the calendar file');
-  const frozen = cs.find((x) => x.method === 'editMessageReplyMarkup');
-  assert.ok(frozen && frozen.body.reply_markup.inline_keyboard.length === 1, 'answer buttons removed from the plan DM');
+  const gone = cs.find((x) => x.method === 'deleteMessages' && String(x.body.chat_id) === '7001');
+  assert.ok(gone && gone.body.message_ids.length === 1, 'the plan DM is deleted (the "Sovittu!" one stays)');
 
   await reset();
   await tap(SAM_TG, `ics:${quickId}`);
@@ -417,9 +417,8 @@ test('invite auto-confirm: her yes locks it in, she gets 🍻 + calendar, I get 
   await reset();
   await tap(SAM_TG, `r:${inviteId}:r1`);
   const cs = await calls();
-  const edited = cs.find((c) => c.method === 'editMessageText');
-  assert.match(edited.body.text, /Vastauksesi: Kyllä, tulen mukaan!$/);
-  assert.equal(edited.body.reply_markup.inline_keyboard.length, 1, 'answer buttons gone, only Open');
+  assert.ok(!cs.some((c) => c.method === 'editMessageText'), 'the plan DM is not edited…');
+  assert.ok(cs.some((c) => c.method === 'deleteMessages' && String(c.body.chat_id) === '7001'), '…it goes, "Sovittu!" stays');
   const her = to(cs, 7001)[0];
   assert.match(her.body.text, /^🍻 Sovittu!\n<b>Leffaan perjantaina\?<\/b>\n\n🗓 perjantai 4\. joulukuuta klo 18\.00–21\.00\n📍 Tennispalatsi\n🔗 https:\/\/example\.com\/leffa$/);
   assert.equal(her.body.reply_markup.inline_keyboard[0][0].callback_data, `ics:${inviteId}`);
@@ -495,7 +494,7 @@ test('invite via the app: Send with a yes auto-confirms (Mini App path)', async 
   const cs = await calls();
   assert.match(to(cs, 7001)[0].body.text, /^🍻 Sovittu!/);
   assert.match(toMe(cs)[0].body.text, /^<b>🍻 Sovittu:/);
-  assert.ok(cs.some((c) => c.method === 'editMessageReplyMarkup'), 'buttons removed from the invite DM');
+  assert.ok(cs.some((c) => c.method === 'deleteMessages' && String(c.body.chat_id) === '7001'), 'the invite DM is deleted');
 });
 
 test('another time allowed: "Ehdota muuta aikaa" opens the Mini App there; my notice lists her suggestions', async () => {
@@ -561,7 +560,9 @@ test('"Sulje suunnitelma": nothing is sent to her; her old buttons say it can\'t
   await reset();
   const c = await call('POST', `/api/plans/${id}/close`, { token: EPPU, body: {} });
   assert.equal(c.status, 200);
-  assert.equal((await calls()).length, 0, 'no message to anyone');
+  const cc = await calls();
+  assert.equal(cc.filter((x) => x.method === 'sendMessage').length, 0, 'no message to anyone');
+  assert.deepEqual(cc.filter((x) => x.method === 'editMessageReplyMarkup').map((x) => x.body.reply_markup.inline_keyboard.map((r) => r[0].text)), [['Avaa suunnitelma']], 'her plan DM: answer buttons gone, "Avaa" stays');
   await tap(SAM_TG, `v:${id}:y`);
   const cs = await calls();
   assert.ok(cs.find((x) => x.method === 'answerCallbackQuery' && x.body.text === 'Tähän ei voi enää vastata.'));

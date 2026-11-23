@@ -555,6 +555,40 @@ Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan 
 
    ✔ Eppu's plan view: "Sam on laittanut muistutukset pois.", her card: "Ei muistutuksia: olet laittanut muistutukset pois.", and no message. Turn them back on.
 
+## W. The chats follow the plan
+
+Your Telegram is Sam here; Eppu uses the web link (so Eppu's notices go to the staging fallback chat, if one is set).
+
+1. Send a one-time plan; in the test bot answer **Kyllä**. As Eppu, lock it in.
+
+   ✔ The original "🍺 Eppu ehdottaa" message disappears from the test bot; "🍻 Sovittu!" stays.
+2. **Vaihda aikaa** → save a new time.
+
+   ✔ The old "🍻 Sovittu!" disappears; only "Uusi aika:" remains.
+3. **Peru suunnitelma**.
+
+   ✔ "Uusi aika:" disappears; "Peruttu:" stays, with **Poista kalenterista** and **Avaa suunnitelma**.
+4. **iOS check (decides whether the button stays):** before step 3, add the event to your calendar from "Lisää kalenteriin". After step 3, tap **Poista kalenterista**.
+
+   ✔ Note what iOS does: removes the event, marks it cancelled, offers to add a copy, or nothing useful. Tell me; if it doesn't help, the button goes.
+5. Send another plan, lock it in, then **⋯ → Poista** while its time is still ahead.
+
+   ✔ The test bot gets "Peruttu:" (the event can still be removed from the calendar with its button); the other messages of the plan disappear; the plan is gone from both apps.
+6. Send a plan and **Poista** it before anyone answers.
+
+   ✔ Its message disappears from the test bot; nothing new arrives.
+7. Send a plan, then **Sulje suunnitelma** (all "Ei" first) or let one expire.
+
+   ✔ The message stays but its answer buttons go; **Avaa suunnitelma** still opens the "Ei käynyt" / "Vanhentunut" card.
+8. Tap an answer button on an old message of a deleted or finished plan (e.g. from before this release).
+
+   ✔ A short popup ("Tätä suunnitelmaa ei enää ole." / "Tähän ei voi enää vastata.") and that message's buttons go.
+9. With a reminder received (section V), wait until the plan has ended.
+
+   ✔ The reminder message disappears within a couple of minutes (the "Sovittu!" one stays as a memory).
+
+Messages older than 48 hours can't be deleted by a bot: they are edited to a short line instead ("Tästä on sovittu, katso uusin viesti.", "Peruttu.", …) without buttons.
+
 ## Wipe staging and start over
 
 ```bash

@@ -36,7 +36,7 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 - **Public card links** share a read-only "Sovittu!" card with anyone, revocable, without names, notes or answers.
 
 **Telegram**
-- One-time invites connect each member's Telegram; plans, answers and lock-ins arrive as DMs with Mini App buttons. `/stop` and `/start` turn DMs off and on; `/asetukset` (`/settings`) opens ⚙ Asetukset in the Mini App.
+- One-time invites connect each member's Telegram; plans, answers and lock-ins arrive as DMs with Mini App buttons. **The chats follow the plan:** every bot message is recorded per plan, and when a plan is locked in, rescheduled, cancelled, deleted, closed or expired, out-of-date messages are deleted (or, past Telegram's 48 h limit, edited to a short neutral line without buttons); only the newest "Sovittu" / "Uusi aika" / "Peruttu" stays, reminders go once the plan has ended. `/stop` and `/start` turn DMs off and on; `/asetukset` (`/settings`) opens ⚙ Asetukset in the Mini App.
 - Non-members get one neutral, rate-limited reply and nothing else.
 
 **Observability**

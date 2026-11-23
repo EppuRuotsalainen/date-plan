@@ -1,7 +1,8 @@
 // Local stand-in for api.telegram.org used by tests (wrangler dev with TG_API_BASE=http://127.0.0.1:8789).
 // Records every Bot API call; GET /__calls returns them, POST /__reset clears them (and any failure).
 // POST /__fail {"chat_id": 7001, "error_code": 403, "description": "Forbidden: bot was blocked by the user"}
-// makes every later call for that chat fail like Telegram does (until /__reset).
+// makes every later call for that chat fail like Telegram does (until /__reset); with "method":
+// "deleteMessages" only that method fails (e.g. "Bad Request: message can't be deleted").
 import { createServer } from 'node:http';
 
 const PORT = Number(process.env.MOCK_TG_PORT || 8789);
@@ -26,7 +27,7 @@ createServer(async (req, res) => {
   if (ct.includes('application/json')) body = JSON.parse(raw.toString() || '{}');
   else body = { multipart: true, size: raw.length, text: raw.toString('utf8').slice(0, 4000) };
   calls.push({ method: m[2], token: m[1], body, at: Date.now() });
-  if (fail && String(body.chat_id) === String(fail.chat_id)) return send({ ok: false, error_code: fail.error_code, description: fail.description });
+  if (fail && String(body.chat_id) === String(fail.chat_id) && (!fail.method || fail.method === m[2])) return send({ ok: false, error_code: fail.error_code, description: fail.description });
   const result = m[2] === 'getMe' ? { id: 1, is_bot: true, username: 'mock_bot' } : ['sendMessage', 'sendDocument', 'editMessageText'].includes(m[2])
     ? { message_id: ++messageId, chat: { id: body.chat_id } }
     : true;

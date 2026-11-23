@@ -122,6 +122,9 @@ export async function dateKeyboard(t, env, origin, plan, member) {
     rows.push([/^https:\/\//.test(baseUrl(env, origin))
       ? { text: t('tg.addToCal'), url: calPageUrl(await icsUrl(env, origin, plan, 'a', member), plan.lang, await botUsername(env)) } // via the /cal landing page
       : { text: t('tg.addToCal'), callback_data: `ics:${plan.id}` }]);
+  } else if (plan.state === 'cancelled' && /^https:\/\//.test(baseUrl(env, origin))) {
+    // "Poista kalenterista": the same calendar file now cancels the event (STATUS:CANCELLED, higher SEQUENCE)
+    rows.push([{ text: t('tg.removeFromCal'), url: calPageUrl(await icsUrl(env, origin, plan, 'a', member), plan.lang, await botUsername(env)) }]);
   }
   rows.push([openButton(t, env, origin, plan.id)]);
   return { inline_keyboard: rows };

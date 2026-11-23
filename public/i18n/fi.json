@@ -535,5 +535,12 @@
   "tg.cmd.stop": "Lopeta viestit",
   "tg.cmd.settings": "Muistutukset ja kieli",
   "tg.cmd.help": "Ohje",
-  "b.endBeforeStart": "Päättyy ennen alkua"
+  "b.endBeforeStart": "Päättyy ennen alkua",
+  "tg.clean.deleted": "Suunnitelma on poistettu.",
+  "tg.clean.replaced": "Aika muuttui, katso uusin viesti.",
+  "tg.clean.settled": "Tästä on sovittu, katso uusin viesti.",
+  "tg.clean.cancelled": "Peruttu.",
+  "tg.clean.pastReminder": "Mennyt muistutus.",
+  "tg.clean.olderNotice": "Uudempi viesti alempana.",
+  "tg.removeFromCal": "Poista kalenterista"
 }

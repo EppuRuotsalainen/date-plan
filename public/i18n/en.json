@@ -535,5 +535,12 @@
   "tg.cmd.stop": "Stop messages",
   "tg.cmd.settings": "Reminders and language",
   "tg.cmd.help": "Help",
-  "b.endBeforeStart": "Ends before it starts"
+  "b.endBeforeStart": "Ends before it starts",
+  "tg.clean.deleted": "This plan was deleted.",
+  "tg.clean.replaced": "The time changed; see the latest message.",
+  "tg.clean.settled": "This is settled; see the latest message.",
+  "tg.clean.cancelled": "Cancelled.",
+  "tg.clean.pastReminder": "Past reminder.",
+  "tg.clean.olderNotice": "See the newer message below.",
+  "tg.removeFromCal": "Remove from calendar"
 }

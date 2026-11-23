@@ -6,12 +6,13 @@
 // off need no clean-up: the next run computes from the current state.
 import * as db from './db.js';
 import { reminderSchedule, dueAction, LOOKAHEAD_MS, planReminders, memberState, memberReminderInfo } from '../public/js/shared/reminders.js';
-import { fmtTime, fmtSlot } from '../public/js/shared/fmt.js';
+import { fmtTime, fmtSlot, slotRange } from '../public/js/shared/fmt.js';
 import { tFor, memberLang } from './i18n.js';
 import { escHtml, miniAppUrl } from './messages.js';
 import { sendHtml, openButton } from './telegram/bot.js';
 import { afterSend } from './telegram/deliver.js';
 import { log } from './log.js';
+import { track } from './telegram/sync.js';
 
 const parse = (s, d = null) => { try { return s ? (typeof s === 'string' ? JSON.parse(s) : s) : d; } catch { return d; } };
 
@@ -62,6 +63,8 @@ export async function dueReminders(env, now = Date.now()) {
           [{ text: t('rem.settingsBtn'), web_app: { url: `${miniAppUrl(env, null, p.id)}&s=settings` } }], // ⚙ open at the reminders
         ] });
         const res = await afterSend(env, m, r, { plan: p.id, kind: 'reminder' });
+        // removed by the 2-minute cron once the plan has ended (sync.js → cleanEndedReminders)
+        await track(env, r, { chatId: m.tg_chat_id, planId: p.id, memberId: id, kind: 'reminder', seq: p.confirm_seq, endsAt: slotRange(plan.confirmed, tz).end });
         await db.setReminderStatus(env.DB, { ...key, status: res.ok ? 'sent' : res.reason === 'blocked' ? 'blocked' : 'failed', now: Date.now() });
         if (res.ok) sent++;
       }

@@ -12,15 +12,17 @@ import { allTimesPassed } from '../public/js/shared/plan.js';
 import { log } from './log.js';
 import { pingHealthcheck } from './healthcheck.js';
 import { dueReminders } from './reminders.js';
+import { cleanEndedReminders, finishPlanMessages } from './telegram/sync.js';
 
 export const DAILY_CRON = '0 5 * * *';
 
 export async function runCron(event, env) {
-  if (event.cron === DAILY_CRON) { await expirePlans(env); return answerByReminders(env); }
+  if (event.cron === DAILY_CRON) { await expirePlans(env); await purgeTombstones(env); return answerByReminders(env); }
   let sent;
   try {
     sent = await dueNotifications(env);
     sent += await dueReminders(env);
+    await cleanEndedReminders(env); // reminder messages of plans that have ended (index: ~0 rows when idle)
   } catch (e) {
     await pingHealthcheck(env, false); // report the failed run, then fail as before
     throw e;
@@ -46,7 +48,7 @@ export async function dueNotifications(env, now = Date.now()) {
       kind: r.status === 'final' ? (r.last_notified_at ? 'resent' : 'sent') : 'updated',
       plan, body: JSON.parse(plan.body), recipient: creator, responder, answers: JSON.parse(r.answers),
     });
-    await notify(env, creator, msg);
+    await notify(env, creator, msg, { planId: plan.id });
     await db.clearDue(env.DB, r.plan_id, r.member_id, r.notify_due_at, Date.now());
     sent++;
   }
@@ -64,9 +66,23 @@ export async function expirePlans(env, now = Date.now()) {
     let body, answers;
     try { body = JSON.parse(r.body); answers = JSON.parse(r.answers || '{}'); } catch { continue; }
     if (!allTimesPassed(body, answers, { tz: r.tz || env.TZ || 'Europe/Helsinki', now })) continue;
-    if (await db.endPlan(env.DB, r.id, 'expired', now)) { expired++; log('expire', { plan: r.id }); }
+    if (await db.endPlan(env.DB, r.id, 'expired', now)) {
+      expired++;
+      log('expire', { plan: r.id });
+      await finishPlanMessages(env, null, { id: r.id, lang: r.lang, body: r.body, state: 'expired' }); // her plan DM: no answer buttons
+    }
   }
   return expired;
+}
+
+/**
+ * Deleted plans kept as tombstones (their calendar link cancels the event) go for good a day after
+ * their time; their public card and calendar links then show the neutral invalid-link page.
+ */
+export async function purgeTombstones(env, now = Date.now()) {
+  const ids = await db.endedTombstones(env.DB, now - 24 * 3600e3);
+  for (const id of ids) { await db.deletePlan(env.DB, id); log('purge', { plan: id }); }
+  return ids.length;
 }
 
 export async function answerByReminders(env, now = Date.now()) {
@@ -80,7 +96,7 @@ export async function answerByReminders(env, now = Date.now()) {
       const members = await db.pairMembersByPair(env.DB, plan.pair_id);
       const creator = members.find((m) => m.id === plan.creator_id);
       const other = members.find((m) => m.id !== plan.creator_id);
-      await notify(env, creator, await reminderNotice(env, null, { plan, recipient: creator, responderName: other?.name || '' }));
+      await notify(env, creator, await reminderNotice(env, null, { plan, recipient: creator, responderName: other?.name || '' }), { planId: plan.id });
       sent++;
     }
     await db.markReminded(env.DB, plan.id, now);

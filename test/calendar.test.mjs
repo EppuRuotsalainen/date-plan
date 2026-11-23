@@ -44,7 +44,10 @@ test('bot "Lisää kalenteriin": URL button with an https app URL, file callback
   const local = await dateKeyboard(t, { ...env, APP_URL: 'http://localhost:8787' }, null, plan, her);
   assert.equal(local.inline_keyboard[0][0].callback_data, `ics:${plan.id}`, 'no https URL → send the file');
   const cancelled = await dateKeyboard(t, env, null, { ...plan, state: 'cancelled' }, her);
-  assert.equal(cancelled.inline_keyboard.length, 1, 'no calendar button on a cancelled plan');
+  assert.equal(cancelled.inline_keyboard.length, 2, 'cancelled: "Poista kalenterista" + Open');
+  assert.equal(cancelled.inline_keyboard[0][0].text, 'Poista kalenterista');
+  assert.match(cancelled.inline_keyboard[0][0].url, /\/cal#t=i1\./, 'the same calendar file, now a cancellation');
+  assert.equal((await dateKeyboard(t, { ...env, APP_URL: 'http://localhost:8787' }, null, { ...plan, state: 'cancelled' }, her)).inline_keyboard.length, 1, 'no https URL: Open only');
 });
 
 test('no subscription-calendar scheme links anywhere in the app or the Worker', () => {

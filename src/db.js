@@ -46,7 +46,7 @@ export async function listPlans(DB, pairId, memberId) {
             (r.answers IS NOT NULL AND r.answers != '{}') AS r_has_answers
      FROM plans p
      LEFT JOIN responses r ON r.plan_id = p.id AND r.member_id != p.creator_id
-     WHERE p.pair_id = ?1 AND (p.creator_id = ?2 OR p.state != 'draft')
+     WHERE p.pair_id = ?1 AND (p.creator_id = ?2 OR p.state != 'draft') AND p.state != 'deleted'
      ORDER BY p.updated_at DESC
      LIMIT 200`,
   ).bind(pairId, memberId).all();
@@ -124,7 +124,7 @@ export const endPlan = (DB, id, state, now) =>
 /** Open plans with the answers of the member who isn't the creator (for the daily expiry). */
 export async function openPlansWithAnswers(DB) {
   const { results } = await DB.prepare(
-    `SELECT p.id, p.body, pr.tz AS tz, r.answers AS answers
+    `SELECT p.id, p.lang, p.body, pr.tz AS tz, r.answers AS answers
        FROM plans p JOIN pairs pr ON pr.id = p.pair_id
        LEFT JOIN responses r ON r.plan_id = p.id AND r.member_id != p.creator_id
       WHERE p.state = 'open'`,
@@ -215,14 +215,43 @@ export const setDm = (DB, memberId, on) =>
   DB.prepare(`UPDATE members SET tg_dm = ?2, tg_blocked_at = CASE WHEN ?2 = 1 THEN NULL ELSE tg_blocked_at END WHERE id = ?1`)
     .bind(memberId, on ? 1 : 0).run();
 
+// ---- the bot's messages per plan (kept in sync with the plan: telegram/sync.js) ----
+
+/** Record a sent bot message. kind: plan | date | ics | reminder | notice; seq: the lock-in it belongs to. */
 export const saveTgMessage = (DB, m) =>
   DB.prepare(
-    `INSERT OR REPLACE INTO tg_messages (plan_id, member_id, chat_id, message_id, kind, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-  ).bind(m.planId, m.memberId, m.chatId, m.messageId, m.kind, Date.now()).run();
+    `INSERT OR REPLACE INTO tg_messages (chat_id, message_id, plan_id, member_id, kind, seq, created_at, ends_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+  ).bind(m.chatId, m.messageId, m.planId, m.memberId, m.kind, m.seq || 0, m.createdAt || Date.now(), m.endsAt ?? null).run();
 
-export async function tgMessages(DB, planId, kind) {
-  const { results } = await DB.prepare(`SELECT * FROM tg_messages WHERE plan_id = ?1 AND kind = ?2`).bind(planId, kind).all();
+/** A plan's recorded bot messages (all, or one kind). */
+export async function tgMessages(DB, planId, kind = null) {
+  const { results } = kind
+    ? await DB.prepare(`SELECT * FROM tg_messages WHERE plan_id = ?1 AND kind = ?2`).bind(planId, kind).all()
+    : await DB.prepare(`SELECT * FROM tg_messages WHERE plan_id = ?1`).bind(planId).all();
   return results;
+}
+
+/** Forget messages (after deleting or editing them in Telegram, or when that wasn't possible). */
+export async function forgetTgMessages(DB, rows) {
+  if (!rows.length) return;
+  await DB.batch(rows.map((r) => DB.prepare(`DELETE FROM tg_messages WHERE chat_id = ?1 AND message_id = ?2`).bind(r.chat_id, r.message_id)));
+}
+
+/** Reminder messages whose plan has ended (partial index: ~0 rows when idle). */
+export async function endedReminderMessages(DB, now, limit = 50) {
+  const { results } = await DB.prepare(`SELECT * FROM tg_messages WHERE kind = 'reminder' AND ends_at < ?1 LIMIT ?2`).bind(now, limit).all();
+  return results;
+}
+
+/** Deleting a locked-in, upcoming plan: after the cancel, hide it as a tombstone ('deleted'). */
+export const tombstonePlan = (DB, id, now) =>
+  DB.prepare(`UPDATE plans SET state = 'deleted', updated_at = ?2 WHERE id = ?1 AND state = 'cancelled' RETURNING id`).bind(id, now).first('id');
+
+/** Tombstones whose time has passed: their calendar cancellation isn't needed any more. */
+export async function endedTombstones(DB, before) {
+  const { results } = await DB.prepare(`SELECT id FROM plans WHERE state = 'deleted' AND confirmed_start < ?1 LIMIT 50`).bind(before).all();
+  return results.map((r) => r.id);
 }
 
 // ---- observability: delivery and "Avattu" ----

@@ -4,6 +4,13 @@ All notable changes. Dates are when the change reached production.
 
 ## Unreleased
 
+### Telegram chats follow the plan
+- Every bot message is recorded per plan and member (`tg_messages`, migration `0006_tg_messages.sql`).
+- Lock-in removes the original plan message; a reschedule leaves only the newest time (and removes reminders for the old one); a cancel leaves only "Peruttu" (now with **Poista kalenterista**); closed / expired plans lose their answer buttons; reminders go once the plan has ended; a newer notice about the same plan replaces the older.
+- Deleting a plan cleans its messages in both chats; a locked-in plan still ahead is cancelled first and kept hidden until its time has passed, so its calendar link can still remove the event.
+- Telegram's limits: messages under 48 h are deleted, older ones edited to a short neutral line without buttons. A blocked bot or a gone chat is skipped, never retried. A tap on an old message of a deleted or finished plan removes its buttons.
+
+
 ### Reminders in Telegram
 - "⏰ Huomenna: … klo 18.00" / "Tänään klo …: …" / "2 tunnin päästä: …" with activity, place, link and **Avaa suunnitelma**, in each member's language, from the 2-minute cron. Up to two per plan: the evening before at 18, the same morning at 9 (the default, also for plans locked in before reminders), 2 h or 1 h before.
 - Per plan (builder → Lisäasetukset, and **Muuta** on a locked-in plan): timing and who (both / only me / only her). Per member (⚙ Asetukset): on/off and the default timing for new plans; a member's own "off" or /stop always wins.

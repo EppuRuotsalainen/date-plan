@@ -1,11 +1,11 @@
 // Telegram side effects of plan events: DM the other member(s) if they opted in.
 // Plan-related DMs use the plan's language, like the web view.
-import { tg } from './api.js';
 import { tFor } from '../i18n.js';
 import * as db from '../db.js';
 import { log, logError } from '../log.js';
 import { afterSend } from './deliver.js';
 import { canDm, planDmText, planKeyboard, dateDmText, dateKeyboard, sendHtml } from './bot.js';
+import { track, afterLockIn, afterCancel } from './sync.js';
 
 const safe = (fn) => async (...args) => { try { return await fn(...args); } catch (e) { logError('telegram_hook', e); return 0; } };
 const creatorName = (ctx, plan) => ctx.members.find((m) => m.id === plan.creator_id)?.name || '';
@@ -28,39 +28,36 @@ export const onPublished = safe(async (ctx, plan, body) => {
     await db.setDmStatus(ctx.env.DB, plan.id, m.id, d.ok ? 'sent' : d.reason === 'blocked' ? 'blocked' : 'failed', at);
     if (d.ok) {
       sent++;
-      await db.saveTgMessage(ctx.env.DB, { planId: plan.id, memberId: m.id, chatId: m.tg_chat_id, messageId: r.result.message_id, kind: 'plan' });
+      await track(ctx.env, r, { chatId: m.tg_chat_id, planId: plan.id, memberId: m.id, kind: 'plan' });
     }
   }
   log('publish', { plan: plan.id, dms: sent });
   return sent;
 });
 
-/** Remove the answer buttons from earlier plan DMs once the plan is locked in. */
-async function freezePlanMessages(ctx, plan) {
-  const t = tFor(plan.lang);
-  const body = JSON.parse(plan.body);
-  for (const msg of await db.tgMessages(ctx.env.DB, plan.id, 'plan')) {
-    await tg(ctx.env, 'editMessageReplyMarkup', {
-      chat_id: msg.chat_id, message_id: msg.message_id,
-      reply_markup: planKeyboard(t, ctx.env, ctx.origin, plan, body, null, { answerable: false }),
-    });
-  }
-}
-
+/** "🍻 Sovittu!" / "Uusi aika:" to the other member(s); then what's out of date is cleaned (sync.js). */
 export const onConfirmed = safe(async (ctx, plan, rescheduled) => {
   const t = tFor(plan.lang);
+  const seq = plan.confirm_seq;
   for (const m of ctx.partners) {
     if (!canDm(ctx.env, m)) continue;
     const kind = rescheduled ? 'rescheduled' : 'confirmed';
-    await afterSend(ctx.env, m, await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, kind), await dateKeyboard(t, ctx.env, ctx.origin, plan, m)), { plan: plan.id, kind });
+    const r = await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, kind), await dateKeyboard(t, ctx.env, ctx.origin, plan, m));
+    await afterSend(ctx.env, m, r, { plan: plan.id, kind });
+    await track(ctx.env, r, { chatId: m.tg_chat_id, planId: plan.id, memberId: m.id, kind: 'date', seq });
   }
-  if (!rescheduled) await freezePlanMessages(ctx, plan);
+  await afterLockIn(ctx.env, plan, seq); // the plan DM goes; on a reschedule also the older times and their reminders
 });
 
+/** "Peruttu:" (with "Poista kalenterista") to the other member(s); the plan's earlier messages are cleaned. */
 export const onCancelled = safe(async (ctx, plan) => {
   const t = tFor(plan.lang);
+  const seq = plan.confirm_seq;
   for (const m of ctx.partners) {
     if (!canDm(ctx.env, m)) continue;
-    await afterSend(ctx.env, m, await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, 'cancelled'), await dateKeyboard(t, ctx.env, ctx.origin, plan, m)), { plan: plan.id, kind: 'cancelled' });
+    const r = await sendHtml(ctx.env, m.tg_chat_id, dateDmText(t, plan, 'cancelled'), await dateKeyboard(t, ctx.env, ctx.origin, plan, m));
+    await afterSend(ctx.env, m, r, { plan: plan.id, kind: 'cancelled' });
+    await track(ctx.env, r, { chatId: m.tg_chat_id, planId: plan.id, memberId: m.id, kind: 'date', seq });
   }
+  await afterCancel(ctx.env, plan, seq);
 });

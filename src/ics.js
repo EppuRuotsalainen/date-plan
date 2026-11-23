@@ -13,7 +13,8 @@ import * as db from './db.js';
 export const shareVerOf = (body) => (Number.isInteger(body?.shareVer) && body.shareVer > 0 ? body.shareVer : 1);
 const parse = (s, d = null) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 export const ICS_PATH = /^\/ics\/(i1\.[A-Za-z0-9_-]{8,60}\.[A-Za-z0-9_-]{22})\.ics$/;
-const LOCKED = new Set(['confirmed', 'cancelled']);
+// 'deleted': a tombstone of a deleted locked-in plan; its file cancels the event until it's purged
+const LOCKED = new Set(['confirmed', 'cancelled', 'deleted']);
 
 /** Public copy: what the public card shows (time, place, link, activity); no notes, no names. */
 export const publicConfirmed = (c) => ({ date: c.date, start: c.start, end: c.end, place: c.place || '', link: c.link || '', activity: c.activity || '' });
@@ -67,7 +68,7 @@ export async function icsFile(req, env, pathname) {
   }
   const ics = buildIcs({
     t, planId: plan.id, title: plan.title, confirmed, seq: plan.confirm_seq, tz: env.TZ || 'Europe/Helsinki',
-    partnerName, cancelled: plan.state === 'cancelled',
+    partnerName, cancelled: plan.state === 'cancelled' || plan.state === 'deleted',
   });
   return new Response(req.method === 'HEAD' ? null : ics, {
     headers: {

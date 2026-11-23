@@ -11,6 +11,7 @@ import { notify } from './notify/index.js';
 import { responseNotice, autoConfirmedNotice, planLink } from './messages.js';
 import * as db from './db.js';
 import { onPublished, onConfirmed, onCancelled } from './telegram/hooks.js';
+import { afterDelete, finishPlanMessages } from './telegram/sync.js';
 import { icsUrl } from './ics.js';
 import { log } from './log.js';
 
@@ -23,7 +24,8 @@ const parse = (s, d = null) => { try { return s ? JSON.parse(s) : d; } catch { r
 
 export async function loadPlan(ctx, id) {
   const plan = await db.getPlan(ctx.env.DB, id);
-  if (!plan || plan.pair_id !== ctx.pairId) throw new HttpError(404, 'not_found');
+  // 'deleted': a tombstone (kept only so its calendar link can still cancel the event)
+  if (!plan || plan.pair_id !== ctx.pairId || plan.state === 'deleted') throw new HttpError(404, 'not_found');
   if (ctx.scope !== '*' && ctx.scope !== plan.id) throw new HttpError(404, 'not_found');
   const isCreator = plan.creator_id === ctx.me.id;
   if (plan.state === 'draft' && !isCreator) throw new HttpError(404, 'not_found');
@@ -191,10 +193,30 @@ export async function update(ctx, req, id) {
   return json({ rev });
 }
 
+/**
+ * Delete a plan; its bot messages are cleaned in both chats (sync.js). A locked-in plan that's still
+ * ahead is cancelled first (the other member gets "Peruttu" with "Poista kalenterista") and kept
+ * hidden as a tombstone until its time has passed, so the calendar link can still cancel the event;
+ * the daily cron removes it then.
+ */
 export async function remove(ctx, req, id) {
-  const { isCreator } = await loadPlan(ctx, id);
+  const { plan, isCreator } = await loadPlan(ctx, id);
   requireCreator(isCreator);
+  const rows = await db.tgMessages(ctx.env.DB, id);
+  if (plan.state === 'confirmed' && plan.confirmed_start > now()) {
+    const seq = await db.cancelPlan(ctx.env.DB, id, now());
+    await db.tombstonePlan(ctx.env.DB, id, now());
+    const cancelled = { ...plan, state: 'cancelled', confirm_seq: seq };
+    ctx.exec.waitUntil((async () => {
+      await onCancelled(ctx, cancelled); // "Peruttu" + the plan's earlier messages cleaned
+      await afterDelete(ctx.env, (await db.tgMessages(ctx.env.DB, id)).filter((r) => r.kind === 'notice')); // and my notices
+    })());
+    log('delete', { plan: id, tombstone: true });
+    return json({ ok: true });
+  }
   await db.deletePlan(ctx.env.DB, id);
+  ctx.exec.waitUntil(afterDelete(ctx.env, rows));
+  log('delete', { plan: id, tombstone: false });
   return json({ ok: true });
 }
 
@@ -307,14 +329,14 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
     confirmed = await lockIn(env, origin, exec, { plan, members, confirmed: c, slot, tz: me.tz || env.TZ, onlyIfOpen: true });
     if (confirmed) exec.waitUntil((async () => {
       const msg = await autoConfirmedNotice(env, origin, { plan: confirmed, recipient: creator, responder: me, reply });
-      if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
+      if (await notify(env, creator, msg, { planId: plan.id })) await db.markNotified(env.DB, plan.id, me.id, Date.now());
     })());
   } else if (notifyNow) {
     exec.waitUntil((async () => {
       const msg = await responseNotice(env, origin, {
         kind: sentBefore ? 'resent' : 'sent', plan, body, recipient: creator, responder: me, answers,
       });
-      if (await notify(env, creator, msg)) await db.markNotified(env.DB, plan.id, me.id, Date.now());
+      if (await notify(env, creator, msg, { planId: plan.id })) await db.markNotified(env.DB, plan.id, me.id, Date.now());
     })());
   }
   log(sending ? 'send' : 'save', { plan: plan.id, member: me.id, status, sentBefore, autoConfirm, notify: autoConfirm ? 'confirmed' : notifyNow ? 'now' : notifyDueAt ? 'delayed' : 'none' });
@@ -429,6 +451,7 @@ export async function close(ctx, req, id) {
   const { plan, isCreator } = await loadPlan(ctx, id);
   requireCreator(isCreator);
   if (!(await db.endPlan(ctx.env.DB, plan.id, 'closed', now()))) throw new HttpError(409, 'not_open');
+  ctx.exec.waitUntil(finishPlanMessages(ctx.env, ctx.origin, plan)); // her plan DM: no answer buttons, "Avaa" stays
   log('close', { plan: plan.id });
   return json({ plan: planOut({ ...plan, state: 'closed' }) });
 }

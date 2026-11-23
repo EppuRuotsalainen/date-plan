@@ -14,6 +14,7 @@ import * as telegram from './telegram.js';
 import * as ntfy from './ntfy.js';
 import { log, logError } from '../log.js';
 import { afterSend } from '../telegram/deliver.js';
+import { track, supersedeNotices } from '../telegram/sync.js';
 
 /** Telegram chat for a member: their linked DM, else (admin only) the TG_CHAT_ID secret. */
 export function chatFor(env, member) {
@@ -22,7 +23,8 @@ export function chatFor(env, member) {
   return null;
 }
 
-export async function notify(env, member, msg) {
+/** planId: a notice about a plan: recorded, and the member's older notices about it are cleaned (sync.js). */
+export async function notify(env, member, msg, { planId = null } = {}) {
   try {
     if ((env.NOTIFIER || 'telegram') === 'ntfy') {
       if (!member.is_admin) return null;
@@ -36,6 +38,10 @@ export async function notify(env, member, msg) {
     const r = await telegram.sendNotice(env, chatId, msg);
     if (chatId === member.tg_chat_id) await afterSend(env, member, r, { kind: 'notice' }); // their own DM: blocked → off
     else log('notify', { member: member.id, ok: !!r?.ok, channel: 'admin_chat' });
+    if (planId && r?.ok) { // "vastasi" → "päivitti" → "muutti": only the newest stays
+      await track(env, r, { chatId, planId, memberId: member.id, kind: 'notice' });
+      await supersedeNotices(env, planId, member.id, r.result.message_id);
+    }
     return r;
   } catch (e) {
     logError('notify', e);
