@@ -6,6 +6,18 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cross-Origin-Opener-Policy: same-origin
 
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/cal
+  Cache-Control: no-cache
+
+/cal.html
+  Cache-Control: no-cache
+
 /js/*
   Cache-Control: public, max-age=300, must-revalidate
 

@@ -6,7 +6,7 @@
 //   #c=<card token>          public read-only "Sovittu!" card (no member identity)
 // Inside Telegram (v1.5): /?tg=1&p=<planId>, identity from initData instead of a token.
 import { api, setAuth, errorText } from './api.js';
-import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go, setUrlSilently } from './state.js';
+import { app, tFor, detectLang, hashParams, lsGet, lsSet, runCleanup, go, setUrlSilently, reloadForNewRelease } from './state.js';
 import { h, brandIcon } from './ui.js';
 import { renderOverview, settings } from './views/overview.js';
 import { renderBuilder } from './views/builder.js';
@@ -103,8 +103,12 @@ app.route = route;
 async function boot() {
   const qs = new URLSearchParams(location.search);
   if (qs.get('tg') === '1') {
-    const { initTelegram } = await import('./telegram.js');
-    await initTelegram(qs);
+    let mod;
+    try { mod = await import('./telegram.js'); } catch (e) {
+      if (reloadForNewRelease()) return; // this page's release is gone: load the current one
+      throw e;
+    }
+    await mod.initTelegram(qs);
   }
   initKeyboard();
   addEventListener('hashchange', route);

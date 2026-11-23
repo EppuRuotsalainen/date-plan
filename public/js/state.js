@@ -24,10 +24,30 @@ export function lsSet(k, v) {
   try { localStorage.setItem(P + k, JSON.stringify(v)); } catch { /* ignore */ }
 }
 
+// ---- a page left open across releases ----
+/** A versioned asset (/v/<hash>/…) that is gone: this page belongs to an older release. */
+export const isOldReleaseAsset = (url, status) => status === 404 && /\/v\/[0-9a-f]{12}\//.test(String(url));
+/**
+ * Load the current release instead (once a minute at most, so a real 404 can't loop). Returns false
+ * when it won't (just reloaded), and the caller goes on with its error.
+ */
+export function reloadForNewRelease() {
+  try {
+    const last = Number(sessionStorage.getItem(P + 'reloadedAt') || 0);
+    if (Date.now() - last < 60000) return false;
+    sessionStorage.setItem(P + 'reloadedAt', String(Date.now()));
+  } catch { /* no storage: reload anyway */ }
+  location.reload();
+  return true;
+}
+
 // ---- i18n ----
 async function loadDict(lang) {
   if (!app.dicts[lang]) {
-    const r = await fetch(new URL(`../i18n/${lang}.json`, import.meta.url)); // relative: also from /v/<hash>/js/
+    const url = new URL(`../i18n/${lang}.json`, import.meta.url); // relative: also from /v/<hash>/js/
+    const r = await fetch(url);
+    // the release this page came from is gone (two deploys while it was open): load the current one
+    if (isOldReleaseAsset(url, r.status) && reloadForNewRelease()) return new Promise(() => {});
     app.dicts[lang] = await r.json();
   }
   return app.dicts[lang];
