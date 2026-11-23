@@ -10,7 +10,9 @@ export async function fetchMember(url, init) {
   const body = await res.clone().json().catch(() => null);
   if (body?.error !== 'rate_limited') return res;
   const wait = 60000 - (Date.now() % 60000) + 250;
-  console.log(`# member rate limit reached; waiting ${Math.ceil(wait / 1000)} s for a fresh window`);
+  const note = `member rate limit reached; waiting ${Math.ceil(wait / 1000)} s for a fresh window`;
+  // In GitHub Actions, an annotation on the run; locally, a plain log line.
+  console.log(process.env.GITHUB_ACTIONS === 'true' ? `::notice title=Rate limit wait::${note}` : `# ${note}`);
   await new Promise((r) => setTimeout(r, wait));
   return fetch(url, init);
 }
