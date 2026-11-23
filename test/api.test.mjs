@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { signToken } from '../src/token.js';
+import { fetchMember } from './fetch-member.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:8787';
 const MOCK = process.env.MOCK || 'http://127.0.0.1:8789';
@@ -39,7 +40,7 @@ async function call(method, path, { token, body, headers = {}, raw } = {}) {
   const h = { ...headers };
   if (token) h.authorization = 'Bearer ' + token;
   if (body !== undefined && !raw) h['content-type'] = 'application/json';
-  const res = await fetch(BASE + path, { method, headers: h, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
+  const res = await fetchMember(BASE + path, { method, headers: h, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
   let data = null;
   try { data = await res.json(); } catch { /* not json */ }
   return { status: res.status, data, headers: res.headers };

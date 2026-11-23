@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { signToken, hmac } from '../src/token.js';
+import { fetchMember } from './fetch-member.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:8787';
 const MOCK = process.env.MOCK || 'http://127.0.0.1:8789';
@@ -35,7 +36,7 @@ async function call(method, path, { token, init, body, headers = {} } = {}) {
   if (token) h.authorization = 'Bearer ' + token;
   if (init) h['x-tg-init-data'] = init;
   if (body !== undefined) h['content-type'] = 'application/json';
-  const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetchMember(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: await r.json().catch(() => null) };
 }
 let updateId = 1000;
@@ -51,7 +52,9 @@ const bigPlan = { lang: 'fi', title: 'Viikonloppu', body: { note: '', answerBy: 
   { id: 'a1', kind: 'choice', role: 'activity', options: [{ id: 'o1', label: 'Sauna' }] }] } };
 async function publish(p) {
   const c = await call('POST', '/api/plans', { token: EPPU, body: p });
-  await call('POST', `/api/plans/${c.data.plan.id}/publish`, { token: EPPU, body: {} });
+  assert.ok(c.status < 300, `create plan: ${c.status} ${JSON.stringify(c.data)}`);
+  const pub = await call('POST', `/api/plans/${c.data.plan.id}/publish`, { token: EPPU, body: {} });
+  assert.ok(pub.status < 300, `publish plan: ${pub.status} ${JSON.stringify(pub.data)}`);
   return c.data.plan.id;
 }
 
