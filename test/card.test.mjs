@@ -29,8 +29,11 @@ d1(`INSERT OR IGNORE INTO pairs (id, tz, created_at) VALUES ('pairCardTest', 'Eu
 const EPPU = await signToken(SECRET, { memberId: 'cardTestEppu', ver: 1 });
 const SAM = await signToken(SECRET, { memberId: 'cardTestSam', ver: 1 });
 
+// Own test IP (TEST-NET-2): this file's deliberate failed logins mustn't use up the per-IP limit
+// the other test files run under. (In production Cloudflare sets this header; clients can't.)
+const IP = { 'cf-connecting-ip': '198.51.100.7' };
 async function call(method, path, { token, body, headers = {} } = {}) {
-  const h = { ...headers };
+  const h = { ...IP, ...headers };
   if (token) h.authorization = 'Bearer ' + token;
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -141,7 +144,7 @@ test('cancelled plan: neutral card without place or link', async () => {
 
 // ---------------- calendar files: GET /ics/<token>.ics ----------------
 const pathOf = (u) => new URL(u).pathname;
-const ics = async (p, init) => { const r = await fetch(BASE + p, init); return { status: r.status, headers: r.headers, text: await r.text() }; };
+const ics = async (p, init = {}) => { const r = await fetch(BASE + p, { ...init, headers: { ...IP, ...(init.headers || {}) } }); return { status: r.status, headers: r.headers, text: await r.text() }; };
 
 test('calendar files: inline text/calendar; member copies with notes, public copy without notes or names', async () => {
   const pid = await lockedPlan();
