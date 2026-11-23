@@ -31,3 +31,10 @@ test('production migrations: the prompt names the database; only its exact name 
   assert.equal(confirmsDatabase(' dates\n', 'dates'), true);
   for (const a of ['', 'y', 'yes', 'dates-staging', 'Dates']) assert.equal(confirmsDatabase(a, 'dates'), false, a);
 });
+
+test('release: pending migrations read from wrangler\'s list', async () => {
+  const { hasPendingMigrations } = await import('../scripts/release.mjs');
+  assert.equal(hasPendingMigrations('Resource location: remote\n\n✅ No migrations to apply!\n'), false);
+  assert.equal(hasPendingMigrations('Migrations to be applied:\n┌──────────────────────────┐\n│ name                     │\n│ 0004_suggestions.sql     │\n└──────────────────────────┘\n'), true);
+  assert.throws(() => hasPendingMigrations('✘ [ERROR] Couldn\'t find a D1 DB'), /unexpected output/);
+});

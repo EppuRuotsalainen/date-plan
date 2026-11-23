@@ -550,24 +550,33 @@ npm run staging:deploy
 ### Each round
 
 1. Work on `staging`: commit, `npm run staging:deploy`, `git push`. CI runs on the push.
-2. Open a pull request **staging → master** with a short summary and the test / CI result, to review the diff on GitHub:
+2. For bigger features, optionally a pull request **staging → master** with a short summary and the test / CI result, to review the diff on GitHub:
 
    ```bash
    gh pr create --base master --head staging --title "…" --body "…"
    ```
 
    Further pushes to `staging` update the same PR.
-3. After the phone test passes, merge with a fast-forward (no merge commit) and deploy:
+3. After the phone test passes (or, for a small change, once it looks right on staging): **`npm run release`**. It
+   1. fast-forwards `master` to `staging` (no merge commit),
+   2. pushes `master` (GitHub marks the PR, if any, as merged),
+   3. runs the guarded `npm run db:migrate:remote` only if production has pending migrations (type `dates` to confirm),
+   4. runs the guarded `npm run deploy`,
+   5. pushes `staging` and switches back to it.
+
+   It stops at the first failing step with the reason. Running it again is safe: steps already done change nothing. The migration needs you at a terminal to confirm; without one it stops before deploying.
+
+   By hand, the same thing is:
 
    ```bash
    git switch master
-   git merge --ff-only staging     # master catches up with staging
-   git push origin master          # GitHub marks the PR as merged (its commits are now on master)
-   npm run db:migrate:remote       # if there are new migrations (before the code)
-   npm run deploy                  # production (the guard checks master = origin/master)
-   git switch staging              # carry on there
+   git merge --ff-only staging
+   git push origin master
+   npm run db:migrate:remote       # only if there are new migrations (before the code)
+   npm run deploy
+   git switch staging
    ```
 
-   Don't use the PR's merge button: it would add a merge commit to `master` that `staging` doesn't have. If GitHub doesn't mark the PR as merged by itself, close it with `gh pr close <n>`.
+   Don't use the PR's merge button: it would add a merge commit to `master` that `staging` doesn't have.
 
 If `--ff-only` refuses, `master` got a commit of its own (a hotfix): run `git switch staging && git merge master` first, test, then merge again.
