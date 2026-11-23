@@ -1,5 +1,6 @@
 import { HttpError, json, readJson } from './http.js';
-import { lang as validLang } from './validate.js';
+import { lang as validLang, reminderInput } from './validate.js';
+import { memberReminders } from '../public/js/shared/reminders.js';
 import { signToken } from './token.js';
 import { baseUrl } from './messages.js';
 import * as db from './db.js';
@@ -22,6 +23,7 @@ export async function getMe(ctx) {
     me: {
       ...pub(m), lang: m.lang, canPropose: !!m.can_propose, isAdmin: !!m.is_admin,
       telegram: tgOf(m),
+      reminders: memberReminders(m.reminders), // { on, at }: my own; the default timing of my new plans
     },
     partner: p ? { ...pub(p), telegram: tgOf(p) } : null,
     tz: ctx.tz,
@@ -41,6 +43,10 @@ export async function patchMe(ctx, req) {
     if (ctx.me.tg_chat_id) {
       ctx.exec.waitUntil(setMenuButton(ctx.env, ctx.origin, ctx.me.tg_chat_id, tFor(l || memberLang(ctx.env, { lang: null }))).catch(() => {}));
     }
+  }
+  if ('reminders' in body) {
+    const r = reminderInput(body.reminders, 'reminders', { member: true });
+    await db.setMemberReminders(ctx.env.DB, ctx.me.id, JSON.stringify(r));
   }
   return json({ ok: true });
 }

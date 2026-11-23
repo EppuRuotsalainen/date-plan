@@ -498,6 +498,20 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .hint-box { background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: .92rem; }
 /* closed (Ei käynyt) / expired (Vanhentunut) */
 .ended-card { display: flex; flex-direction: column; gap: 12px; }
+/* reminders: preset chips (settings, builder, plan view) and the plan view's list */
+.chip.pick-chip[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.chip.pick-chip:disabled { opacity: .45; cursor: default; }
+.set-rem-timing { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.set-rem-timing[hidden] { display: none; }
+.card.reminders h2 { display: flex; align-items: center; gap: 8px; }
+.rem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rem-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.rem-when { font-weight: 700; }
+.rem-who { color: var(--muted); }
+.rem-status { flex-basis: 100%; font-size: .88rem; color: var(--muted); }
+.rem-status.ok { color: var(--yes-strong); font-weight: 650; }
+.rem-item.is-skipped .rem-when { color: var(--muted); font-weight: 600; text-decoration: line-through; }
+.rem-note { margin: 8px 0 0; font-size: .92rem; }
 /* dialogs: the plan a question is about, on its own line */
 .dlg-subject { margin: -4px 0 0; font-size: 1.02rem; overflow-wrap: anywhere; }
 .ended-card p { margin: 0; color: var(--muted); }

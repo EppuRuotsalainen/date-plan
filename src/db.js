@@ -95,6 +95,7 @@ export const deletePlan = (DB, id) =>
     DB.prepare(`DELETE FROM responses WHERE plan_id = ?1`).bind(id),
     DB.prepare(`DELETE FROM tg_messages WHERE plan_id = ?1`).bind(id),
     DB.prepare(`DELETE FROM plan_views WHERE plan_id = ?1`).bind(id),
+    DB.prepare(`DELETE FROM reminder_log WHERE plan_id = ?1`).bind(id),
     DB.prepare(`DELETE FROM plans WHERE id = ?1`).bind(id),
   ]);
 
@@ -257,3 +258,35 @@ export const recordView = (DB, planId, memberId, now) =>
      ON CONFLICT(plan_id, member_id) DO UPDATE SET last_at = excluded.last_at
      RETURNING first_at, last_at`,
   ).bind(planId, memberId, now).first();
+
+// ---------- reminders ----------
+
+export const setMemberReminders = (DB, id, json) =>
+  DB.prepare(`UPDATE members SET reminders = ?2 WHERE id = ?1`).bind(id, json).run();
+
+/** Locked-in plans starting in (from, to] (partial index plans_upcoming), with the pair's time zone. */
+export async function upcomingConfirmed(DB, from, to) {
+  const { results } = await DB.prepare(
+    `SELECT p.id, p.pair_id, p.creator_id, p.lang, p.title, p.body, p.confirmed, p.confirmed_at, p.confirm_seq, pr.tz AS tz
+       FROM plans p JOIN pairs pr ON pr.id = p.pair_id
+      WHERE p.state = 'confirmed' AND p.confirmed_start > ?1 AND p.confirmed_start <= ?2`,
+  ).bind(from, to).all();
+  return results;
+}
+
+/** Claim a reminder before sending: the row's id if this run inserted it, null if it was already there. */
+export const claimReminder = (DB, r) =>
+  DB.prepare(
+    `INSERT INTO reminder_log (plan_id, member_id, kind, seq, status, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT DO NOTHING RETURNING plan_id`,
+  ).bind(r.planId, r.memberId, r.kind, r.seq, r.status, r.now).first('plan_id');
+
+export const setReminderStatus = (DB, r) =>
+  DB.prepare(`UPDATE reminder_log SET status = ?5, at = ?6 WHERE plan_id = ?1 AND member_id = ?2 AND kind = ?3 AND seq = ?4`)
+    .bind(r.planId, r.memberId, r.kind, r.seq, r.status, r.now).run();
+
+/** What was done for a plan's current lock-in. */
+export async function reminderLog(DB, planId, seq) {
+  const { results } = await DB.prepare(`SELECT member_id, kind, status, at FROM reminder_log WHERE plan_id = ?1 AND seq = ?2`).bind(planId, seq).all();
+  return results;
+}

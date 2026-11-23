@@ -1,0 +1,116 @@
+// Browser test (Playwright Chromium, phone size): reminders in ⚙ Asetukset, the builder's
+// Lisäasetukset and the plan view ("Muistutukset" + "Muuta"). Against `wrangler dev`, own pair
+// with (fake) Telegram chats; nothing here triggers the cron.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { signToken } from '../src/token.js';
+import { todayIn, addDays } from '../public/js/shared/fmt.js';
+
+const BASE = process.env.BASE || 'http://localhost:8787';
+const ROOT = new URL('..', import.meta.url).pathname;
+const vars = Object.fromEntries(readFileSync(ROOT + '.dev.vars', 'utf8').split('\n')
+  .filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+const d1 = (sql) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'dates', '--local', '--command', sql], { cwd: ROOT, stdio: 'ignore' });
+d1(`INSERT OR IGNORE INTO pairs (id, tz, created_at) VALUES ('pairRemUi', 'Europe/Helsinki', 0);
+    INSERT OR IGNORE INTO members (id, pair_id, name, can_propose, is_admin, created_at) VALUES
+      ('remUiEppu', 'pairRemUi', 'Eppu', 1, 0, 9500000000000), ('remUiSam', 'pairRemUi', 'Sam', 0, 0, 9500000000001);
+    UPDATE members SET tg_chat_id = 7301, tg_dm = 1, reminders = NULL WHERE id = 'remUiEppu';
+    UPDATE members SET tg_chat_id = 7302, tg_dm = 1, reminders = NULL WHERE id = 'remUiSam';
+    DELETE FROM responses WHERE plan_id IN (SELECT id FROM plans WHERE pair_id = 'pairRemUi');
+    DELETE FROM plans WHERE pair_id = 'pairRemUi';`);
+const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: 'remUiEppu', ver: 1 });
+const SAM = await signToken(vars.TOKEN_SECRET, { memberId: 'remUiSam', ver: 1 });
+const day = (n) => addDays(todayIn('Europe/Helsinki'), n);
+async function api(method, path, token, body) {
+  const r = await fetch(BASE + path, { method, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+
+let browser, page, skip = false;
+before(async () => {
+  try { const { chromium } = await import('playwright'); browser = await chromium.launch(); } catch (e) {
+    if (process.env.CI) throw e;
+    skip = `Playwright's Chromium isn't installed (${e.message.split('\n')[0]})`;
+    return;
+  }
+  page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fi-FI', timezoneId: 'Europe/Helsinki' })).newPage();
+  page.on('pageerror', (e) => { throw e; });
+});
+after(() => browser?.close());
+const open = async (token, params = '') => { await page.goto('about:blank'); await page.goto(`${BASE}/#k=${token}${params}`); };
+
+test('⚙ Asetukset: reminders on/off and up to 2 default timings, saved for me', async (t) => {
+  if (skip) return t.skip(skip);
+  await open(EPPU);
+  await page.locator('.ov-head .icon-btn').click();
+  const box = page.locator('dialog .set-reminders');
+  await box.waitFor();
+  const chip = (name) => box.getByRole('button', { name });
+  assert.equal(await chip('Edellisenä iltana klo 18').getAttribute('aria-pressed'), 'true', 'default');
+  await chip('Samana aamuna klo 9').click();
+  assert.equal(await chip('2 h ennen').isDisabled(), true, 'at 2 the others are disabled');
+  await chip('Edellisenä iltana klo 18').click();
+  await chip('1 h ennen').click();
+  await page.waitForTimeout(400);
+  assert.deepEqual((await api('GET', '/api/me', EPPU)).data.me.reminders, { on: true, at: ['morn9', '1h'] });
+  await box.locator('label.switch').click(); // tapping the switch, like on a phone
+  assert.equal(await box.locator('.set-rem-timing').isVisible(), false, 'timing hidden when off');
+  await page.waitForTimeout(400);
+  assert.equal((await api('GET', '/api/me', EPPU)).data.me.reminders.on, false);
+  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['eve18'] } });
+});
+
+test('builder → Lisäasetukset: a new plan starts from my default timing; "Kenelle" saved in the plan', async (t) => {
+  if (skip) return t.skip(skip);
+  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['eve18', '2h'] } });
+  await open(EPPU, '&p=new');
+  await page.locator('.builder details.adv summary').click();
+  const adv = page.locator('.builder details.adv');
+  assert.deepEqual(await adv.locator('.pick-chip[aria-pressed="true"]').allInnerTexts(), ['Edellisenä iltana klo 18', '2 h ennen']);
+  await page.locator('.builder .input-title').fill('Muistutustesti');
+  await adv.getByRole('button', { name: 'Vain minä' }).click();
+  await page.waitForTimeout(1600); // autosave
+  const plans = (await api('GET', '/api/plans', EPPU)).data.plans;
+  const id = plans.find((p) => p.title === 'Muistutustesti').id;
+  assert.deepEqual((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.body.reminders, { at: ['eve18', '2h'], who: 'creator' });
+  await api('PATCH', '/api/me', EPPU, { reminders: { on: true, at: ['eve18'] } });
+});
+
+test('plan view: "Muistutukset" (icon, no emoji), who is reminded, notes; "Muuta" saves timing and who', async (t) => {
+  if (skip) return t.skip(skip);
+  const c = await api('POST', '/api/plans', EPPU, { lang: 'fi', title: 'Leffaan?', body: { note: '', answerBy: '', reminders: { at: ['eve18', '1h'], who: 'both' },
+    questions: [{ id: 't1', kind: 'time', options: [{ id: 's1', date: day(3), start: '19:00' }] }] } });
+  const id = c.data.plan.id;
+  await api('POST', `/api/plans/${id}/publish`, EPPU, {});
+  await api('POST', `/api/plans/${id}/send`, SAM, { answers: { t1: { slots: { s1: 'yes' } } } });
+  await api('POST', `/api/plans/${id}/confirm`, EPPU, { timeId: 's1' });
+  await open(EPPU, `&p=${id}`);
+  const card = page.locator('.card.reminders');
+  await card.waitFor();
+  assert.equal(await card.locator('h2 svg').count(), 1, 'an SVG icon on the heading');
+  assert.ok(!/⏰/.test(await card.innerText()), 'no emoji in the web UI');
+  const items = await card.locator('.rem-item').allInnerTexts();
+  assert.equal(items.length, 2);
+  assert.match(items[0], /klo 18\.00[\s\S]*Muistutetaan: sinä ja Sam/);
+  assert.match(items[1], /klo 18\.00[\s\S]*Muistutetaan: sinä ja Sam/, '1 h before 19.00');
+
+  d1(`UPDATE members SET tg_dm = 0 WHERE id = 'remUiSam'`);
+  await open(EPPU, `&p=${id}`);
+  await card.waitFor();
+  assert.match(await card.innerText(), /Muistutetaan: sinä\n[\s\S]*Sam on keskeyttänyt Telegram-viestit\./);
+  d1(`UPDATE members SET tg_dm = 1 WHERE id = 'remUiSam'`);
+
+  await card.getByRole('button', { name: 'Muuta' }).click();
+  await card.getByRole('button', { name: 'Edellisenä iltana klo 18' }).click();
+  await card.getByRole('button', { name: '2 h ennen' }).click();
+  await card.getByRole('button', { name: 'Vain Sam' }).click();
+  await card.getByRole('button', { name: 'Tallenna' }).click();
+  await card.locator('.rem-list').waitFor();
+  const after2 = await card.locator('.rem-item').allInnerTexts();
+  assert.equal(after2.length, 2);
+  assert.match(after2[0], /klo 17\.00[\s\S]*Muistutetaan: Sam/);
+  const r = (await api('GET', `/api/plans/${id}`, EPPU)).data.plan.body.reminders;
+  assert.deepEqual([r.at, r.who], [['2h', '1h'], 'answerer']);
+});

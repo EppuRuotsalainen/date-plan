@@ -248,6 +248,15 @@ for (const scheme of ['light', 'dark']) {
   await shoot('29-closed-mine', { full: false });
   await open(SAM, `&p=${P.museo}`, '.ended-card');
   await shoot('30-closed-hers', { full: false });
+
+  // reminders: builder → Lisäasetukset, and the plan view's "Muistutukset" (⚙ Asetukset is 03)
+  await open(EPPU, '&p=new', '.builder .reply-item');
+  await page.locator('.builder details.adv summary').click();
+  await page.evaluate(() => [...document.querySelectorAll('.builder details.adv .field')].find((f) => f.querySelector('.pick-chip')).scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: n('33-builder-reminders') + '.png' });
+  await open(EPPU, `&p=${P.sauna}`, '.card.reminders');
+  await toEl('.card.reminders');
+  await page.screenshot({ path: n('34-plan-reminders') + '.png' });
   await ctx.close();
 
   // public read-only card (#c=…), opened in a browser with no member link

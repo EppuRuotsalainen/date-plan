@@ -10,6 +10,7 @@ import { richBlocks } from '../rich.js';
 import { fmtShortcuts } from '../fmt-edit.js';
 import { richPlain, rawCap } from '../shared/richtext.js';
 import { renderAnswer, autoGrow, shortUrl } from './answer.js';
+import { timingChips, whoSeg } from '../reminders-ui.js';
 
 const POLL_MS = 20000;
 // lock-in order: her yes, her own suggestions, maybe, not answered, no
@@ -159,6 +160,7 @@ function creatorView(root, initial, t) {
   // reschedule always starts from the saved lock-in, never from a stale view.
   let pick = {};
   let lock = { timeId: null, activity: 'none', note: '' };
+  let remEdit = null; // { at, who } while the reminders' "Muuta" is open (survives the 20 s refresh)
   const lang = t.lang;
   const partner = app.partner?.name || '';
 
@@ -207,6 +209,7 @@ function creatorView(root, initial, t) {
           plan.state === 'confirmed' && h('button', { type: 'button', class: 'btn ghost danger-text', onclick: () => cancelDate(plan) }, t('c.cancelDate')),
         ], data.icsUrl),
       }));
+      if (plan.state === 'confirmed' && data.reminders) children.push(remindersCard(plan));
     } else if (isEnded(plan)) {
       children.push(endedCard(t, plan, retimeButton(plan, 'btn')));
     } else if (plan.state === 'draft') {
@@ -229,6 +232,64 @@ function creatorView(root, initial, t) {
 
     fill(main, children);
     main.querySelectorAll('textarea').forEach(autoGrow);
+  }
+
+  /**
+   * "Muistutukset": each reminder (when, who it goes to, sent / not sent), why someone included gets
+   * none (reminders off, no Telegram, paused), and "Muuta" for the timing and who.
+   */
+  function remindersCard(plan) {
+    const r = data.reminders;
+    const me = app.me.id;
+    const names = (ids) => [...ids].sort((a, b) => (b === me) - (a === me)).map((id) => (id === me ? t('r.you') : partner));
+    const who = (ids) => (ids.length ? t('r.who', { list: names(ids).join(` ${t('a.and')} `) }) : t('r.nobody'));
+    // what was done comes first (a reminder sent before a "Muuta" stays "lähetetty"), then why one is skipped
+    const done = (it) => Object.values(it.done || {});
+    const status = (it) => {
+      const vals = done(it);
+      if (vals.length) return t(vals.every((v) => v === 'sent') ? 'r.sent' : vals.includes('missed') ? 'r.missed' : 'r.failed');
+      if (it.skip) return t(it.skip === 'passed' ? 'r.skipPassed' : 'r.skipAfterStart');
+      return null; // still ahead
+    };
+    const notes = r.members.filter((m) => m.included && m.state !== 'ok').map((m) => {
+      const mine = m.id === me;
+      const key = { off: 'Off', no_tg: 'NoTg', paused: 'Paused' }[m.state];
+      return h('p', { class: 'rem-note muted' }, t((mine ? 'r.you' : 'r.') + key, { name: partner }));
+    });
+    const head = h('div', { class: 'card-head' },
+      h('h2', {}, icon('bell'), t('r.title')),
+      !remEdit && h('button', { type: 'button', class: 'btn small ghost', onclick: () => { remEdit = { at: [...r.at], who: r.who }; render(); } }, icon('edit'), t('r.change')));
+    if (remEdit) {
+      const save = async (btn) => {
+        btn.disabled = true;
+        try {
+          const res = await api('PUT', `/api/plans/${plan.id}/reminders`, remEdit);
+          data = { ...data, reminders: res.reminders };
+          remEdit = null;
+          render();
+          toast(t('r.saved'));
+        } catch (e) { toast(errorText(t, e)); btn.disabled = false; }
+      };
+      const saveBtn = h('button', { type: 'button', class: 'btn primary', onclick: () => save(saveBtn) }, icon('check'), t('common.save'));
+      return h('section', { class: 'card reminders' }, head,
+        h('div', { class: 'field' }, h('span', { class: 'label' }, t('b.reminders')), timingChips(t, remEdit.at, (at) => { remEdit.at = at; })),
+        h('div', { class: 'field' }, h('span', { class: 'label' }, t('rem.who')), whoSeg(t, remEdit.who, partner, (v) => { remEdit.who = v; })),
+        h('p', { class: 'hint' }, t('r.changeHint')),
+        h('div', { class: 'row-actions' }, saveBtn, h('button', { type: 'button', class: 'btn ghost', onclick: () => { remEdit = null; render(); } }, t('common.cancel'))));
+    }
+    return h('section', { class: 'card reminders' }, head,
+      r.items.length
+        ? h('ul', { class: 'rem-list' }, r.items.map((it) => {
+          const s = status(it);
+          const vals = done(it);
+          const skipped = it.skip && !vals.length;
+          return h('li', { class: 'rem-item' + (skipped ? ' is-skipped' : '') },
+            h('span', { class: 'rem-when' }, fmtWhen(t, lang, it.at, app.tz)),
+            !skipped && h('span', { class: 'rem-who' }, who(vals.length ? Object.keys(it.done) : it.to)),
+            s && h('span', { class: 'rem-status' + (vals.length && vals.every((v) => v === 'sent') ? ' ok' : '') }, s));
+        }))
+        : h('p', { class: 'muted' }, t('r.none')),
+      notes);
   }
 
   function readySwitch(plan) {

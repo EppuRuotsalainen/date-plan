@@ -19,7 +19,8 @@ const d1 = (sql) => {
   return JSON.parse(out.slice(out.indexOf('[')))[0].results;
 };
 const [eppu, sam] = d1('SELECT id, name, token_ver FROM members ORDER BY is_admin DESC, created_at');
-d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0, lang = NULL`); // clean slate (Finnish default)
+// clean slate (Finnish default); reminders off, so a run near a reminder's time never adds a message (reminders-cron.test.mjs tests them)
+d1(`UPDATE members SET tg_user_id = NULL, tg_chat_id = NULL, tg_dm = 0, lang = NULL, reminders = '{"on":false,"at":[]}'`);
 const EPPU = await signToken(vars.TOKEN_SECRET, { memberId: eppu.id, ver: eppu.token_ver });
 // Telegram app language 'en' on purpose: member language must come from the app (default Finnish), not language_code.
 const SAM_TG = { id: 7001, first_name: 'Sam', language_code: 'en' };

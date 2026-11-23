@@ -1,5 +1,6 @@
 // Cron Triggers (UTC):
 //   */2 * * * *  → delayed "updated" notifications (partial index: ~0 rows read when idle),
+//                  reminders of locked-in plans (src/reminders.js, partial index plans_upcoming),
 //                  then the Healthchecks.io ping (HC_PING_URL, production only)
 //   0 5 * * *    → open plans whose times have all passed → "Vanhentunut" (no messages), then
 //                  "answer by" reminders (07:00 Helsinki in winter, 08:00 in summer)
@@ -10,6 +11,7 @@ import { todayIn } from '../public/js/shared/fmt.js';
 import { allTimesPassed } from '../public/js/shared/plan.js';
 import { log } from './log.js';
 import { pingHealthcheck } from './healthcheck.js';
+import { dueReminders } from './reminders.js';
 
 export const DAILY_CRON = '0 5 * * *';
 
@@ -18,6 +20,7 @@ export async function runCron(event, env) {
   let sent;
   try {
     sent = await dueNotifications(env);
+    sent += await dueReminders(env);
   } catch (e) {
     await pingHealthcheck(env, false); // report the failed run, then fail as before
     throw e;

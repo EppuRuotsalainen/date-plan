@@ -2,6 +2,7 @@
 import { parseDate } from '../public/js/shared/fmt.js';
 import { LIMITS, TAGS, isPastSlot } from '../public/js/shared/plan.js';
 import { visibleLength, rawCap } from '../public/js/shared/richtext.js';
+import { KINDS as REMINDER_KINDS, MAX_AT as REMINDER_MAX, WHO as REMINDER_WHO } from '../public/js/shared/reminders.js';
 import { HttpError } from './http.js';
 
 export { LIMITS };
@@ -43,6 +44,18 @@ function link(v, field) {
 }
 
 export const lang = (v, field = 'lang') => (v === 'fi' || v === 'en' ? v : bad(field));
+
+/**
+ * Reminder settings: { at: [preset…] (0–2, no repeats), who } for a plan, { on, at } for a member's own.
+ * at comes back in the presets' own order.
+ */
+export function reminderInput(v, field, { member = false } = {}) {
+  if (!isObj(v)) bad(field);
+  if (!Array.isArray(v.at) || v.at.length > REMINDER_MAX || new Set(v.at).size !== v.at.length || v.at.some((k) => !REMINDER_KINDS.includes(k))) bad(field + '.at');
+  const out = { at: REMINDER_KINDS.filter((k) => v.at.includes(k)) };
+  if (member) { if (typeof v.on !== 'boolean') bad(field + '.on'); out.on = v.on; } else { if (!REMINDER_WHO.includes(v.who)) bad(field + '.who'); out.who = v.who; }
+  return out;
+}
 
 /** date / start (required when strict) and an optional end: a plan's time or a suggested one. */
 function timeFields(o, fo, strict, out) {
@@ -143,6 +156,7 @@ export function validatePlan(input, { strict }) {
   // public card link version: kept through edits/reschedules so a revoked link stays revoked
   if (Number.isInteger(b.shareVer) && b.shareVer > 1 && b.shareVer < 1e6) out.body.shareVer = b.shareVer;
   if (invite) { out.body.type = 'invite'; out.body.autoConfirm = b.autoConfirm === true; }
+  if (b.reminders != null) out.body.reminders = reminderInput(b.reminders, 'reminders');
   return out;
 }
 

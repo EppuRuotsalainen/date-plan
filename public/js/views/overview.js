@@ -4,6 +4,7 @@ import { api, errorText } from '../api.js';
 import { app, tFor, go, href, lsGet, lsSet, onCleanup } from '../state.js';
 import { fmtSlot, todayIn, fmtWhen as fmtWhenShared } from '../shared/fmt.js';
 import { sendPlans } from '../send.js';
+import { timingChips } from '../reminders-ui.js';
 
 const ORDER = ['action', 'toAnswer', 'answered', 'upcoming', 'open', 'drafts', 'past'];
 
@@ -179,8 +180,25 @@ async function settings(t) {
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => memberLink(t, member.id, true, label) }, t('set.rotate'))));
   };
 
+  // my own reminders: on/off and the default timing of my new plans
+  const rem = { ...(app.me.reminders || { on: true, at: ['eve18'] }) };
+  const saveRem = async () => {
+    try { await api('PATCH', '/api/me', { reminders: rem }); app.me.reminders = { ...rem }; } catch (e) { toast(errorText(t, e)); }
+  };
+  const remId = 'set-rem-on';
+  const chips = timingChips(t, rem.at, (at) => { rem.at = at; saveRem(); });
+  const remField = h('div', { class: 'field set-reminders' },
+    h('label', { class: 'switch', for: remId },
+      h('input', { type: 'checkbox', role: 'switch', id: remId, checked: rem.on, onchange: (e) => { rem.on = e.target.checked; timing.hidden = !rem.on; saveRem(); } }),
+      h('span', { class: 'switch-track', 'aria-hidden': 'true' }), h('span', { class: 'label' }, t('set.reminders'))));
+  const timing = h('div', { class: 'set-rem-timing', hidden: !rem.on },
+    h('span', { class: 'muted small-text' }, t('set.remindersTiming')), chips,
+    h('p', { class: 'hint' }, t('set.remindersHint')));
+  remField.append(timing);
+
   const body = h('div', { class: 'settings' },
     h('div', { class: 'field' }, h('span', { class: 'label' }, t('set.language')), langSeg),
+    remField,
     app.me.isAdmin && app.scope === '*' && h('div', { class: 'field' },
       h('span', { class: 'label' }, t('set.links')),
       app.partner && linkRow(t('set.partnerLink', { name: app.partner.name }), app.partner),

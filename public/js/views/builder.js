@@ -8,6 +8,8 @@ import { visibleLength, rawCap } from '../shared/richtext.js';
 import { fmtEditor } from '../fmt-edit.js';
 import { renderAnswer } from './answer.js';
 import { makeEditors, autoGrow, nid } from '../editors.js';
+import { timingChips, whoSeg } from '../reminders-ui.js';
+import { planReminders } from '../shared/reminders.js';
 
 function nextWeekday(from, idx) { // idx: 0=Mon … 6=Sun, today counts
   const d = (idx - weekdayIndex(from) + 7) % 7;
@@ -25,6 +27,7 @@ function defaultDraft(lang, tz, tp) {
     lang, title: '',
     body: {
       type: 'invite', note: '', answerBy: '', autoConfirm: true,
+      reminders: { at: [...(app.me?.reminders?.at || ['eve18'])], who: 'both' }, // my own default timing
       questions: [
         { id: newId(), kind: 'time', label: '', multi: false, allowOther: false, options: [{ id: newId(), date: fri, start: '18:00' }],
           replies: presetReplies(presetsOf(tp)[0] || { replies: [] }) },
@@ -163,10 +166,23 @@ export async function renderBuilder(root, existing, template = null, { retime = 
       h('summary', {}, t('b.advanced')),
       h('div', { class: 'adv-body' },
         field(t('b.answerBy'), by, t('common.optional')),
+        remindersField(),
         h('div', { class: 'field' }, h('span', { class: 'label' }, t('b.lang')), langSeg),
         invite && q0 && toggle(t('b.allowOtherTime'), q0.allowOther, (v) => { q0.allowOther = v; })));
     det.addEventListener('toggle', () => { advOpen = det.open; });
     return det;
+  }
+
+  /** Muistutus: timing (up to 2) and who; plans from before reminders show the default. */
+  function remindersField() {
+    const r = planReminders(draft.body);
+    const set = (k) => (v) => { draft.body.reminders = { ...planReminders(draft.body), [k]: v }; changed(); };
+    return h('div', { class: 'field' },
+      h('span', { class: 'label' }, t('b.reminders')),
+      timingChips(t, r.at, set('at')),
+      h('span', { class: 'muted small-text' }, t('rem.who')),
+      whoSeg(t, r.who, app.partner?.name, set('who')),
+      h('p', { class: 'hint' }, t('b.remindersHint')));
   }
 
   /** Paikka + Linkki once for the whole plan (all times). */

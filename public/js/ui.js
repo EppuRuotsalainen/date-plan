@@ -28,6 +28,7 @@ export function fill(el, ...kids) {
 // Stroke icons (24×24 viewBox)
 const ICONS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   x: 'M6 6l12 12M18 6L6 18',
   maybe: 'M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6M12 18h.01',
   plus: 'M12 5v14M5 12h14',

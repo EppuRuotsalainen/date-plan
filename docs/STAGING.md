@@ -517,6 +517,35 @@ As Eppu (web link), create a poll with two times (switch **Voi ehdottaa muuta ai
    ✔ "Sam avasi suunnitelman …" (answering counts as opening), never "ei ole vielä avannut" once she has answered.
 9. Expiry (once, optional): a plan whose times (and her suggestions) have all passed becomes **Vanhentunut** after the next 05:00 UTC run, with no messages.
 
+## V. Reminders in Telegram
+
+Your Telegram is Sam here (Eppu uses the web link without Telegram, so the plan view says Eppu gets none). Reminders come from the 2-minute cron: allow up to ~2 minutes after the moment.
+
+1. In the test bot's Mini App, **⚙ Asetukset**.
+
+   ✔ **Muistutukset Telegramissa** on, **Edellisenä iltana klo 18** selected. With two chips selected the others are disabled. The switch off hides the timing.
+2. As Eppu, a new invite starting **about 1 h 15 min from now**. **Lisäasetukset → Muistutus**: only **1 h ennen**; **Kenelle: Molemmat**. Send it; in the test bot tap the yes button (auto-confirm).
+
+   ✔ Eppu's plan view, under the card: **Muistutukset** (bell icon, no ⏰) with "… klo HH.MM · Muistutetaan: Sam" and "Telegramiasi ei ole yhdistetty, joten sinulle ei tule muistutuksia."
+3. Wait until an hour before the start.
+
+   ✔ The test bot: "⏰ 1 tunnin päästä: **title**", place and link lines, **Avaa suunnitelma** (opens the plan). Only once. Eppu's plan view: "✓ lähetetty".
+4. **Muuta** → add **2 h ennen** → **Tallenna**.
+
+   ✔ "Muistutukset tallennettu". 2 h before shows "ei lähetetä: aika oli jo mennyt"; 1 h stays "✓ lähetetty". No new message.
+5. In the Mini App switch the language to English; lock in another plan the same way.
+
+   ✔ "⏰ In 1 hour: **title**", button **Open plan**. Switch back to Finnish.
+6. Lock in a plan that starts **in 30 min** with **1 h ennen**.
+
+   ✔ "ei lähetetä: aika oli jo mennyt"; no message (never late).
+7. Lock in one more (start in ~1 h 15 min, 1 h ennen) and **Peru suunnitelma** before the hour.
+
+   ✔ No reminder.
+8. In the Mini App **⚙ Asetukset** turn reminders off; lock in another plan as in step 2.
+
+   ✔ Eppu's plan view: "Sam on laittanut muistutukset pois." and no message. Turn them back on.
+
 ## Wipe staging and start over
 
 ```bash

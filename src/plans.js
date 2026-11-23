@@ -1,7 +1,8 @@
 // Plan, response, send and lock-in handlers.
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
-import { validatePlan, validateAnswers, str, richText, LIMITS } from './validate.js';
+import { validatePlan, validateAnswers, str, richText, LIMITS, reminderInput } from './validate.js';
+import { reminderView } from './reminders.js';
 import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink, suggestedTimes, ownOptions, nothingLockable } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
@@ -112,6 +113,7 @@ export async function get(ctx, req, id) {
     out.status = derivedStatus(plan.state, mine?.status, mine && mine.answers !== '{}');
   }
   if (plan.state === 'confirmed') out.icsUrl = await icsUrl(ctx.env, ctx.origin, plan, isCreator ? 'c' : 'a', ctx.me);
+  if (plan.state === 'confirmed' && isCreator) out.reminders = await reminderView(ctx.env, plan, ctx.members, ctx.tz);
   if (plan.state !== 'draft') {
     const resp = others[0];
     const views = await db.planViews(ctx.env.DB, plan.id);
@@ -425,6 +427,22 @@ export async function close(ctx, req, id) {
   if (!(await db.endPlan(ctx.env.DB, plan.id, 'closed', now()))) throw new HttpError(409, 'not_open');
   log('close', { plan: plan.id });
   return json({ plan: planOut({ ...plan, state: 'closed' }) });
+}
+
+/**
+ * "Muuta" on a locked-in plan's reminders: timing and who. Applies from the next cron run;
+ * reminders already sent stay sent, and a moment that had already passed is never sent late.
+ */
+export async function setReminders(ctx, req, id) {
+  const { plan, isCreator, body } = await loadPlan(ctx, id);
+  requireCreator(isCreator);
+  if (plan.state !== 'confirmed') throw new HttpError(409, 'not_confirmed');
+  const r = reminderInput(await readJson(req, 512), 'reminders');
+  const t = now();
+  const bodyJson = JSON.stringify({ ...body, reminders: { ...r, changedAt: t } });
+  await db.setPlanBody(ctx.env.DB, plan.id, bodyJson, t);
+  log('reminders', { plan: plan.id, at: r.at.join(','), who: r.who });
+  return json({ reminders: await reminderView(ctx.env, { ...plan, body: bodyJson }, ctx.members, ctx.tz) });
 }
 
 export async function cancel(ctx, req, id) {

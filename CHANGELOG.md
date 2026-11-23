@@ -4,6 +4,14 @@ All notable changes. Dates are when the change reached production.
 
 ## Unreleased
 
+### Reminders in Telegram
+- "⏰ Huomenna: … klo 18.00" / "Tänään klo …: …" / "2 tunnin päästä: …" with activity, place, link and **Avaa suunnitelma**, in each member's language, from the 2-minute cron. Up to two per plan: the evening before at 18, the same morning at 9, 2 h or 1 h before.
+- Per plan (builder → Lisäasetukset, and **Muuta** on a locked-in plan): timing and who (both / only me / only her). Per member (⚙ Asetukset): on/off and the default timing for new plans; a member's own "off" or /stop always wins.
+- Sent once (`reminder_log`), never late (a moment that passed before the lock-in or change is skipped; up to 20 min late if the cron was), reschedule gets a fresh set, cancel stops them. The plan view lists what's scheduled and sent. Migration `0004_reminders.sql`.
+
+
+## 2026-11-23 (later the same day)
+
 ### Answering
 - **Her own suggestions:** up to 3 times on the time question (the builder's date / start / end picker, plus an optional note) and up to 3 own options per choice question (label, place, link, note), where the plan allows another answer. Stored in her answers; older free-text answers still show.
 - Telegram: invites that allow another time get an **Ehdota muuta aikaa** button that opens the Mini App at that section.
@@ -16,6 +24,7 @@ All notable changes. Dates are when the change reached production.
 
 ### Internals
 - Shared time and option editors (`public/js/editors.js`) for the builder and her suggestions.
+- Deploy guards: `npm run deploy` and `npm run db:migrate:remote` only from a clean `master` equal to `origin/master`; `npm run release`; `CLAUDE.md` workflow.
 
 ## [1.0.0] – 2026-11-23
 
