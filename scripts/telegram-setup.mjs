@@ -9,7 +9,11 @@
 //   3. finds your chat id: you send any message to the bot, the script reads it via getUpdates
 //   4. stores TG_BOT_TOKEN, TG_CHAT_ID and a fresh random TG_WEBHOOK_SECRET as Worker secrets (wrangler secret put)
 //   5. registers the webhook <url>/tg/webhook with that secret, the commands (/start, /stop, /asetukset, /help),
-//      and the chat menu button that opens the Mini App
+//      the bot's descriptions and the chat menu button that opens the Mini App
+//
+// Only the bot's profile (descriptions + default commands), nothing else (no webhook, secrets or chat id):
+//
+//   node scripts/telegram-setup.mjs --profile [--env staging]
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -20,6 +24,31 @@ const opt = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const CFG = readConfig(opt('env'));
 if (CFG.env) console.log(`Environment: ${CFG.env} (Worker ${CFG.workerName})`);
+
+// The bot's public profile, Finnish (also the default) and English: neutral, no names.
+const PROFILE = {
+  fi: {
+    description: 'Pieni yksityinen sovellus suunnitelmille. Toimii vain kutsulla.',
+    short: 'Yksityinen sovellus suunnitelmille, vain kutsulla.',
+    commands: [['start', 'Viestit päälle'], ['stop', 'Lopeta viestit'], ['asetukset', 'Muistutukset ja kieli'], ['help', 'Ohje']],
+  },
+  en: {
+    description: 'A small private app for plans. Invite only.',
+    short: 'A private app for plans, invite only.',
+    commands: [['start', 'Turn messages on'], ['stop', 'Stop messages'], ['settings', 'Reminders and language'], ['help', 'Help']],
+  },
+};
+
+/** Descriptions and default commands (each linked chat also gets its own command menu from the Worker). */
+async function setProfile(tg) {
+  for (const [lang, p] of [[null, PROFILE.fi], ['fi', PROFILE.fi], ['en', PROFILE.en]]) {
+    const l = lang ? { language_code: lang } : {};
+    await tg('setMyDescription', { description: p.description, ...l });
+    await tg('setMyShortDescription', { short_description: p.short, ...l });
+    await tg('setMyCommands', { commands: p.commands.map(([command, description]) => ({ command, description })), ...l });
+  }
+  console.log('  ✓ descriptions and commands (fi, en)');
+}
 
 function appUrl() {
   if (opt('url')) return opt('url').replace(/\/+$/, '');
@@ -38,7 +67,8 @@ const putSecret = (name, value) => {
   console.log(`  ✓ secret ${name} stored`);
 };
 
-const url = appUrl();
+const profileOnly = args.includes('--profile');
+const url = profileOnly ? null : appUrl();
 const token = process.env.TG_BOT_TOKEN || await ask('Bot token from @BotFather (input hidden): ', { hidden: true });
 if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) { console.error('That does not look like a bot token.'); process.exit(1); }
 const tg = async (method, payload = {}) => {
@@ -52,6 +82,11 @@ const tg = async (method, payload = {}) => {
 
 const bot = await tg('getMe');
 console.log(`\nBot: @${bot.username}`);
+if (profileOnly) {
+  console.log('Setting the bot\'s profile only (no webhook, secrets or chat id changes)…');
+  await setProfile(tg);
+  process.exit(0);
+}
 
 // Chat id: getUpdates only works while no webhook is set.
 await tg('deleteWebhook', { drop_pending_updates: false });
@@ -81,13 +116,7 @@ await tg('setWebhook', {
   drop_pending_updates: true,
   max_connections: 5,
 });
-// (each linked chat also gets these in its member's language from the Worker: bot.js → setMenuButton)
-const fiCmds = [['start', 'Viestit päälle'], ['stop', 'Lopeta viestit'], ['asetukset', 'Muistutukset ja kieli'], ['help', 'Ohje']];
-const enCmds = [['start', 'Turn messages on'], ['stop', 'Stop messages'], ['settings', 'Reminders and language'], ['help', 'Help']];
-const cmds = (list) => list.map(([command, description]) => ({ command, description }));
-await tg('setMyCommands', { commands: cmds(fiCmds) });
-await tg('setMyCommands', { language_code: 'fi', commands: cmds(fiCmds) });
-await tg('setMyCommands', { language_code: 'en', commands: cmds(enCmds) });
+await setProfile(tg); // descriptions + default commands (each linked chat also gets its own from the Worker)
 // Default label (Finnish); each linked chat gets its own label in the member's language ("Avaa" / "Open").
 await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Avaa', web_app: { url: `${url}/?tg=1` } } });
 const info = await tg('getWebhookInfo');

@@ -183,7 +183,7 @@ Set or replace any secret with `npx wrangler secret put NAME` (add `--env stagin
    ```bash
    node scripts/telegram-setup.mjs
    ```
-   It checks the token, reads your **chat id** from a message you send the bot, stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` as secrets, and registers the webhook `APP_URL/tg/webhook`, the commands (`/start`, `/stop`, `/asetukset`, `/help`) and the menu button. Each linked chat also gets the command menu in its member's language from the Worker (on linking, `/start` and a language change).
+   It checks the token, reads your **chat id** from a message you send the bot, stores `TG_BOT_TOKEN`, `TG_CHAT_ID` and a fresh `TG_WEBHOOK_SECRET` as secrets, and registers the webhook `APP_URL/tg/webhook`, the commands (`/start`, `/stop`, `/asetukset`, `/help`) and the menu button. To update only the bot's profile later (descriptions and default commands; no webhook, secrets or chat id), run `node scripts/telegram-setup.mjs --profile` (add `--env staging` for the test bot). Each linked chat also gets the command menu in its member's language from the Worker (on linking, `/start` and a language change).
 3. Optional: put the bot username in `wrangler.jsonc` → `vars.BOT_USERNAME`. If it's empty, the Worker looks it up once with `getMe`.
 
 Re-run the script at any time, e.g. to rotate the webhook secret or after changing `APP_URL`.
