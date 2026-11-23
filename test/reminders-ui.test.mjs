@@ -325,9 +325,9 @@ test('deep link: a plan opened straight from a Telegram button (or a plan link),
   await p.locator('dialog[open]').waitFor();
   await p.evaluate(() => history.replaceState(null, '', location.pathname + '?tg=1'));
   await p.evaluate(() => window.Telegram.WebApp.BackButton.cb());
-  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await p.waitForURL(new RegExp(`p=${id}`)); // restored right after the close event
   await card.waitFor();
-  assert.match(p.url(), new RegExp(`p=${id}`));
+  assert.equal(await p.locator('.plan-row').count(), 0, 'not the overview');
   await ctx.close();
 
   // the browser, opened from a plan link
