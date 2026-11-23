@@ -469,7 +469,7 @@ As Eppu (web link), create a poll with two times (switch **Voi ehdottaa muuta ai
    ✔ Below the answer buttons: **Ehdota muuta aikaa**, then **Avaa suunnitelma**.
 2. Tap **Ehdota muuta aikaa**.
 
-   ✔ The Mini App opens at "Joku muu aika?" with one empty time open (date, start, end).
+   ✔ The Mini App opens at "Joku muu aika?" with one empty time open, titled **Uusi aika** until a date is set.
 3. Pick a date and time, close the Mini App, open the invite again.
 
    ✔ The time is still there. A time left without a date isn't kept.
@@ -493,7 +493,7 @@ As Eppu (web link), create a poll with two times (switch **Voi ehdottaa muuta ai
 
 1. Send a poll with two times. In the test bot, answer "Ei" to both, suggest nothing, send. As Eppu, open it.
 
-   ✔ No time list. "Sam ei päässyt ehdotettuihin aikoihin eikä ehdottanut omaa." with **Ehdota toista aikaa** and **Sulje suunnitelma**.
+   ✔ The badge is a neutral **Ei käy** (not green "Vastattu"), also in Eppu's overview. No time list. "Sam ei päässyt ehdotettuihin aikoihin eikä ehdottanut omaa." with **Ehdota toista aikaa** and **Sulje suunnitelma**.
 2. In the test bot, change one answer to "Ehkä". Wait ~20 s on Eppu's page (or reopen it).
 
    ✔ The lock-in is back; the "Ehkä" time is preselected, the "Ei" time is marked ✕ and not selected.
@@ -505,14 +505,17 @@ As Eppu (web link), create a poll with two times (switch **Voi ehdottaa muuta ai
    ✔ The builder opens with the same title and description and an empty time (an invite: its one time empty). The original plan is unchanged.
 5. Go back to the plan and tap **Sulje suunnitelma**.
 
-   ✔ "Suljetaanko ”…”? Se siirtyy kohtaan Menneet ja perutut tilalla Ei käynyt. Viestiä ei lähetetä." **Sulje suunnitelma** → the plan shows **Ei käynyt** and "Tälle ei löytynyt yhteistä aikaa."; no message in the test bot.
+   ✔ "Suljetaanko suunnitelma?" with the plan title in bold on the next line, then "Se siirtyy kohtaan Menneet ja perutut tilalla Ei käynyt. Viestiä ei lähetetä." **Sulje suunnitelma** → the plan shows **Ei käynyt** and "Tälle ei löytynyt yhteistä aikaa.", without "Päivittyy automaattisesti"; no message in the test bot.
 6. In the test bot, tap an old answer button of that plan.
 
    ✔ "Tähän ei voi enää vastata."
 7. Both overviews.
 
    ✔ The plan is under **Menneet ja perutut** with a neutral **Ei käynyt** badge. In the Mini App, opening it shows the same "Ei käynyt" card, nothing to answer.
-8. Expiry (once, optional): a plan whose times (and her suggestions) have all passed becomes **Vanhentunut** after the next 05:00 UTC run, with no messages.
+8. Send a one-time plan; answer it with a button in the test bot without opening it. As Eppu, open it.
+
+   ✔ "Sam avasi suunnitelman …" (answering counts as opening), never "ei ole vielä avannut" once she has answered.
+9. Expiry (once, optional): a plan whose times (and her suggestions) have all passed becomes **Vanhentunut** after the next 05:00 UTC run, with no messages.
 
 ## Wipe staging and start over
 

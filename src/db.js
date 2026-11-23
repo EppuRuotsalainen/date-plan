@@ -40,7 +40,8 @@ export async function listPlans(DB, pairId, memberId) {
             p.created_at, p.updated_at, CASE WHEN p.state = 'draft' THEN p.body END AS draft_body,
             r.status AS r_status, r.updated_at AS r_updated_at, r.sent_at AS r_sent_at,
             CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN p.body END AS invite_body,
-            CASE WHEN json_extract(p.body, '$.type') = 'invite' THEN r.answers END AS r_answers,
+            CASE WHEN p.state = 'open' AND r.status IN ('final', 'updated') THEN p.body END AS answered_body,
+            CASE WHEN json_extract(p.body, '$.type') = 'invite' OR (p.state = 'open' AND r.status IN ('final', 'updated')) THEN r.answers END AS r_answers,
             (SELECT v.first_at FROM plan_views v WHERE v.plan_id = p.id AND v.member_id = r.member_id) AS r_seen_at,
             (r.answers IS NOT NULL AND r.answers != '{}') AS r_has_answers
      FROM plans p
@@ -243,6 +244,11 @@ export async function planViews(DB, planId) {
   const { results } = await DB.prepare(`SELECT member_id, first_at, last_at FROM plan_views WHERE plan_id = ?1`).bind(planId).all();
   return results;
 }
+
+/** Answering counts as opening (Telegram button taps open nothing): a first open, only if none yet. */
+export const recordFirstView = (DB, planId, memberId, now) =>
+  DB.prepare(`INSERT INTO plan_views (plan_id, member_id, first_at, last_at) VALUES (?1, ?2, ?3, ?3) ON CONFLICT(plan_id, member_id) DO NOTHING`)
+    .bind(planId, memberId, now).run();
 
 /** Record an open (the caller throttles): first_at stays, last_at moves. */
 export const recordView = (DB, planId, memberId, now) =>

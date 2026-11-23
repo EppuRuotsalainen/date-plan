@@ -166,7 +166,7 @@ function creatorView(root, initial, t) {
   root.replaceChildren(main);
 
   async function refresh(force = false, poll = false) {
-    if (!force && (document.visibilityState !== 'visible' || data.plan.state === 'draft')) return;
+    if (!force && (document.visibilityState !== 'visible' || data.plan.state === 'draft' || isEnded(data.plan))) return;
     try {
       // ?poll=1: the 20 s background refresh isn't me opening the plan ("Avattu" for her)
       const d = await api('GET', `/api/plans/${data.plan.id}${poll ? '?poll=1' : ''}`);
@@ -186,6 +186,7 @@ function creatorView(root, initial, t) {
 
   function render() {
     const { plan } = data;
+    if (isEnded(plan)) clearInterval(timer); // closed / expired: nothing changes any more
     const resp = data.responses?.[0];
     const status = data.status;
     const more = iconBtn('more', t('common.more'), () => moreMenu(plan));
@@ -288,12 +289,13 @@ function creatorView(root, initial, t) {
     const isDraft = plan.state === 'draft';
     const statusText = {
       waiting: t('c.noAnswerYet'), in_progress: t('c.answering', { name: partner }),
-      final: t('c.sentAt', { name: partner }), updated: t('c.updatedAt', { name: partner }),
+      final: t('c.sentAt', { name: partner }), updated: t('c.updatedAt', { name: partner }), nofit: t('c.sentAt', { name: partner }),
     }[status];
+    const ended = isEnded(plan);
     return h('section', { class: 'card answers' },
       h('div', { class: 'card-head' },
         h('h2', {}, t(isDraft ? 'c.contents' : 'c.answers')),
-        !isDraft && h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
+        !isDraft && !ended && h('span', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), t('c.live'))),
       statusText && h('p', { class: 'muted' }, statusText),
       !isDraft && trackLines(),
       isInvite(plan.body) ? inviteAnswer(plan, answers) : answerableQuestions(plan.body).map((q) => {
@@ -498,7 +500,7 @@ function creatorView(root, initial, t) {
 
   /** "Sulje suunnitelma" → "Ei käynyt" (Menneet ja perutut). Nothing is sent to her. */
   async function closePlan(plan) {
-    if (!(await confirmDialog(t, { title: t('c.closeConfirm', { title: plan.title }), body: t('c.closeConfirmBody'), ok: t('c.closePlan') }))) return;
+    if (!(await confirmDialog(t, { title: t('c.closeConfirm'), subject: plan.title, body: t('c.closeConfirmBody'), ok: t('c.closePlan') }))) return;
     try {
       const r = await api('POST', `/api/plans/${plan.id}/close`, {});
       data = { ...data, plan: r.plan, status: 'closed' };
@@ -509,7 +511,7 @@ function creatorView(root, initial, t) {
   }
 
   async function cancelDate(plan) {
-    if (!(await confirmDialog(t, { title: t('c.cancelConfirm', { title: plan.title }), ok: t('c.cancelDate'), danger: true }))) return;
+    if (!(await confirmDialog(t, { title: t('c.cancelConfirm'), subject: plan.title, ok: t('c.cancelDate'), danger: true }))) return;
     try {
       const r = await api('POST', `/api/plans/${plan.id}/cancel`, {});
       data = { ...data, plan: r.plan, status: 'cancelled', icsUrl: null };
@@ -542,7 +544,7 @@ function creatorView(root, initial, t) {
     if (choice === 'personal') sharePlan(plan);
     if (choice === 'newCard' && await confirmDialog(t, { title: t('c.newCardLinkConfirm'), ok: t('c.newCardLink') })) shareConfirmed(t, plan, { rotate: true });
     if (choice === 'dup') go({ p: 'new', from: plan.id });
-    if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm', { title: plan.title }), ok: t('common.delete'), danger: true })) {
+    if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm'), subject: plan.title, body: t('ov.deleteConfirmBody'), ok: t('common.delete'), danger: true })) {
       try { await api('DELETE', `/api/plans/${plan.id}`); toast(t('ov.deleted')); go({}); } catch (e) { toast(errorText(t, e)); }
     }
   }

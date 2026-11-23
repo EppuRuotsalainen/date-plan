@@ -195,3 +195,36 @@ test('daily cron: expires open plans whose times (mine and hers) have all starte
   assert.equal(row.status, 'expired', 'her list: "Vanhentunut"');
   assert.equal((await save(allPast, { t1: { slots: { s1: 'yes' } } })).status, 409);
 });
+
+test('"Ei käy" (nofit): my status for a poll with every time "no" and nothing of hers ahead; not hers, not invites', async () => {
+  const id = await publish(poll(), 'Ei sovi?');
+  await send(id, { t1: { slots: { s1: 'no', s2: 'no' } } });
+  const mine = async () => (await call('GET', '/api/plans', { token: EPPU })).data.plans.find((p) => p.id === id).status;
+  const hers = async () => (await call('GET', '/api/plans', { token: SAM })).data.plans.find((p) => p.id === id).status;
+  assert.equal(await mine(), 'nofit');
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.status, 'nofit', 'plan view too');
+  assert.equal(await hers(), 'final', 'her side: answered');
+  await send(id, { t1: { slots: { s1: 'no', s2: 'no' }, sug: [{ id: 'hn1', date: day(9), start: '18:00' }] } });
+  assert.equal(await mine(), 'final', 'her time ahead: lockable again');
+
+  const invite = { type: 'invite', autoConfirm: false, note: '', answerBy: '', questions: [
+    { id: 'q1', kind: 'time', options: [{ id: 'm1', date: day(2), start: '18:00' }], replies: [{ id: 'ry', label: 'Joo', tag: 'yes' }, { id: 'rn', label: 'Ei', tag: 'no' }] }] };
+  const inv = await publish(invite, 'Kutsu');
+  await send(inv, { q1: { reply: 'rn' } });
+  const row = (await call('GET', '/api/plans', { token: EPPU })).data.plans.find((p) => p.id === inv);
+  assert.deepEqual([row.status, row.reply.tag], ['final', 'no'], 'an invite keeps her reply as its badge');
+});
+
+test('answering counts as opening (also without ever opening the plan); older answers fall back to the answer time', async () => {
+  const id = await publish(poll(), 'Avaamatta?');
+  assert.equal((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.partnerViews, null, 'not opened, not answered');
+  const t0 = Date.now();
+  await save(id, { t1: { slots: { s1: 'yes' } } }); // straight to the API, no GET first (like a Telegram tap)
+  const v = (await call('GET', `/api/plans/${id}`, { token: EPPU })).data.partnerViews;
+  assert.ok(v && v.first >= t0 - 1000, JSON.stringify(v));
+  // answered before this was recorded: no view row → the answer time
+  await send(id, { t1: { slots: { s1: 'yes', s2: 'no' } } });
+  d1(`DELETE FROM plan_views WHERE plan_id = '${id}' AND member_id = 'sugTestSam'`);
+  const sentAt = (await call('GET', `/api/plans/${id}`, { token: EPPU })).data.responses[0].sentAt;
+  assert.deepEqual((await call('GET', `/api/plans/${id}`, { token: EPPU })).data.partnerViews, { first: sentAt, last: sentAt });
+});

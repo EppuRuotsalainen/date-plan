@@ -2,7 +2,7 @@
 // "creator" / "answerer" is decided per plan from creator_id — never from the token.
 import { HttpError, json, readJson } from './http.js';
 import { validatePlan, validateAnswers, str, richText, LIMITS } from './validate.js';
-import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink, suggestedTimes, ownOptions } from '../public/js/shared/plan.js';
+import { derivedStatus, cleanBody, pastIssues, isInvite, inviteParts, chosenReply, slotPlace, slotLink, suggestedTimes, ownOptions, nothingLockable } from '../public/js/shared/plan.js';
 import { tFor } from './i18n.js';
 import { slotRange } from '../public/js/shared/fmt.js';
 import { randomId } from './token.js';
@@ -49,6 +49,15 @@ function responseOut(r, members) {
   };
 }
 
+/**
+ * My status for a poll she answered where nothing can be locked in (every time "no", nothing of
+ * hers still ahead): "Ei käy", neutral, instead of a green "Vastattu". Invites keep her reply's tag.
+ */
+function creatorStatus(status, body, answers, tz) {
+  if ((status === 'final' || status === 'updated') && !isInvite(body) && nothingLockable(body, answers, { tz })) return 'nofit';
+  return status;
+}
+
 const replyOut = (body, answers) => {
   const r = chosenReply(body, answers);
   return r ? { label: r.label, tag: r.tag } : null;
@@ -58,6 +67,10 @@ const replyOut = (body, answers) => {
 
 export async function list(ctx) {
   const rows = await db.listPlans(ctx.env.DB, ctx.pairId, ctx.me.id);
+  const listStatus = (r) => {
+    const s = derivedStatus(r.state, r.r_status, !!r.r_has_answers, !!r.ready);
+    return r.creator_id === ctx.me.id && r.answered_body ? creatorStatus(s, parse(r.answered_body, {}), parse(r.r_answers, {}), ctx.tz) : s;
+  };
   const items = rows
     .filter((r) => ctx.scope === '*' || r.id === ctx.scope)
     .map((r) => ({
@@ -66,7 +79,7 @@ export async function list(ctx) {
       lang: r.lang,
       isCreator: r.creator_id === ctx.me.id,
       state: r.state,
-      status: derivedStatus(r.state, r.r_status, !!r.r_has_answers, !!r.ready),
+      status: listStatus(r),
       ready: !!r.ready,
       issues: r.draft_body && r.creator_id === ctx.me.id ? issueSummary(parse(r.draft_body, {}), ctx.tz) : undefined,
       answerBy: r.answer_by,
@@ -92,6 +105,7 @@ export async function get(ctx, req, id) {
     out.responses = others.map((r) => responseOut(r, ctx.members));
     const r0 = others[0];
     out.status = derivedStatus(plan.state, r0?.status, r0 && r0.answers !== '{}', !!plan.ready);
+    if (plan.state === 'open') out.status = creatorStatus(out.status, parse(plan.body, {}), parse(r0?.answers, {}), ctx.tz);
   } else {
     const mine = rows.find((r) => r.member_id === ctx.me.id);
     out.myResponse = mine ? responseOut(mine, ctx.members) : { answers: {}, status: 'in_progress' };
@@ -105,7 +119,9 @@ export async function get(ctx, req, id) {
     if (new URL(req.url).searchParams.get('poll') !== '1') await noteView(ctx, plan, isCreator, resp, views);
     if (isCreator) {
       const pv = resp && views.find((v) => v.member_id === resp.member_id);
-      out.partnerViews = pv ? { first: pv.first_at, last: pv.last_at } : null;
+      // answering counts as opening; answers from before that was recorded: the answer time
+      const answeredAt = resp && resp.answers !== '{}' ? resp.sent_at || resp.updated_at : null;
+      out.partnerViews = pv ? { first: pv.first_at, last: pv.last_at } : answeredAt ? { first: answeredAt, last: answeredAt } : null;
       out.delivery = resp ? await deliveryOf(ctx, plan, resp) : null;
     } else {
       // mutual: she sees when I opened the plan after she sent her answer
@@ -275,6 +291,7 @@ export async function applyAnswers(env, origin, exec, { plan, body, me, members,
     planId: plan.id, memberId: me.id, answers: JSON.stringify(answers), status,
     sentAt: sending ? t : cur?.sent_at, notifyDueAt, now: t,
   });
+  await db.recordFirstView(env.DB, plan.id, me.id, t); // an answer (also a Telegram button tap) = opened
 
   const creator = members.find((m) => m.id === plan.creator_id);
   let confirmed = null;

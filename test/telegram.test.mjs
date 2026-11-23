@@ -162,6 +162,7 @@ test('single-question plan → DM with yes/maybe/no buttons; taps answer + notif
   assert.ok(to(cs, vars.TG_CHAT_ID)[0], 'I got the "answered" notice');
   const g = await call('GET', `/api/plans/${quickId}`, { token: EPPU });
   assert.equal(g.data.status, 'final');
+  assert.ok(g.data.partnerViews?.first, 'a button tap counts as opening the plan');
 
   await reset();
   await tap(SAM_TG, `v:${quickId}:m`);

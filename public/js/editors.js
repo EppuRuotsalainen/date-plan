@@ -76,10 +76,16 @@ export function makeEditors({ t, tp = () => t, changed }) {
         field(t('b.optNote'), note)));
   }
 
-  /** The caption + date / start / end grid (no list item around it). min: earliest date allowed. */
-  function timeFields(o, { min, onChange } = {}) {
+  /**
+   * The caption + date / start / end grid (no list item around it). min: earliest date allowed.
+   * emptyLabel: caption until a date is set (e.g. "Uusi aika"); without it "—".
+   */
+  function timeFields(o, { min, onChange, emptyLabel } = {}) {
     const caption = h('div', { class: 'slot-caption' });
-    const paint = () => { caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o) : '—'; };
+    const paint = () => {
+      caption.textContent = o.date && o.start ? fmtSlot(t, t.lang, o)
+        : emptyLabel ? (o.date ? fmtSlot(t, t.lang, { date: o.date }) : emptyLabel) : '—';
+    };
     const upd = () => { paint(); onChange?.(); changed(); };
     paint();
     const date = h('input', { type: 'date', class: 'input', value: o.date || '', min, 'aria-label': t('b.date'), required: true, onchange: (e) => { o.date = e.target.value; upd(); } });
@@ -93,8 +99,8 @@ export function makeEditors({ t, tp = () => t, changed }) {
   }
 
   /** One time as a list item: caption + tools on top, the grid, then `after` (e.g. details). */
-  function timeEditor(o, { tools = null, after = null, min, onChange, cls = '' } = {}) {
-    const { caption, grid } = timeFields(o, { min, onChange });
+  function timeEditor(o, { tools = null, after = null, min, onChange, emptyLabel, cls = '' } = {}) {
+    const { caption, grid } = timeFields(o, { min, onChange, emptyLabel });
     return h('li', { class: 'b-item ' + cls }, h('div', { class: 'b-item-head' }, caption, tools), grid, after);
   }
 

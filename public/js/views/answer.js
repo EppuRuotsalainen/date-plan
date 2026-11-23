@@ -187,7 +187,7 @@ export function renderAnswer(opts) {
       const items = list.map((o, i) => {
         const warn = h('p', { class: 'notice warn sug-past', hidden: !newPast(o) }, t('a.pastSuggestion'));
         return ed.timeEditor(o, {
-          min, cls: 'sug-item', after: warn, onChange: () => { warn.hidden = !newPast(o); },
+          min, cls: 'sug-item', after: warn, emptyLabel: t('a.newTime'), onChange: () => { warn.hidden = !newPast(o); },
           tools: iconBtn('trash', t('common.remove'), () => { list.splice(i, 1); if (!list.length) delete ans(q).sug; change(); paint(); }),
         });
       });

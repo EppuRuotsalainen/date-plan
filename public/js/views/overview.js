@@ -37,7 +37,7 @@ export async function renderOverview(root) {
     if (p.state === 'draft') return 'drafts';
     if (p.state === 'cancelled' || p.state === 'closed' || p.state === 'expired') return 'past';
     if (p.state === 'confirmed') return p.confirmed?.date >= today ? 'upcoming' : 'past';
-    if (p.isCreator) return p.status === 'final' || p.status === 'updated' ? 'action' : 'open';
+    if (p.isCreator) return ['final', 'updated', 'nofit'].includes(p.status) ? 'action' : 'open'; // "Ei käy": my move (new time or close)
     return p.status === 'final' || p.status === 'updated' ? 'answered' : 'toAnswer';
   }
 
@@ -45,7 +45,7 @@ export async function renderOverview(root) {
     const lang = t.lang;
     if (p.confirmed && p.state === 'confirmed') return fmtSlot(t, lang, p.confirmed);
     if (p.reply && p.state === 'open') return h('span', { class: 'reply-sub tag-' + p.reply.tag }, h('span', { class: 'reply-dot', 'aria-hidden': 'true' }), p.reply.label);
-    if (p.sentAt && (p.status === 'final' || p.status === 'updated')) {
+    if (p.sentAt && ['final', 'updated', 'nofit'].includes(p.status)) {
       return t('ov.answeredOn', { date: fmtSlot(t, lang, { date: todayIn(app.tz, p.sentAt) }) });
     }
     // mine, not answered yet: has she opened it?
@@ -96,7 +96,7 @@ export async function renderOverview(root) {
       } catch (e) { toast(errorText(t, e)); }
     }
     if (choice === 'dup') go({ p: 'new', from: p.id });
-    if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm', { title: p.title || t('ov.untitled') }), ok: t('common.delete'), danger: true })) {
+    if (choice === 'del' && await confirmDialog(t, { title: t('ov.deleteConfirm'), subject: p.title || t('ov.untitled'), body: t('ov.deleteConfirmBody'), ok: t('common.delete'), danger: true })) {
       try {
         await api('DELETE', `/api/plans/${p.id}`);
         plans = plans.filter((x) => x.id !== p.id);

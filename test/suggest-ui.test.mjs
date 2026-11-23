@@ -91,6 +91,8 @@ test('a suggested time in the past is flagged and not saved; an empty own option
   await open(SAM, id);
   await page.getByRole('button', { name: 'Ehdota aika' }).click();
   const item = page.locator('.sug-item').first();
+  await item.locator('input[type="date"]').fill('');
+  assert.equal(await item.locator('.slot-caption').innerText(), 'Uusi aika', 'no date yet: "Uusi aika"');
   await item.locator('input[type="date"]').fill(day(-1));
   assert.ok(await item.locator('.sug-past').isVisible(), '"Tämä aika on jo mennyt" shown');
   await page.getByRole('button', { name: 'Lisää oma ehdotus' }).click(); // left empty
@@ -166,7 +168,9 @@ test('"Sulje suunnitelma": asks first, then "Ei käynyt" for both of us, under M
   await send(id, { t1: { slots: { s1: 'no', s2: 'no' } } });
   await open(EPPU, id);
   await page.locator('.lockin').getByRole('button', { name: 'Sulje suunnitelma' }).click();
-  assert.match(await dlg().innerText(), /Suljetaanko ”Suljettava”\?[\s\S]*Menneet ja perutut tilalla Ei käynyt\. Viestiä ei lähetetä\./);
+  assert.equal(await dlg().locator('h2').innerText(), 'Suljetaanko suunnitelma?', 'the question without the title in quotes');
+  assert.equal(await dlg().locator('.dlg-subject strong').innerText(), 'Suljettava', 'the plan title in bold on its own line');
+  assert.match(await dlg().innerText(), /Menneet ja perutut tilalla Ei käynyt\. Viestiä ei lähetetä\./);
   await dlg().getByRole('button', { name: 'Peruuta' }).click();
   assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.state, 'open', 'cancel keeps it open');
   await page.locator('.lockin').getByRole('button', { name: 'Sulje suunnitelma' }).click();
@@ -228,4 +232,34 @@ test('"Ehdota toista aikaa" opens the same plan as a new draft with the time cle
   assert.equal(await page.locator('.builder input[type="date"]').first().inputValue(), '', 'the time is cleared');
   assert.equal(await page.locator('.builder .slot-caption').first().innerText(), '—');
   assert.equal((await api('GET', `/api/plans/${id}`, EPPU)).data.plan.state, 'open', 'the original stays as it was');
+});
+
+test('closed and expired plans: no "Päivittyy automaattisesti" and no background refresh; "Ei käy" in the plan view', async (t) => {
+  if (skip) return t.skip(skip);
+  const open1 = await publish(poll(), 'Auki');
+  const nofit = await publish(poll(), 'Ei sovi');
+  await send(nofit, { t1: { slots: { s1: 'no', s2: 'no' } } });
+  const closed = await publish(poll(), 'Kiinni');
+  await api('POST', `/api/plans/${closed}/close`, EPPU, {});
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fi-FI' });
+  const p = await ctx.newPage();
+  await p.clock.install();
+  const polls = (id) => { let n = 0; p.on('request', (r) => { if (r.url().includes(`/api/plans/${id}?poll=1`)) n++; }); return () => n; };
+  const visit = async (id) => { await p.goto('about:blank'); await p.goto(`${BASE}/#k=${EPPU}&p=${id}`); await p.locator('.creator .answers').waitFor(); };
+
+  await visit(open1);
+  const openPolls = polls(open1);
+  assert.equal(await p.locator('.answers .live').count(), 1);
+  await p.clock.runFor(65000);
+  assert.ok(openPolls() >= 2, `an open plan refreshes every 20 s (${openPolls()})`);
+
+  await visit(nofit);
+  assert.equal(await p.locator('.plan-head .pill').innerText(), 'Ei käy');
+
+  await visit(closed);
+  const closedPolls = polls(closed);
+  assert.equal(await p.locator('.answers .live').count(), 0, 'no "Päivittyy automaattisesti"');
+  await p.clock.runFor(65000);
+  assert.equal(closedPolls(), 0, 'no refresh');
+  await ctx.close();
 });

@@ -78,12 +78,16 @@ export function toast(msg, ms = 2600) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-/** Promise-based modal dialog. buttons: [{label, value, cls}] */
-export function dialog({ title, body, buttons }) {
+/**
+ * Promise-based modal dialog. buttons: [{label, value, cls}]. subject: what it is about (a plan
+ * title), in bold on its own line under the question, never inside quotes in the question.
+ */
+export function dialog({ title, subject, body, buttons }) {
   return new Promise((resolve) => {
     const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'dlg-title' },
       h('form', { method: 'dialog', class: 'dlg-inner' },
         title && h('h2', { id: 'dlg-title' }, title),
+        subject && h('p', { class: 'dlg-subject' }, h('strong', {}, subject)),
         body && (typeof body === 'string' ? h('p', {}, body) : body),
         h('div', { class: 'dlg-actions' },
           buttons.map((b) => h('button', { type: 'submit', value: String(b.value), class: 'btn ' + (b.cls || '') }, b.label)))));
@@ -97,8 +101,8 @@ export function dialog({ title, body, buttons }) {
     dlg.showModal();
   });
 }
-export const confirmDialog = (t, { title, body, ok, danger }) =>
-  dialog({ title, body, buttons: [
+export const confirmDialog = (t, { title, subject, body, ok, danger }) =>
+  dialog({ title, subject, body, buttons: [
     { label: t('common.cancel'), value: false, cls: 'ghost' },
     { label: ok, value: true, cls: danger ? 'danger' : 'primary' },
   ] }).then((v) => v === true);

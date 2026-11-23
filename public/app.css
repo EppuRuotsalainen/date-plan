@@ -498,6 +498,8 @@ textarea.input { resize: none; line-height: 1.4; overflow: hidden; }
 .hint-box { background: var(--surface-2); color: var(--muted); border-radius: 12px; padding: 10px 12px; font-size: .92rem; }
 /* closed (Ei käynyt) / expired (Vanhentunut) */
 .ended-card { display: flex; flex-direction: column; gap: 12px; }
+/* dialogs: the plan a question is about, on its own line */
+.dlg-subject { margin: -4px 0 0; font-size: 1.02rem; overflow-wrap: anywhere; }
 .ended-card p { margin: 0; color: var(--muted); }
 .send-ready { align-self: stretch; }
 .issue-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
