@@ -12,7 +12,7 @@ All notable changes. Dates are when the change reached production.
 
 
 ### Reminders in Telegram
-- "⏰ Huomenna: … klo 18.00" / "Tänään klo …: …" / "2 tunnin päästä: …" with activity, place, link and **Avaa suunnitelma**, in each member's language, from the 2-minute cron. Up to two per plan: the evening before at 18, the same morning at 9 (the default, also for plans locked in before reminders), 2 h or 1 h before.
+- "⏰ Huomenna: …" / "⏰ Tänään: …" / "⏰ 2 tunnin päästä: …", the time on a 🗓 line, with activity, place, link and **Avaa suunnitelma**, in each member's language, from the 2-minute cron. Up to two per plan: the evening before at 18, the same morning at 9 (the default, also for plans locked in before reminders), 2 h or 1 h before.
 - Per plan (builder → Lisäasetukset, and **Muuta** on a locked-in plan): timing and who (both / only me / only her). Per member (⚙ Asetukset): on/off and the default timing for new plans; a member's own "off" or /stop always wins.
 - The answering member's **Muistutukset** card under their "Sovittu!" card: their upcoming reminders (or why none), **Muistuta minua** for that plan while reminders are ahead (opt-out stored per response, migration `0005_remind_optout.sql`), and a link to Asetukset.
 - Places, addresses and links never hyphenate; the Mini App relies on Telegram's back button (no in-page arrow).

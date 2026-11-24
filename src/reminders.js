@@ -17,14 +17,13 @@ import { track } from './telegram/sync.js';
 const parse = (s, d = null) => { try { return s ? (typeof s === 'string' ? JSON.parse(s) : s) : d; } catch { return d; } };
 
 /**
- * "⏰ Huomenna: <b>title</b> klo 18.00–21.00", then the 🗓 time line (with the date for "Huomenna",
- * like other plan messages), the activity, 📍 place and 🔗 link (recipient's language).
+ * "⏰ Huomenna: <b>title</b>", then the time only on the 🗓 line ("🗓 klo 18.00–21.00", with the date
+ * for "Huomenna", like other plan messages), the activity, 📍 place and 🔗 link (recipient's language).
  */
 export function reminderText(t, title, c, kind) {
   const b = `<b>${escHtml(title)}</b>`;
-  const time = escHtml(fmtTime(t.lang, c.start) + (c.end ? `–${fmtTime(t.lang, c.end)}` : ''));
-  const head = kind === 'eve18' ? t('rem.tomorrow', { title: b, time })
-    : kind === 'morn9' ? t('rem.today', { title: b, time })
+  const head = kind === 'eve18' ? t('rem.tomorrow', { title: b })
+    : kind === 'morn9' ? t('rem.today', { title: b })
       : t('rem.inHours', { n: kind === '2h' ? 2 : 1, title: b });
   const range = c.end ? t('fmt.timeRange', { start: fmtTime(t.lang, c.start), end: fmtTime(t.lang, c.end) }) : t('fmt.time', { time: fmtTime(t.lang, c.start) });
   const lines = [`⏰ ${head}`, `🗓 ${escHtml(kind === 'eve18' ? fmtSlot(t, t.lang, c) : range)}`];

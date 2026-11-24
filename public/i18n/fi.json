@@ -483,8 +483,8 @@
   "rem.whoBoth": "Molemmat",
   "rem.whoMe": "Vain minä",
   "rem.whoPartner": "Vain {name}",
-  "rem.tomorrow": "Huomenna: {title} klo {time}",
-  "rem.today": "Tänään klo {time}: {title}",
+  "rem.tomorrow": "Huomenna: {title}",
+  "rem.today": "Tänään: {title}",
   "rem.inHours": {
     "one": "{n} tunnin päästä: {title}",
     "other": "{n} tunnin päästä: {title}"

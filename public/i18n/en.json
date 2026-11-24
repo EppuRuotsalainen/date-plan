@@ -483,8 +483,8 @@
   "rem.whoBoth": "Both",
   "rem.whoMe": "Only me",
   "rem.whoPartner": "Only {name}",
-  "rem.tomorrow": "Tomorrow: {title} at {time}",
-  "rem.today": "Today at {time}: {title}",
+  "rem.tomorrow": "Tomorrow: {title}",
+  "rem.today": "Today: {title}",
   "rem.inHours": {
     "one": "In {n} hour: {title}",
     "other": "In {n} hours: {title}"
