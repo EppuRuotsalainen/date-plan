@@ -2,7 +2,9 @@
 // npm run screenshots
 //
 // Fresh sample data on an isolated local Worker, screenshots of every main screen (390x844,
-// Finnish, light + dark), a WCAG AA contrast check, and screenshots/neipalle-screenshots.zip.
+// light + dark), a WCAG AA contrast check, and screenshots/neipalle-screenshots.zip.
+//   npm run screenshots                 Finnish → screenshots/
+//   npm run screenshots -- --lang en    English → screenshots/en/ (neipalle-screenshots-en.zip)
 //
 // - Own database in .wrangler/screenshots-state (recreated each run; your local dev data is untouched)
 // - Worker on :8790 (your `wrangler dev` on :8787 can keep running), mock Telegram on :8789
@@ -17,7 +19,9 @@ import { createConnection } from 'node:net';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const STATE = join(ROOT, '.wrangler', 'screenshots-state');
-const OUT = join(ROOT, 'screenshots');
+const LANG = process.argv.includes('--lang') ? process.argv[process.argv.indexOf('--lang') + 1] : 'fi';
+if (!['fi', 'en'].includes(LANG)) { console.error('Usage: npm run screenshots [-- --lang fi|en]'); process.exit(2); }
+const OUT = LANG === 'en' ? join(ROOT, 'screenshots', 'en') : join(ROOT, 'screenshots');
 const PORT = 8790, MOCK_PORT = 8789;
 const BASE = `http://localhost:${PORT}`;
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
@@ -50,8 +54,8 @@ const now = Date.now();
 wrangler(['d1', 'execute', 'dates', '--local', '--persist-to', STATE, '--command',
   `INSERT INTO pairs (id, tz, created_at) VALUES ('pairSample01', 'Europe/Helsinki', ${now});
    INSERT INTO members (id, pair_id, name, lang, can_propose, is_admin, tg_user_id, tg_chat_id, tg_dm, tg_linked_at, created_at) VALUES
-     ('eppuSample01', 'pairSample01', 'Alex', 'fi', 1, 1, NULL, NULL, 0, NULL, ${now}),
-     ('samSample01', 'pairSample01', 'Sam', NULL, 0, 0, 7001, 7001, 1, ${now}, ${now + 1});`]);
+     ('eppuSample01', 'pairSample01', 'Alex', '${LANG}', 1, 1, NULL, NULL, 0, NULL, ${now}),
+     ('samSample01', 'pairSample01', 'Sam', ${LANG === 'en' ? "'en'" : 'NULL'}, 0, 0, 7001, 7001, 1, ${now}, ${now + 1});`]);
 
 console.log('2/5 starting the screenshot Worker on :' + PORT);
 if (!(await portOpen(MOCK_PORT))) {
@@ -74,18 +78,18 @@ try {
   console.log('3/5 screenshots');
   mkdirSync(OUT, { recursive: true });
   for (const f of readdirSync(OUT)) if (f.endsWith('.png')) rmSync(join(OUT, f)); // only once the server is up
-  if (await node('shots.mjs', { STATE, SHOTS_BASE: BASE }) !== 0) throw new Error('screenshots failed');
+  if (await node('shots.mjs', { STATE, SHOTS_BASE: BASE, SHOTS_LANG: LANG, SHOTS_OUT: OUT }) !== 0) throw new Error('screenshots failed');
 
   console.log('4/5 contrast check (WCAG AA)');
-  if (await node('contrast.mjs', { SHOTS_BASE: BASE }) !== 0) exitCode = 1;
+  if (await node('contrast.mjs', { SHOTS_BASE: BASE, SHOTS_LANG: LANG }) !== 0) exitCode = 1;
 
   console.log('5/5 zip');
   const pngs = readdirSync(OUT).filter((f) => f.endsWith('.png')).sort();
   const tmpZip = join(tmpdir(), `neipalle-screenshots-${process.pid}.zip`); // built outside the folder it zips
   try {
     execFileSync('zip', ['-q', '-9', tmpZip, ...pngs], { cwd: OUT });
-    renameSync(tmpZip, join(OUT, 'neipalle-screenshots.zip'));
-    console.log(`${pngs.length} screenshots → screenshots/neipalle-screenshots.zip`);
+    renameSync(tmpZip, join(OUT, `neipalle-screenshots${LANG === 'en' ? '-en' : ''}.zip`));
+    console.log(`${pngs.length} screenshots → ${OUT.slice(ROOT.length)}/neipalle-screenshots${LANG === 'en' ? '-en' : ''}.zip`);
   } catch {
     if (existsSync(tmpZip)) rmSync(tmpZip);
     console.log(`${pngs.length} screenshots in screenshots/ (no zip: the \`zip\` command isn't available)`);

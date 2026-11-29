@@ -256,7 +256,7 @@ npm test                          # all suites, against http://localhost:8787
 - **Browser test:** `test/paste.test.mjs` pastes into the Kuvaus field in headless Chromium at phone size (caret position, wrapping, the link button). Install the browser once with `npx playwright install --only-shell chromium`; without it, that file is skipped locally.
 - **CI:** GitHub Actions runs the same steps on every push and pull request (`.github/workflows/test.yml`, Node LTS, throwaway secrets). There is no deploy step.
 - **Cron locally:** `curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"` or `…cron=0+5+*+*+*`.
-- **Screenshots:** `npm run screenshots` seeds made-up sample data into its own database, starts a separate Worker on :8790, takes 390×844 screenshots of every main screen in light and dark, runs a WCAG AA contrast check (axe-core) and writes `screenshots/neipalle-screenshots.zip` (git-ignored). Needs `npx playwright install chromium` once.
+- **Screenshots:** `npm run screenshots` seeds made-up sample data into its own database, starts a separate Worker on :8790, takes 390×844 screenshots of every main screen in light and dark, runs a WCAG AA contrast check (axe-core) and writes `screenshots/neipalle-screenshots.zip` (git-ignored). `npm run screenshots -- --lang en` does the same in English (sample data and UI) into `screenshots/en/`. The sample members are called Alex and Sam. Needs `npx playwright install chromium` once.
 
 ## Deploy
 
