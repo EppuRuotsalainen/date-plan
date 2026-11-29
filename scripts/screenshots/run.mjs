@@ -50,7 +50,7 @@ const now = Date.now();
 wrangler(['d1', 'execute', 'dates', '--local', '--persist-to', STATE, '--command',
   `INSERT INTO pairs (id, tz, created_at) VALUES ('pairSample01', 'Europe/Helsinki', ${now});
    INSERT INTO members (id, pair_id, name, lang, can_propose, is_admin, tg_user_id, tg_chat_id, tg_dm, tg_linked_at, created_at) VALUES
-     ('eppuSample01', 'pairSample01', 'Eppu', 'fi', 1, 1, NULL, NULL, 0, NULL, ${now}),
+     ('eppuSample01', 'pairSample01', 'Alex', 'fi', 1, 1, NULL, NULL, 0, NULL, ${now}),
      ('samSample01', 'pairSample01', 'Sam', NULL, 0, 0, 7001, 7001, 1, ${now}, ${now + 1});`]);
 
 console.log('2/5 starting the screenshot Worker on :' + PORT);
