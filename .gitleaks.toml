@@ -1,0 +1,8 @@
+# gitleaks: the default rules, plus one path allowlist. Used by .github/workflows/privacy.yml and
+# .githooks/pre-commit.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "wrangler.jsonc: deploy IDs and hostnames, kept in the repo on purpose (not secrets)"
+paths = ['''^wrangler\.jsonc$''']

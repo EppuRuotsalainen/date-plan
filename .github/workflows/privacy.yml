@@ -1,0 +1,76 @@
+# Privacy check on every push and pull request: gitleaks for secrets, and scripts/privacy-check.mjs
+# for personal data (generic patterns plus the denylist from the PRIVACY_DENYLIST secret, which is
+# never committed). Report-only for now: set PRIVACY_ENFORCE to 'true' to fail on findings.
+# The output never shows what matched, only file:line and the rule number (CLAUDE.md → Privacy).
+name: privacy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PRIVACY_ENFORCE: 'false'
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  privacy:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Pull request: base..head. Push: before..after; a new branch (before is all zeros, or a
+      # force push left it unreachable) scans the whole branch.
+      - name: Commit range
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="$BASE..$HEAD"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$AFTER"
+          else
+            range="$BEFORE..$AFTER"
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          echo "Range $range: $(git rev-list --count $range) commits"
+
+      - name: gitleaks ${{ env.GITLEAKS_VERSION }}
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --no-banner --exit-code 0 \
+            --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" --log-opts="$RANGE" .
+          # File, line, rule and commit only: no secret, no author
+          n=$(jq length "$RUNNER_TEMP/gitleaks.json")
+          jq -r '.[] | "\(.File):\(.StartLine) gitleaks \(.RuleID) commit \(.Commit[0:7])"' "$RUNNER_TEMP/gitleaks.json"
+          echo "gitleaks: $n finding(s)"
+          if [ "$n" != 0 ] && [ "$PRIVACY_ENFORCE" = true ]; then exit 1; fi
+
+      - name: Personal data (scripts/privacy-check.mjs)
+        if: ${{ !cancelled() }}
+        env:
+          PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          mode=--report-only
+          if [ "$PRIVACY_ENFORCE" = true ]; then mode=; fi
+          node scripts/privacy-check.mjs --tree --commits "$RANGE" $mode
