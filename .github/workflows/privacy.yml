@@ -1,7 +1,7 @@
 # Privacy check on every push and pull request: gitleaks for secrets, and scripts/privacy-check.mjs
 # for personal data (generic patterns plus the denylist from the PRIVACY_DENYLIST secret, which is
-# never committed). gitleaks fails the run on any finding. The personal-data check is report-only
-# until the history rewrite: set PRIVACY_ENFORCE to 'true' then to make it fail too.
+# never committed). Any finding from either fails the run (PRIVACY_ENFORCE: 'true' since the history
+# rewrite; 'false' makes the personal-data check report-only again).
 # The output never shows what matched, only file:line and the rule number (CLAUDE.md → Privacy).
 name: privacy
 
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  PRIVACY_ENFORCE: 'false'
+  PRIVACY_ENFORCE: 'true'
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 

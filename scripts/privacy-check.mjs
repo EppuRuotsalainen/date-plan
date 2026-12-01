@@ -6,7 +6,7 @@
 //   node scripts/privacy-check.mjs --commits <range>     messages and author / committer of `git rev-list <range>`
 //   node scripts/privacy-check.mjs --message <file>      a commit message being written (.githooks/commit-msg):
 //                                                        comment lines and the part below the scissors line skipped
-//   --report-only                                        print the findings but exit 0 (CI until the rewrite)
+//   --report-only                                        print the findings but exit 0 (CI with PRIVACY_ENFORCE: 'false')
 //
 // Rules. The generic ones live here; the repo-specific terms (real names, real Telegram IDs, …) come
 // only from the denylist, which is never committed:
