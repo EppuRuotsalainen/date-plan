@@ -9,11 +9,11 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 - **Limits:** sized to stay well within Cloudflare's daily request and database limits, and fails closed if one is reached (see [Platform limits](#platform-limits)).
 - **Languages:** Finnish and English everywhere (UI, bot messages, notifications, calendar files). Strings live in `public/i18n/{fi,en}.json`.
 
-| Overview | Builder (invite) | Her view |
+| Overview | Builder (invite) | Sam's view |
 |---|---|---|
-| ![My overview](docs/screenshots/overview-light.png) | ![Builder](docs/screenshots/builder-invite-dark.png) | ![Her invite](docs/screenshots/her-invite-light.png) |
+| ![My overview](docs/screenshots/overview-light.png) | ![Builder](docs/screenshots/builder-invite-dark.png) | ![Sam's invite](docs/screenshots/sam-invite-light.png) |
 | **Mini App** | **Sovittu! (mine)** | **Sovittu! (hers)** |
-| ![Mini App](docs/screenshots/miniapp-invite-dark.png) | ![Date card](docs/screenshots/date-card-light.png) | ![Date card, her side](docs/screenshots/date-card-hers-dark.png) |
+| ![Mini App](docs/screenshots/miniapp-invite-dark.png) | ![Date card](docs/screenshots/date-card-light.png) | ![Date card, Sam's side](docs/screenshots/date-card-sam-dark.png) |
 
 ## Features
 
