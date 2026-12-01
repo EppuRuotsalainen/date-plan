@@ -8,11 +8,13 @@ A tiny, self-hosted planner for two, with Telegram built in. One person proposes
 - **Stack:** one Cloudflare Worker (static assets + JSON API + Telegram webhook + cron), Cloudflare D1 (SQLite), and vanilla HTML/CSS/JS with no framework and no build step.
 - **Limits:** sized to stay well within Cloudflare's daily request and database limits, and fails closed if one is reached (see [Platform limits](#platform-limits)).
 - **Languages:** Finnish and English everywhere (UI, bot messages, notifications, calendar files). Strings live in `public/i18n/{fi,en}.json`.
+- **Status:** live with two users since November 2026. v1.0.0 (2026-11-23) is the only tagged release; [CHANGELOG.md](CHANGELOG.md) lists everything since.
+- **Case study:** [eppuruotsalainen.com/projects/neipalle/](https://eppuruotsalainen.com/projects/neipalle/), the story behind it with more screenshots.
 
 | Overview | Builder (invite) | Sam's view |
 |---|---|---|
 | ![My overview](docs/screenshots/overview-light.png) | ![Builder](docs/screenshots/builder-invite-dark.png) | ![Sam's invite](docs/screenshots/sam-invite-light.png) |
-| **Mini App** | **Sovittu! (mine)** | **Sovittu! (hers)** |
+| **Mini App** | **Sovittu! (mine)** | **Sovittu! (Sam's)** |
 | ![Mini App](docs/screenshots/miniapp-invite-dark.png) | ![Date card](docs/screenshots/date-card-light.png) | ![Date card, Sam's side](docs/screenshots/date-card-sam-dark.png) |
 
 ## Features
