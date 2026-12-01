@@ -1,6 +1,7 @@
 # Privacy check on every push and pull request: gitleaks for secrets, and scripts/privacy-check.mjs
 # for personal data (generic patterns plus the denylist from the PRIVACY_DENYLIST secret, which is
-# never committed). Report-only for now: set PRIVACY_ENFORCE to 'true' to fail on findings.
+# never committed). gitleaks fails the run on any finding. The personal-data check is report-only
+# until the history rewrite: set PRIVACY_ENFORCE to 'true' then to make it fail too.
 # The output never shows what matched, only file:line and the rule number (CLAUDE.md → Privacy).
 name: privacy
 
@@ -63,7 +64,7 @@ jobs:
           n=$(jq length "$RUNNER_TEMP/gitleaks.json")
           jq -r '.[] | "\(.File):\(.StartLine) gitleaks \(.RuleID) commit \(.Commit[0:7])"' "$RUNNER_TEMP/gitleaks.json"
           echo "gitleaks: $n finding(s)"
-          if [ "$n" != 0 ] && [ "$PRIVACY_ENFORCE" = true ]; then exit 1; fi
+          if [ "$n" != 0 ]; then exit 1; fi
 
       - name: Personal data (scripts/privacy-check.mjs)
         if: ${{ !cancelled() }}
