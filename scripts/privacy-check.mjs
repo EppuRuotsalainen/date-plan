@@ -4,6 +4,8 @@
 //                                                        added lines, staged file names, author and committer
 //   node scripts/privacy-check.mjs --tree                every tracked file and file name in the working tree
 //   node scripts/privacy-check.mjs --commits <range>     messages and author / committer of `git rev-list <range>`
+//   node scripts/privacy-check.mjs --message <file>      a commit message being written (.githooks/commit-msg):
+//                                                        comment lines and the part below the scissors line skipped
 //   --report-only                                        print the findings but exit 0 (CI until the rewrite)
 //
 // Rules. The generic ones live here; the repo-specific terms (real names, real Telegram IDs, …) come
@@ -24,7 +26,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const SKIP_CONTENT = new Set(['wrangler.jsonc']);
@@ -124,6 +126,22 @@ export function addedLines(diff) {
   return out;
 }
 
+/**
+ * The lines of a commit message file that git keeps (default cleanup in the editor): comment lines and
+ * everything from the scissors line on are dropped; line numbers are the file's.
+ */
+export function messageLines(text, commentChar = '#') {
+  const out = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].replace(/\r$/, '');
+    if (l === `${commentChar} ------------------------ >8 ------------------------`) break;
+    if (l.startsWith(commentChar)) continue;
+    out.push({ n: i + 1, text: l });
+  }
+  return out;
+}
+
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
 const numbered = (text) => text.split('\n').map((t, i) => ({ n: i + 1, text: t }));
 const git = (args, opts = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { maxBuffer: 256 << 20, ...opts });
@@ -178,13 +196,23 @@ function scanCommits(range, deny, report) {
   return shas.length;
 }
 
+function scanMessage(file, deny, report) {
+  let cc = '#';
+  try { cc = gitText(['config', 'core.commentChar']).trim() || '#'; } catch { /* unset */ }
+  if (cc === 'auto') cc = '#';
+  for (const f of checkLines(messageLines(readFileSync(file, 'utf8'), cc), deny)) report(`commit message line ${f.line} ${f.rule}`);
+  return 1;
+}
+
 function main(argv) {
   const has = (flag) => argv.includes(flag);
   const reportOnly = has('--report-only');
   const ci = argv.indexOf('--commits');
   const range = ci >= 0 ? argv[ci + 1] : null;
-  if (!has('--staged') && !has('--tree') && !range) {
-    console.error('usage: privacy-check.mjs [--staged] [--tree] [--commits <range>] [--report-only]');
+  const mi = argv.indexOf('--message');
+  const message = mi >= 0 ? resolve(argv[mi + 1] || '') : null;
+  if (!has('--staged') && !has('--tree') && !range && !message) {
+    console.error('usage: privacy-check.mjs [--staged] [--tree] [--commits <range>] [--message <file>] [--report-only]');
     return 2;
   }
   git(['rev-parse', '--show-toplevel']);
@@ -203,6 +231,7 @@ function main(argv) {
   if (has('--staged')) done.push(`${scanStaged(deny, report)} staged files`);
   if (has('--tree')) done.push(`${scanTree(deny, report)} files`);
   if (range) done.push(`${scanCommits(range, deny, report)} commits`);
+  if (message) done.push(`${scanMessage(message, deny, report)} commit message`);
 
   const summary = `privacy-check: ${done.join(', ')}: ${findings.length ? `${findings.length} finding${findings.length === 1 ? '' : 's'}` : 'clean'}`;
   if (!findings.length) { console.log(summary); return 0; }

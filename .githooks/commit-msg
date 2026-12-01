@@ -1,0 +1,18 @@
+#!/bin/sh
+# Privacy check on the commit message (scripts/privacy-check.mjs --message): the same rules and the
+# same output (file:line and rule number only) as .githooks/pre-commit. Active once per clone with
+#   git config core.hooksPath .githooks
+set -e
+msg=$1
+case $msg in /*) ;; *) msg="$PWD/$msg" ;; esac
+cd "$(git rev-parse --show-toplevel)"
+
+if ! command -v node >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
+  . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: node not found, so the privacy check can't run. Commit refused (source ~/.nvm/nvm.sh first)." >&2
+  exit 1
+fi
+
+node scripts/privacy-check.mjs --message "$msg"

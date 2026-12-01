@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { check, parseDenylist, addedLines, allowedEmail, loadDenylist, safePath } from '../scripts/privacy-check.mjs';
+import { check, parseDenylist, addedLines, allowedEmail, loadDenylist, safePath, messageLines } from '../scripts/privacy-check.mjs';
 
 const SCRIPT = resolve('scripts/privacy-check.mjs');
 const TERM = 'Zorblax';
@@ -58,6 +58,12 @@ test('safePath: a segment that breaks a rule is redacted, the rest stays', () =>
 test('addedLines: new-file line numbers from a -U0 diff', () => {
   const diff = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -2,0 +3,2 @@\n+three\n+four\n@@ -9 +11 @@\n-old\n+eleven\n';
   assert.deepEqual(addedLines(diff), [{ n: 3, text: 'three' }, { n: 4, text: 'four' }, { n: 11, text: 'eleven' }]);
+});
+
+test('messageLines: comments and the scissors part dropped, file line numbers kept', () => {
+  const text = 'subject\n\nbody\n# a comment\nmore\n# ------------------------ >8 ------------------------\ndiff below\n';
+  assert.deepEqual(messageLines(text).filter((l) => l.text), [{ n: 1, text: 'subject' }, { n: 3, text: 'body' }, { n: 5, text: 'more' }]);
+  assert.deepEqual(messageLines(';c\nx', ';'), [{ n: 2, text: 'x' }]);
 });
 
 /** A throwaway repo; `run(args)` runs the script there with the test denylist. */
@@ -122,4 +128,17 @@ test('no denylist: says skipped, generic rules still run', (t) => {
   assert.equal(r.status, 0);
   assert.match(r.stdout, /denylist: skipped/);
   assert.match(r.stdout, /1 files: clean/);
+});
+
+test('--message: the commit-msg hook check, with the same output rule', (t) => {
+  const { dir, run } = repo(t);
+  const msg = join(dir, 'MSG');
+  writeFileSync(msg, `subject\n\nabout ${TERM}\n# ${TERM} in a comment is dropped by git\n`);
+  const r = run('--message', msg);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /^commit message line 3 denylist rule 1$/m);
+  assert.doesNotMatch(r.stdout, /line 4/);
+  assert.doesNotMatch(r.stdout + r.stderr, new RegExp(TERM, 'i'));
+  writeFileSync(msg, 'subject\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n');
+  assert.equal(run('--message', msg).status, 0);
 });
