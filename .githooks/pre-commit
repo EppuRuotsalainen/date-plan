@@ -1,0 +1,23 @@
+#!/bin/sh
+# Privacy check before every commit: staged changes only (scripts/privacy-check.mjs --staged), plus
+# gitleaks on the staged changes if it's installed (CI runs it either way).
+# Turn it on once per clone, worktrees and agents included:  git config core.hooksPath .githooks
+# The denylist is read from ~/.config/privacy-denylist/date-plan.txt, never from the repo.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+if ! command -v node >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
+  . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node not found, so the privacy check can't run. Commit refused (source ~/.nvm/nvm.sh first)." >&2
+  exit 1
+fi
+
+node scripts/privacy-check.mjs --staged
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml .
+else
+  echo "pre-commit: gitleaks not installed; secret scan skipped here (CI still runs it)." >&2
+fi
